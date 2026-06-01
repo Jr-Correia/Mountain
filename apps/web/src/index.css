@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  /* Investigative "terminal" palette — deep ink + follow-the-money gold */
+  --color-ink: #0a0c10;
+  --color-ink-2: #0e1116;
+  --color-surface: #14181f;
+  --color-surface-2: #1a1f28;
+  --color-line: #262c38;
+  --color-line-soft: #1e242e;
+  --color-text: #ecebe6;
+  --color-muted: #9aa2b1;
+  --color-faint: #5f6675;
+
+  --color-gold: #d8a64a;
+  --color-gold-soft: #3a2f17;
+  --color-flag: #e5575b;
+  --color-flag-soft: #3a1d20;
+  --color-teal: #4ec5b8;
+  --color-blue: #6ea8fe;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    background-color: var(--color-ink);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* atmosphere: subtle dual radial glow + faint grain */
+    background-image:
+      radial-gradient(900px 500px at 12% -8%, rgba(216, 166, 74, 0.08), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgba(78, 197, 184, 0.05), transparent 55%);
+    background-attachment: fixed;
+  }
+  ::selection { background: var(--color-gold); color: #1a1407; }
+  /* thin custom scrollbar */
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 999px; border: 2px solid var(--color-ink); }
+  *::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer utilities {
+  .tnum { font-variant-numeric: tabular-nums; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
