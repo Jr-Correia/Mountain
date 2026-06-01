@@ -96,6 +96,52 @@ O sistema tem sempre esta forma — um **pipeline de dados + grafo de conhecimen
 
 ---
 
+## 5.1 Catálogo de fontes públicas (pluggable — crescer sempre)
+
+Princípio do projeto: **quanto mais fontes, melhor.** A camada de ingestão é desenhada como *plugins* (um conector por fonte, interface comum), para somar fontes sem mexer no resto. Catálogo-alvo (não exaustivo; expandir continuamente):
+
+**Contratação pública & despesa**
+- **BASE.gov.pt** — contratos públicos PT (fonte da Fase 0)
+- **TED** (Tenders Electronic Daily) — concursos públicos UE acima de limites
+- **dados.gov.pt** — portal de dados abertos PT (agregador)
+- **DGO / Portal da Transparência** — orçamento e despesa do Estado
+- **Tribunal de Contas** — auditorias, relatórios, visto prévio
+
+**Empresas & propriedade (beneficial ownership)**
+- **Registo Comercial / publicacoes.mj.pt** — atos societários, administradores
+- **RCBE** — Registo Central do Beneficiário Efetivo
+- **VIES** — validação de NIF/IVA na UE
+- **GLEIF** — Legal Entity Identifier (global)
+- **OpenCorporates** — agregador internacional de empresas
+- **Citius** — insolvências, processos
+
+**Cargos públicos & política**
+- **Diário da República (DRE)** — legislação, nomeações
+- **Parlamento (parlamento.pt)** — deputados, votações, registo de interesses
+- **Entidade para a Transparência / Tribunal Constitucional** — declarações de património e interesses
+- **CNE** — resultados eleitorais
+- **Autarquias / atas de câmaras municipais** — deliberações locais
+
+**Justiça & risco**
+- **dgsi.pt** — jurisprudência (decisões judiciais)
+- **Listas de sanções** UE / ONU / OFAC
+- **Listas PEP** (Politically Exposed Persons)
+
+**Sociedade & eventos (Track B)**
+- **GDELT** — eventos e tom emocional de notícias globais (~15 min)
+- **ACLED** — eventos de conflito e violência política
+- **INE / Pordata / Eurostat / Banco de Portugal** — indicadores socioeconómicos
+- **Notícias / RSS / agregadores de media PT**
+- **Google Trends** — atenção pública por tema
+- **Contas públicas/oficiais** em redes sociais (com respeito por ToS e guardrails)
+
+**Geo**
+- **CAOP** (limites administrativos PT), **OpenStreetMap**
+
+> Cada conector regista a sua proveniência e carimbo temporal (camada bronze), para auditoria e reprodutibilidade.
+
+---
+
 ## 6. Fase 0 em detalhe (a primeira fatia)
 
 **Objetivo:** provar a stack ponta-a-ponta com **uma** fonte real, sem complexidade prematura.
