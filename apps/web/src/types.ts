@@ -17,3 +17,19 @@ export interface Contract {
 }
 export interface SearchResult { items: Contract[]; total: number; limit: number; offset: number; }
 export interface ProcedureStat { procedure_type: string; count: number; total_value: number; }
+
+export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite";
+export type Severity = "alto" | "medio" | "baixo";
+export interface Signal {
+  id: string;
+  type: SignalType;
+  severity: Severity;
+  score: number;
+  title: string;
+  description: string;
+  authority: string | null;
+  contractor: string | null;
+  contractCount: number;
+  totalValue: number;
+  contractIds: string[];
+}
