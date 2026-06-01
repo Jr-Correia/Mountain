@@ -20,7 +20,7 @@ export function KpiCards({ total, stats }: { total: number; stats: ProcedureStat
           style={{ animationDelay: `${i * 60}ms` }}
         >
           <div className="text-[11px] uppercase tracking-wider text-faint">{c.label}</div>
-          <div className="mt-2 font-mono text-2xl font-medium text-text tnum">{c.value}</div>
+          <div className="mt-2 font-mono text-2xl font-medium text-gold tnum">{c.value}</div>
           <div className="mt-1 text-xs text-muted">{c.sub}</div>
         </div>
       ))}
