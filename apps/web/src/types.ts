@@ -33,3 +33,20 @@ export interface Signal {
   totalValue: number;
   contractIds: string[];
 }
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: "empresa" | "entidade";
+  value: number;
+  count: number;
+  flagged: boolean;
+}
+export interface GraphLink {
+  source: string;
+  target: string;
+  value: number;
+  count: number;
+  flagged: boolean;
+}
+export interface Graph { nodes: GraphNode[]; links: GraphLink[]; }
