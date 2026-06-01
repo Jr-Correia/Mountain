@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint } from "./types";
 const BASE = "/api";
 
 export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
@@ -21,5 +21,13 @@ export async function getSignals(): Promise<Signal[]> {
 }
 export async function getGraph(): Promise<Graph> {
   const r = await fetch(`${BASE}/graph`);
+  return r.json();
+}
+export async function getSociety(): Promise<MunicipalityImpact[]> {
+  const r = await fetch(`${BASE}/society`);
+  return r.json();
+}
+export async function getForecast(): Promise<ForecastPoint[]> {
+  const r = await fetch(`${BASE}/society/forecast`);
   return r.json();
 }

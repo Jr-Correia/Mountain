@@ -15,6 +15,7 @@ export function Header({ right }: { right?: ReactNode }) {
           </Link>
           <nav className="flex items-center gap-4">
             <NavLink to="/" end className={tab}>Sinais</NavLink>
+            <NavLink to="/sociedade" className={tab}>Sociedade</NavLink>
             <NavLink to="/rede" className={tab}>Rede 3D</NavLink>
             <NavLink to="/explorar" className={tab}>Explorar</NavLink>
           </nav>
