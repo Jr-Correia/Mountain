@@ -68,6 +68,23 @@ Equivalente via API:
 curl "http://localhost:3001/contracts?procedure=Ajuste+Direto&authority=Munic%C3%ADpio+de+Exemplo&minValue=50000&dateFrom=2024-01-01&dateTo=2024-12-31"
 ```
 
+## Análise automática (Sinais)
+
+A página inicial **Sinais** (`/`) não exige filtros: corre detetores sobre os dados e
+apresenta, ranqueadas por gravidade, as **pistas** (nunca veredictos) que merecem atenção:
+
+- **Fracionamento** — mesmo fornecedor, vários ajustes diretos da mesma entidade, abaixo do limite, em pouco tempo
+- **Concentração** — um fornecedor abocanha grande % do valor de uma entidade
+- **Predominância de ajuste direto** — entidades com pouca concorrência
+- **Valor junto ao limite legal** — contratos "ajustados" mesmo abaixo dos limiares
+
+Motor em `apps/api/src/analysis/signals.ts`, exposto em `GET /signals`. A página **Explorar**
+(`/explorar`) mantém a pesquisa/filtros manuais (com presets de ano e deep-link por URL).
+
+```bash
+curl http://localhost:3001/signals
+```
+
 ## Por confirmar (Fase 0, Task 4)
 
 Os nomes dos campos em `apps/api/src/sources/base-gov/raw.ts` são uma hipótese.
