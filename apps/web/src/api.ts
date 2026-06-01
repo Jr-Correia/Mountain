@@ -1,0 +1,17 @@
+import type { SearchResult, Contract, ProcedureStat } from "./types";
+const BASE = "/api";
+
+export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  const r = await fetch(`${BASE}/contracts?${qs}`);
+  return r.json();
+}
+export async function getContract(id: string): Promise<Contract> {
+  const r = await fetch(`${BASE}/contracts/${id}`);
+  return r.json();
+}
+export async function getStats(params: Record<string, string>): Promise<ProcedureStat[]> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  const r = await fetch(`${BASE}/contracts/stats?${qs}`);
+  return r.json();
+}
