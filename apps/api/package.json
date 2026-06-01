@@ -1,0 +1,8 @@
+{
+  "name": "@mountain/api",
+  "type": "module",
+  "dependencies": {
+    "hono": "^4.6.0",
+    "postgres": "^3.4.4"
+  }
+}
