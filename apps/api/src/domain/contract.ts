@@ -1,0 +1,17 @@
+export interface Contract {
+  id: string;
+  source: string;
+  publicationDate: string | null; // "YYYY-MM-DD"
+  signingDate: string | null;
+  contractType: string | null;
+  procedureType: string | null;
+  contractingAuthority: string | null;
+  contractingAuthorityNif: string | null;
+  contractor: string | null;
+  contractorNif: string | null;
+  objectDescription: string | null;
+  cpv: string | null;
+  valueEur: number | null;
+  executionLocation: string | null;
+  raw: unknown;
+}

@@ -1,0 +1,7 @@
+[
+  { "idcontrato": 1, "dataPublicacao": "2024-04-01", "tipoprocedimento": "Ajuste Direto", "adjudicante": "600000000 - Município de Exemplo", "adjudicatarios": "506000001 - Empresa A, Lda", "objectoContrato": "Manutenção de jardins", "precoContratual": "75.000,00 €" },
+  { "idcontrato": 2, "dataPublicacao": "2024-06-01", "tipoprocedimento": "Ajuste Direto", "adjudicante": "600000000 - Município de Exemplo", "adjudicatarios": "506000002 - Empresa B, Lda", "objectoContrato": "Material de escritório", "precoContratual": "30.000,00 €" },
+  { "idcontrato": 3, "dataPublicacao": "2024-02-01", "tipoprocedimento": "Concurso Público", "adjudicante": "600000000 - Município de Exemplo", "adjudicatarios": "506000003 - Empresa C, Lda", "objectoContrato": "Obra de requalificação", "precoContratual": "200.000,00 €" },
+  { "idcontrato": 4, "dataPublicacao": "2023-11-01", "tipoprocedimento": "Ajuste Direto", "adjudicante": "600000000 - Município de Exemplo", "adjudicatarios": "506000004 - Empresa D, Lda", "objectoContrato": "Consultoria", "precoContratual": "80.000,00 €" },
+  { "idcontrato": 5, "dataPublicacao": "2024-05-01", "tipoprocedimento": "Ajuste Direto", "adjudicante": "500000999 - Outra Entidade", "adjudicatarios": "506000005 - Empresa E, Lda", "objectoContrato": "Serviços informáticos", "precoContratual": "90.000,00 €" }
+]
