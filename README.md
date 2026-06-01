@@ -81,6 +81,14 @@ apresenta, ranqueadas por gravidade, as **pistas** (nunca veredictos) que merece
 Motor em `apps/api/src/analysis/signals.ts`, exposto em `GET /signals`. A página **Explorar**
 (`/explorar`) mantém a pesquisa/filtros manuais (com presets de ano e deep-link por URL).
 
+## Rede 3D
+
+A página **Rede 3D** (`/rede`) mostra o grafo de relações entidade↔empresa em WebGL
+(three.js via `react-force-graph-3d`): nós dimensionados por valor, ligações suspeitas a
+vermelho com **partículas a fluir**, e um inspetor ao clicar num nó. Grafo derivado dos
+contratos em `apps/api/src/analysis/graph.ts` → `GET /graph`. A página é carregada por
+*lazy-load* (o three.js só entra ao visitar `/rede`).
+
 ```bash
 curl http://localhost:3001/signals
 ```

@@ -1,16 +1,27 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { ContractDetail } from "./pages/ContractDetail";
 
+// A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
+const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
+
+function Loading() {
+  return <div className="flex h-dvh items-center justify-center text-sm text-muted">A carregar…</div>;
+}
+
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<InsightsPage />} />
-        <Route path="/explorar" element={<SearchPage />} />
-        <Route path="/contratos/:id" element={<ContractDetail />} />
-      </Routes>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/" element={<InsightsPage />} />
+          <Route path="/rede" element={<GraphPage />} />
+          <Route path="/explorar" element={<SearchPage />} />
+          <Route path="/contratos/:id" element={<ContractDetail />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
