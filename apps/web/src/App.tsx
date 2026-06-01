@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
+import { SocietyPage } from "./pages/SocietyPage";
 import { ContractDetail } from "./pages/ContractDetail";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
@@ -17,6 +18,7 @@ export function App() {
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<InsightsPage />} />
+          <Route path="/sociedade" element={<SocietyPage />} />
           <Route path="/rede" element={<GraphPage />} />
           <Route path="/explorar" element={<SearchPage />} />
           <Route path="/contratos/:id" element={<ContractDetail />} />

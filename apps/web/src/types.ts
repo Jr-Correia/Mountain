@@ -42,11 +42,20 @@ export interface GraphNode {
   count: number;
   flagged: boolean;
 }
-export interface GraphLink {
-  source: string;
-  target: string;
-  value: number;
-  count: number;
-  flagged: boolean;
-}
+export interface GraphLink { source: string; target: string; value: number; count: number; flagged: boolean; }
 export interface Graph { nodes: GraphNode[]; links: GraphLink[]; }
+
+export interface MunicipalityImpact {
+  name: string;
+  population: number;
+  unemployment: number;
+  purchasingPower: number;
+  region: string | null;
+  totalSpending: number;
+  perCapita: number;
+  contractCount: number;
+  ajusteShare: number;
+  signalCount: number;
+  tensionIndex: number;
+}
+export interface ForecastPoint { month: string; value: number; kind: "history" | "forecast"; }
