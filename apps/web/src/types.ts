@@ -71,3 +71,18 @@ export interface Coalition {
   flaggedCount: number;
   score: number;
 }
+
+export interface EventRecord {
+  id: string;
+  source: string;
+  type: string;
+  title: string;
+  description: string | null;
+  severity: string | null;
+  lat: number | null;
+  lng: number | null;
+  region: string | null;
+  occurredAt: string | null;
+  url: string | null;
+}
+export interface EventStat { type: string; count: number; latest: string | null; }
