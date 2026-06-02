@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Header } from "../components/Header";
 import { ChartTooltip } from "../components/ChartTooltip";
 import { getEvents, getEventStats } from "../api";
@@ -94,11 +94,29 @@ export function SituacaoPage() {
 
   const total = stats.reduce((a, s) => a + s.count, 0);
 
-  const timeline = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const e of events) { if (!e.occurredAt) continue; const d = e.occurredAt.slice(0, 10); m.set(d, (m.get(d) ?? 0) + 1); }
-    return [...m.entries()].sort().slice(-30).map(([day, count]) => ({ day: day.slice(5), count }));
-  }, [events]);
+  // timeline (30 dias) + previsão linear (7 dias)
+  const fc = useMemo(() => {
+    if (maxT === 0) return { data: [] as any[], next7: 0 };
+    const dayMs = 864e5;
+    const start = maxT - 29 * dayMs;
+    const counts = new Map<string, number>();
+    for (const e of events) {
+      if (!e.occurredAt) continue;
+      const t = Date.parse(e.occurredAt); if (isNaN(t) || t < start - dayMs) continue;
+      counts.set(new Date(t).toISOString().slice(0, 10), (counts.get(new Date(t).toISOString().slice(0, 10)) ?? 0) + 1);
+    }
+    const hist: { ms: number; count: number }[] = [];
+    for (let i = 0; i < 30; i++) { const ms = start + i * dayMs; hist.push({ ms, count: counts.get(new Date(ms).toISOString().slice(0, 10)) ?? 0 }); }
+    const n = hist.length, xs = hist.map((_, i) => i), ys = hist.map((h) => h.count);
+    const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let num = 0, den = 0; for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+    const slope = den ? num / den : 0, intercept = my - slope * mx;
+    const data: any[] = hist.map((h) => ({ day: new Date(h.ms).toISOString().slice(5, 10), history: h.count, forecast: null as number | null }));
+    data[data.length - 1].forecast = data[data.length - 1].history;
+    let next7 = 0;
+    for (let k = 1; k <= 7; k++) { const v = Math.max(0, Math.round(intercept + slope * (n - 1 + k))); next7 += v; data.push({ day: new Date(maxT + k * dayMs).toISOString().slice(5, 10), history: null, forecast: v }); }
+    return { data, next7 };
+  }, [events, maxT]);
 
   // tendências: 7 dias vs 7 dias anteriores
   const trends = useMemo(() => {
@@ -115,6 +133,8 @@ export function SituacaoPage() {
       return { type: ty, cur: c, prev: p, pct, dir: c > p ? "up" : c < p ? "down" : "flat" };
     }).filter((t) => t.cur + t.prev >= 2).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
   }, [events, maxT]);
+
+  const spiking = useMemo(() => trends.filter((t) => t.dir === "up" && t.cur >= 3 && t.pct >= 50), [trends]);
 
   return (
     <div className="min-h-screen">
@@ -149,6 +169,16 @@ export function SituacaoPage() {
           </div>
         )}
 
+        {/* Prevenção: tendências a disparar */}
+        {spiking.length > 0 && (
+          <div className="mt-4 rounded-xl border border-flag/40 bg-flag-soft/40 px-4 py-3">
+            <span className="text-[11px] uppercase tracking-wider text-flag">⚠ Prevenção — a disparar</span>
+            <span className="ml-2 text-sm text-text">
+              {spiking.map((s) => `${s.type} +${s.pct}%`).join(" · ")} nos últimos 7 dias. Vigiar.
+            </span>
+          </div>
+        )}
+
         {/* Globo 3D */}
         <div className="mt-5 overflow-hidden rounded-xl border border-line" style={{ height: "58vh", minHeight: 380 }}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">A carregar globo 3D…</div>}>
@@ -168,17 +198,21 @@ export function SituacaoPage() {
           </div>
         )}
 
-        {/* Timeline */}
+        {/* Timeline + previsão */}
         <div className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
-          <h3 className="mb-3 text-[11px] uppercase tracking-wider text-faint">Eventos por dia</h3>
-          <div style={{ width: "100%", height: 130 }}>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h3 className="text-[11px] uppercase tracking-wider text-faint">Eventos por dia + previsão</h3>
+            <span className="text-xs text-muted">previsão 7 dias: <span className="font-mono text-teal tnum">~{fc.next7}</span> eventos</span>
+          </div>
+          <div style={{ width: "100%", height: 140 }}>
             <ResponsiveContainer>
-              <BarChart data={timeline} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+              <ComposedChart data={fc.data} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                 <XAxis dataKey="day" tick={{ fill: "#5f6675", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#262c38" }} interval="preserveStartEnd" />
                 <YAxis tick={{ fill: "#5f6675", fontSize: 10 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
                 <Tooltip cursor={{ fill: "rgba(255,255,255,0.03)" }} content={<ChartTooltip />} />
-                <Bar dataKey="count" fill="#d8a64a" radius={[2, 2, 0, 0]} maxBarSize={18} />
-              </BarChart>
+                <Bar dataKey="history" fill="#d8a64a" radius={[2, 2, 0, 0]} maxBarSize={16} name="histórico" />
+                <Line dataKey="forecast" stroke="#4ec5b8" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls name="previsão" />
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
         </div>

@@ -17,11 +17,19 @@ function hexRgba(hex: string, a: number) {
 
 export default function EventGlobe({ events, cutoff }: { events: EventRecord[]; cutoff: number }) {
   const wrap = useRef<HTMLDivElement>(null);
+  const globeEl = useRef<any>(null);
   const [dim, setDim] = useState({ w: 800, h: 480 });
   useEffect(() => {
     const el = wrap.current; if (!el) return;
     const f = () => setDim({ w: el.clientWidth, h: el.clientHeight });
     f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    const g = globeEl.current; if (!g) return;
+    try {
+      const c = g.controls(); c.autoRotate = true; c.autoRotateSpeed = 0.45; c.enableZoom = true;
+      g.pointOfView({ lat: 30, lng: -12, altitude: 2.2 }, 0);
+    } catch { /* ignora */ }
   }, []);
 
   const pts = useMemo(() =>
@@ -37,6 +45,7 @@ export default function EventGlobe({ events, cutoff }: { events: EventRecord[]; 
   return (
     <div ref={wrap} style={{ height: "100%", width: "100%" }}>
       <Globe
+        ref={globeEl}
         width={dim.w} height={dim.h}
         globeImageUrl="https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-dark.jpg"
         backgroundColor="#0a0c10"
