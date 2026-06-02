@@ -29,6 +29,8 @@ export function parseSnsRecord(r: any): Contract {
     objectDescription: r.objeto_do_contrato ?? null,
     cpv: r.cpvs ?? null,
     valueEur: price,
+    finalValueEur: typeof r.preco_total_efetivo === "number" ? r.preco_total_efetivo : parseEuroAmount(r.preco_total_efetivo),
+    priceChangeReason: r.causas_das_alteracoes_ao_preco || null,
     executionLocation: r.local_de_execucao ?? null,
     raw: r,
   };

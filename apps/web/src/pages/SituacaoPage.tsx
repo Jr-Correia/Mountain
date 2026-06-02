@@ -6,6 +6,7 @@ import type { EventRecord, EventStat } from "../types";
 const TYPE_COLOR: Record<string, string> = {
   sismo: "#d8a64a", cheia: "#6ea8fe", "incêndio": "#e5575b", tempestade: "#4ec5b8",
   seca: "#caa46a", desastre: "#9aa2b1", tsunami: "#6ea8fe", "vulcão": "#e5575b",
+  "notícia": "#8a93a5", "alerta-corrupção": "#e5575b",
 };
 const SEV_COLOR: Record<string, string> = { vermelho: "#e5575b", laranja: "#d8a64a", verde: "#4ec5b8" };
 

@@ -12,6 +12,8 @@ export interface Contract {
   objectDescription: string | null;
   cpv: string | null;
   valueEur: number | null;
+  finalValueEur?: number | null;
+  priceChangeReason?: string | null;
   executionLocation: string | null;
   raw: unknown;
 }
