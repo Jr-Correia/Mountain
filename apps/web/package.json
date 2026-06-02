@@ -9,6 +9,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@cosmograph/react": "^2.3.2",
     "@deck.gl/core": "^9.3.2",
     "@deck.gl/layers": "^9.3.2",
     "@deck.gl/react": "^9.3.2",
