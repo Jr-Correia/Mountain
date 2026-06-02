@@ -41,4 +41,6 @@ export const signalTypeLabel: Record<string, string> = {
   concentracao: "Concentração",
   predominancia_ajuste: "Predominância de ajuste direto",
   perto_limite: "Valor junto ao limite",
+  derrapagem: "Derrapagem de custos",
+  fim_de_ano: "Concentração de fim de ano",
 };

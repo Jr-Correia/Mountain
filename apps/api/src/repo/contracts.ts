@@ -21,16 +21,18 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
     await sql`
       INSERT INTO contracts (id, source, publication_date, signing_date, contract_type, procedure_type,
         contracting_authority, contracting_authority_nif, contractor, contractor_nif,
-        object_description, cpv, value_eur, execution_location, raw)
+        object_description, cpv, value_eur, final_value_eur, price_change_reason, execution_location, raw)
       VALUES (${c.id}, ${c.source}, ${c.publicationDate}, ${c.signingDate}, ${c.contractType}, ${c.procedureType},
         ${c.contractingAuthority}, ${c.contractingAuthorityNif}, ${c.contractor}, ${c.contractorNif},
-        ${c.objectDescription}, ${c.cpv}, ${c.valueEur}, ${c.executionLocation}, ${sql.json(c.raw as any)})
+        ${c.objectDescription}, ${c.cpv}, ${c.valueEur}, ${c.finalValueEur ?? null}, ${c.priceChangeReason ?? null},
+        ${c.executionLocation}, ${sql.json(c.raw as any)})
       ON CONFLICT (id) DO UPDATE SET
         source = EXCLUDED.source, publication_date = EXCLUDED.publication_date, signing_date = EXCLUDED.signing_date,
         contract_type = EXCLUDED.contract_type, procedure_type = EXCLUDED.procedure_type,
         contracting_authority = EXCLUDED.contracting_authority, contracting_authority_nif = EXCLUDED.contracting_authority_nif,
         contractor = EXCLUDED.contractor, contractor_nif = EXCLUDED.contractor_nif,
         object_description = EXCLUDED.object_description, cpv = EXCLUDED.cpv, value_eur = EXCLUDED.value_eur,
+        final_value_eur = EXCLUDED.final_value_eur, price_change_reason = EXCLUDED.price_change_reason,
         execution_location = EXCLUDED.execution_location, raw = EXCLUDED.raw, ingested_at = now()`;
     n++;
   }
@@ -68,6 +70,8 @@ function mapRow(r: any): Contract {
     contractor: r.contractor, contractorNif: r.contractor_nif,
     objectDescription: r.object_description, cpv: r.cpv,
     valueEur: r.value_eur != null ? Number(r.value_eur) : null,
+    finalValueEur: r.final_value_eur != null ? Number(r.final_value_eur) : null,
+    priceChangeReason: r.price_change_reason ?? null,
     executionLocation: r.execution_location, raw: r.raw,
   };
 }

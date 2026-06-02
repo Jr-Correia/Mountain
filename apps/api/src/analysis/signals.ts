@@ -1,6 +1,6 @@
 import { sql } from "../db/client";
 
-export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite";
+export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite" | "derrapagem" | "fim_de_ano";
 export type Severity = "alto" | "medio" | "baixo";
 
 export interface Signal {
@@ -134,6 +134,51 @@ export async function detectPertoLimite(): Promise<Signal[]> {
   });
 }
 
+/** Derrapagem de custos: preço final muito acima do contratual (discrepância custo real vs estimado). */
+export async function detectDerrapagem(): Promise<Signal[]> {
+  const rows = await sql`
+    SELECT id, contracting_authority AS authority, contractor, value_eur::float AS v, final_value_eur::float AS fv
+    FROM contracts
+    WHERE value_eur IS NOT NULL AND final_value_eur IS NOT NULL
+      AND value_eur > 1000 AND final_value_eur > value_eur * 1.15
+    ORDER BY (final_value_eur - value_eur) DESC
+    LIMIT 50`;
+  return rows.map((r: any) => {
+    const pct = Math.round((r.fv / r.v - 1) * 100);
+    const score = Math.min(100, 45 + Math.round(pct / 2));
+    return {
+      id: `derr:${r.id}`, type: "derrapagem" as const, severity: sev(score), score,
+      title: "Derrapagem de custos",
+      description: `Contrato com ${r.contractor} (${r.authority}) subiu ${pct}% após adjudicação: ${fmt(r.v)} → ${fmt(r.fv)}.`,
+      authority: r.authority, contractor: r.contractor, contractCount: 1, totalValue: r.fv, contractIds: [String(r.id)],
+    };
+  });
+}
+
+/** Concentração de contratos no fim do ano (possível execução de orçamento / urgência fabricada). */
+export async function detectFimDeAno(): Promise<Signal[]> {
+  const rows = await sql`
+    SELECT contracting_authority AS authority,
+      count(*)::int AS n,
+      count(*) FILTER (WHERE extract(month FROM coalesce(signing_date, publication_date)) = 12)::int AS dec_n,
+      coalesce(sum(value_eur) FILTER (WHERE extract(month FROM coalesce(signing_date, publication_date)) = 12), 0)::float AS dec_val,
+      array_agg(id) FILTER (WHERE extract(month FROM coalesce(signing_date, publication_date)) = 12) AS ids
+    FROM contracts WHERE value_eur IS NOT NULL
+    GROUP BY contracting_authority
+    HAVING count(*) >= 6
+      AND count(*) FILTER (WHERE extract(month FROM coalesce(signing_date, publication_date)) = 12)::float / count(*) >= 0.4`;
+  return rows.map((r: any) => {
+    const pct = Math.round((r.dec_n / r.n) * 100);
+    const score = Math.min(100, pct);
+    return {
+      id: `fimano:${r.authority}`, type: "fim_de_ano" as const, severity: sev(score), score,
+      title: "Concentração de contratos em dezembro",
+      description: `${r.authority}: ${pct}% dos contratos (${r.dec_n} de ${r.n}) são de dezembro, ${fmt(r.dec_val)}. Possível execução de orçamento de fim de ano.`,
+      authority: r.authority, contractor: null, contractCount: r.dec_n, totalValue: r.dec_val, contractIds: (r.ids ?? []).map(String),
+    };
+  });
+}
+
 /** Corre todos os detetores e devolve os sinais ordenados por gravidade. */
 export async function getSignals(): Promise<Signal[]> {
   const all = (
@@ -142,6 +187,8 @@ export async function getSignals(): Promise<Signal[]> {
       detectConcentracao(),
       detectPredominanciaAjuste(),
       detectPertoLimite(),
+      detectDerrapagem(),
+      detectFimDeAno(),
     ])
   ).flat();
   return all.sort((a, b) => b.score - a.score);
