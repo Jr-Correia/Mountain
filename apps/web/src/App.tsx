@@ -4,7 +4,6 @@ import { AppShell } from "./components/system/AppShell";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { EntitiesPage } from "./pages/EntitiesPage";
-import { EntityDetailPage } from "./pages/EntityDetailPage";
 import { EstrategiasPage } from "./pages/EstrategiasPage";
 import { SocietyPage } from "./pages/SocietyPage";
 import { SituacaoPage } from "./pages/SituacaoPage";
@@ -35,7 +34,6 @@ export function App() {
             <Route path="/rede" element={<GraphPage />} />
             <Route path="/explorar" element={<SearchPage />} />
             <Route path="/entidades" element={<EntitiesPage />} />
-            <Route path="/entidades/:id" element={<EntityDetailPage />} />
             <Route path="/estrategias" element={<EstrategiasPage />} />
             <Route path="/contratos/:id" element={<ContractDetail />} />
             <Route path="/panorama" element={<PanoramaPage />} />
