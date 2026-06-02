@@ -3,6 +3,7 @@
   "type": "module",
   "dependencies": {
     "hono": "^4.6.0",
-    "postgres": "^3.4.4"
+    "postgres": "^3.4.4",
+    "xlsx": "^0.18.5"
   }
 }
