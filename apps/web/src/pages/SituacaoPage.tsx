@@ -1,18 +1,20 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Header } from "../components/Header";
 import { ChartTooltip } from "../components/ChartTooltip";
 import { getEvents, getEventStats } from "../api";
 import type { EventRecord, EventStat } from "../types";
 
-const EventMap = lazy(() => import("../components/EventMap"));
+const EventGlobe = lazy(() => import("../components/EventGlobe"));
 
 const TYPE_COLOR: Record<string, string> = {
   sismo: "#d8a64a", cheia: "#6ea8fe", "incêndio": "#e5575b", tempestade: "#4ec5b8",
   seca: "#caa46a", desastre: "#9aa2b1", tsunami: "#6ea8fe", "vulcão": "#e5575b",
-  "notícia": "#8a93a5", "alerta-corrupção": "#e5575b",
+  "notícia": "#8a93a5", "alerta-corrupção": "#e5575b", "proteção-civil": "#b07cff",
 };
 const SEV_COLOR: Record<string, string> = { vermelho: "#e5575b", laranja: "#d8a64a", verde: "#4ec5b8" };
+const WK = 7 * 864e5;
+const dayLabel = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 function when(iso: string | null) {
   if (!iso) return "—";
@@ -57,6 +59,9 @@ export function SituacaoPage() {
   const [stats, setStats] = useState<EventStat[]>([]);
   const [type, setType] = useState("");
   const [loading, setLoading] = useState(true);
+  const [cutoff, setCutoff] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function load(t = type) {
     setLoading(true);
@@ -67,8 +72,27 @@ export function SituacaoPage() {
   useEffect(() => { load(""); /* eslint-disable-next-line */ }, []);
   function pick(t: string) { setType(t); load(t); }
 
+  const times = useMemo(() => events.map((e) => (e.occurredAt ? Date.parse(e.occurredAt) : NaN)).filter((n) => !isNaN(n)), [events]);
+  const minT = times.length ? Math.min(...times) : 0;
+  const maxT = times.length ? Math.max(...times) : 0;
+  useEffect(() => { setCutoff(maxT); }, [maxT]);
+
+  // animação temporal
+  useEffect(() => {
+    if (!playing) { if (timer.current) clearInterval(timer.current); return; }
+    const step = Math.max(1, (maxT - minT) / 120);
+    timer.current = setInterval(() => {
+      setCutoff((c) => { const next = c + step; if (next >= maxT) { setPlaying(false); return maxT; } return next; });
+    }, 80);
+    return () => { if (timer.current) clearInterval(timer.current); };
+  }, [playing, minT, maxT]);
+
+  function togglePlay() {
+    if (!playing && cutoff >= maxT) setCutoff(minT);
+    setPlaying((p) => !p);
+  }
+
   const total = stats.reduce((a, s) => a + s.count, 0);
-  const geoCount = events.filter((e) => e.lat != null && e.lng != null).length;
 
   const timeline = useMemo(() => {
     const m = new Map<string, number>();
@@ -76,15 +100,29 @@ export function SituacaoPage() {
     return [...m.entries()].sort().slice(-30).map(([day, count]) => ({ day: day.slice(5), count }));
   }, [events]);
 
+  // tendências: 7 dias vs 7 dias anteriores
+  const trends = useMemo(() => {
+    const cur = new Map<string, number>(), prev = new Map<string, number>();
+    for (const e of events) {
+      const t = e.occurredAt ? Date.parse(e.occurredAt) : NaN; if (isNaN(t)) continue;
+      if (t > maxT - WK) cur.set(e.type, (cur.get(e.type) ?? 0) + 1);
+      else if (t > maxT - 2 * WK) prev.set(e.type, (prev.get(e.type) ?? 0) + 1);
+    }
+    const types = new Set([...cur.keys(), ...prev.keys()]);
+    return [...types].map((ty) => {
+      const c = cur.get(ty) ?? 0, p = prev.get(ty) ?? 0;
+      const pct = p ? Math.round((c / p - 1) * 100) : c ? 100 : 0;
+      return { type: ty, cur: c, prev: p, pct, dir: c > p ? "up" : c < p ? "down" : "flat" };
+    }).filter((t) => t.cur + t.prev >= 2).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  }, [events, maxT]);
+
   return (
     <div className="min-h-screen">
       <Header right={<span className="font-mono text-xs tnum">{loading ? "…" : `${total} eventos`}</span>} />
       <div className="mx-auto max-w-6xl px-6 py-8 lg:px-8">
         <div className="rise">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Painel de situação</h1>
-          <p className="mt-1 text-sm text-muted">
-            Mapa, tempo e eventos de fontes públicas — <span className="text-gold">tempo real + histórico</span>.
-          </p>
+          <p className="mt-1 text-sm text-muted">Globo, tempo e eventos de fontes públicas — <span className="text-gold">tempo real + histórico</span>.</p>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
@@ -94,18 +132,46 @@ export function SituacaoPage() {
           ))}
         </div>
 
-        {/* Mapa */}
-        <div className="mt-5 overflow-hidden rounded-xl border border-line" style={{ height: "55vh", minHeight: 360 }}>
-          <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">A carregar mapa…</div>}>
-            {!loading && <EventMap events={events} />}
+        {/* Tendências */}
+        {trends.length > 0 && (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {trends.slice(0, 4).map((t) => (
+              <div key={t.type} className="rounded-xl border border-line bg-surface/70 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] uppercase tracking-wider text-faint">{t.type}</span>
+                  <span className="font-mono text-sm tnum" style={{ color: t.dir === "up" ? "#e5575b" : t.dir === "down" ? "#4ec5b8" : "#9aa2b1" }}>
+                    {t.dir === "up" ? "▲" : t.dir === "down" ? "▼" : "—"} {t.pct > 0 ? "+" : ""}{t.pct}%
+                  </span>
+                </div>
+                <div className="mt-1 font-mono text-lg text-text tnum">{t.cur}<span className="text-xs text-faint"> / 7 dias</span></div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Globo 3D */}
+        <div className="mt-5 overflow-hidden rounded-xl border border-line" style={{ height: "58vh", minHeight: 380 }}>
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">A carregar globo 3D…</div>}>
+            {!loading && maxT > 0 && <EventGlobe events={events} cutoff={cutoff} />}
           </Suspense>
         </div>
-        <div className="mt-1 text-right text-[11px] text-faint">{geoCount} eventos geolocalizados no mapa</div>
+
+        {/* Controlo de tempo */}
+        {maxT > minT && (
+          <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface/70 px-4 py-2">
+            <button onClick={togglePlay} className="rounded-md bg-gold px-3 py-1 text-sm font-semibold text-ink transition hover:brightness-110">
+              {playing ? "❚❚" : "▶"}
+            </button>
+            <input type="range" min={minT} max={maxT} value={cutoff} step={Math.max(1, (maxT - minT) / 500)}
+              onChange={(e) => { setPlaying(false); setCutoff(Number(e.target.value)); }} className="flex-1 accent-[#d8a64a]" />
+            <span className="w-24 shrink-0 text-right font-mono text-xs text-faint tnum">{cutoff ? dayLabel(cutoff) : "—"}</span>
+          </div>
+        )}
 
         {/* Timeline */}
         <div className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
           <h3 className="mb-3 text-[11px] uppercase tracking-wider text-faint">Eventos por dia</h3>
-          <div style={{ width: "100%", height: 140 }}>
+          <div style={{ width: "100%", height: 130 }}>
             <ResponsiveContainer>
               <BarChart data={timeline} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                 <XAxis dataKey="day" tick={{ fill: "#5f6675", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#262c38" }} interval="preserveStartEnd" />
@@ -119,13 +185,9 @@ export function SituacaoPage() {
 
         {/* Lista */}
         <div className="mt-4 rounded-xl border border-line bg-surface/70 px-5">
-          {loading ? (
-            <p className="py-8 text-sm text-muted">A carregar eventos…</p>
-          ) : events.length === 0 ? (
-            <p className="py-8 text-sm text-muted">Sem eventos.</p>
-          ) : (
-            events.slice(0, 80).map((e) => <EventRow key={e.id} e={e} />)
-          )}
+          {loading ? <p className="py-8 text-sm text-muted">A carregar eventos…</p>
+            : events.length === 0 ? <p className="py-8 text-sm text-muted">Sem eventos.</p>
+              : events.slice(0, 80).map((e) => <EventRow key={e.id} e={e} />)}
         </div>
       </div>
     </div>
