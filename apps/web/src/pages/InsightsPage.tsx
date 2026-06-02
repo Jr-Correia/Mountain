@@ -56,9 +56,11 @@ export function InsightsPage() {
   const [typeF, setTypeF] = useState("");
   const [page, setPage] = useState(PAGE);
   const [showCoal, setShowCoal] = useState(false);
+  const [strategies, setStrategies] = useState<any[]>([]);
 
   useEffect(() => {
     Promise.all([getSignals(), getCoalitions()]).then(([s, c]) => { setSignals(s); setCoalitions(c); setLoading(false); });
+    fetch("/api/signals/strategies").then((r) => r.json()).then((s) => Array.isArray(s) && setStrategies(s)).catch(() => {});
   }, []);
   useEffect(() => { setPage(PAGE); }, [sevF, typeF]);
 
@@ -87,6 +89,26 @@ export function InsightsPage() {
             O que merece atenção — <span className="text-gold">pistas, não veredictos</span>. Gerado automaticamente sobre os dados públicos.
           </p>
         </div>
+
+        {strategies.length > 0 && (
+          <details className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
+            <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-faint transition hover:text-muted">
+              Como detetamos — metodologia ({strategies.length} estratégias)
+            </summary>
+            <ul className="mt-3 space-y-3">
+              {strategies.map((s) => (
+                <li key={s.type} className="border-l-2 pl-3" style={{ borderColor: TYPE_COLOR[s.type] ?? "#9aa2b1" }}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-text">{s.label}</span>
+                    <span className="rounded-full border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-faint">{s.strength}</span>
+                  </div>
+                  {s.hypothesis && <p className="mt-0.5 text-xs text-muted">{s.hypothesis}</p>}
+                  {s.rule && <p className="mt-0.5 font-mono text-[11px] text-faint">{s.rule}</p>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat label="Sinais" value={loading ? "…" : num(signals.length)} />
