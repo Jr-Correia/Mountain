@@ -183,7 +183,58 @@ describe("rankCommunities", () => {
     expect(rankCommunities(comps, 10)).toHaveLength(0);
   });
 
-  it("minSize=2 inclui todas as 3 componentes", () => {
+  it("minSize=2 inclui todas as 3 componentes (sem maxSize explícito, default=200)", () => {
     expect(rankCommunities(comps, 2)).toHaveLength(3);
+  });
+
+  // ── Testes do novo parâmetro maxSize ────────────────────────────────────────
+
+  it("maxSize=3 exclui a componente de 4 membros (mercado gigante)", () => {
+    // F,G,H,I tem 4 membros → excluída por maxSize=3
+    const result = rankCommunities(comps, 2, 3);
+    expect(result).toHaveLength(2);
+    expect(result.every((c) => c.size <= 3)).toBe(true);
+  });
+
+  it("maxSize=4 inclui componentes de 2, 3 e 4 membros", () => {
+    const result = rankCommunities(comps, 2, 4);
+    expect(result).toHaveLength(3);
+  });
+
+  it("maxSize=2 exclui componentes de 3 e 4 membros", () => {
+    const result = rankCommunities(comps, 2, 2);
+    expect(result).toHaveLength(1);
+    expect(result[0].size).toBe(2);
+  });
+
+  it("componente gigante (>200 membros) excluída pelo default maxSize=200", () => {
+    // Simula a componente gigante do mercado real (ex.: 3160 membros)
+    const giant = Array.from({ length: 250 }, (_, i) => `node${i}`);
+    const compsWithGiant: Component[] = [
+      ...comps,
+      { members: giant, totalValue: 9_000_000, count: 500 },
+    ];
+    // Sem maxSize explícito → default 200 → gigante excluída
+    const result = rankCommunities(compsWithGiant, 2);
+    expect(result.every((c) => c.size <= 200)).toBe(true);
+    // A gigante (250 membros) não deve aparecer
+    expect(result.find((c) => c.size === 250)).toBeUndefined();
+  });
+
+  it("maxSize=Infinity inclui a componente gigante", () => {
+    const giant = Array.from({ length: 250 }, (_, i) => `node${i}`);
+    const compsWithGiant: Component[] = [
+      ...comps,
+      { members: giant, totalValue: 9_000_000, count: 500 },
+    ];
+    const result = rankCommunities(compsWithGiant, 2, Infinity);
+    expect(result.find((c) => c.size === 250)).toBeDefined();
+  });
+
+  it("minSize=3 e maxSize=3 → só a componente de exactamente 3 membros", () => {
+    const result = rankCommunities(comps, 3, 3);
+    expect(result).toHaveLength(1);
+    expect(result[0].size).toBe(3);
+    expect(result[0].totalValue).toBe(300);
   });
 });

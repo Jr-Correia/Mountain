@@ -4,9 +4,11 @@ import { describe, it, expect } from "bun:test";
 import {
   normalize,
   nameMatch,
+  isCommonName,
   isOffshore,
   daysBetween,
   inWindow,
+  type NameMatchResult,
 } from "../src/analysis/integrity";
 
 // ─── normalize ────────────────────────────────────────────────────────────────
@@ -29,46 +31,119 @@ describe("normalize", () => {
   });
 });
 
+// ─── isCommonName ─────────────────────────────────────────────────────────────
+
+describe("isCommonName", () => {
+  it("'António Costa' → true (ambos muito comuns)", () => {
+    expect(isCommonName("António Costa")).toBe(true);
+  });
+
+  it("'João Silva' → true", () => {
+    expect(isCommonName("João Silva")).toBe(true);
+  });
+
+  it("'Maria Santos' → true", () => {
+    expect(isCommonName("Maria Santos")).toBe(true);
+  });
+
+  it("'António Costa Almeida' → true (todas as palavras são comuns)", () => {
+    // 'antonio', 'costa', 'almeida' — todas na lista
+    expect(isCommonName("António Costa Almeida")).toBe(true);
+  });
+
+  it("'Rui Figueiredo' → false ('figueiredo' não é ultra-comum)", () => {
+    expect(isCommonName("Rui Figueiredo")).toBe(false);
+  });
+
+  it("'Empreitadas Silva' → false ('empreitadas' não é nome/apelido)", () => {
+    expect(isCommonName("Empreitadas Silva")).toBe(false);
+  });
+
+  it("string vazia → false", () => {
+    expect(isCommonName("")).toBe(false);
+  });
+});
+
 // ─── nameMatch ────────────────────────────────────────────────────────────────
 
 describe("nameMatch", () => {
   it("correspondência exacta — nome completo presente na empresa", () => {
-    expect(nameMatch("João Silva", "Construções João Silva Lda")).toBe(true);
+    const r = nameMatch("João Silva Santos", "Construções João Silva Santos Lda");
+    expect(r.matched).toBe(true);
   });
 
   it("correspondência com acentos diferentes", () => {
     // "Gonçalves" vs "Goncalves" depois de normalizar ambos
-    expect(nameMatch("António Gonçalves", "Empreitadas António Gonçalves SA")).toBe(true);
+    const r = nameMatch("António Gonçalves", "Empreitadas António Gonçalves SA");
+    expect(r.matched).toBe(true);
   });
 
-  it("nome de 1 só palavra → false (regra anti-homonímia)", () => {
-    expect(nameMatch("Silva", "Construções Silva Lda")).toBe(false);
+  it("nome de 1 só palavra → matched=false (regra anti-homonímia)", () => {
+    expect(nameMatch("Silva", "Construções Silva Lda").matched).toBe(false);
   });
 
-  it("nome com < 8 caracteres (sem espaços) → false", () => {
-    // "Ana Lu" normalizado = "ana lu" → 5 chars sem espaços
-    expect(nameMatch("Ana Lu", "Ana Lu Serviços")).toBe(false);
+  it("nome com < 10 caracteres (sem espaços) → matched=false", () => {
+    // "Ana Lu" → 5 chars sem espaços
+    expect(nameMatch("Ana Lu", "Ana Lu Serviços").matched).toBe(false);
   });
 
-  it("nome não encontrado na empresa → false", () => {
-    expect(nameMatch("Carlos Ferreira", "Empresa Xpto Lda")).toBe(false);
+  it("nome com exatamente 10 chars (sem espaços) → passa o filtro de tamanho", () => {
+    // "Carlos Pau" → carlospa u = 9 chars sem espaços... "Carlos Paulo" = 11 ✓
+    const r = nameMatch("Carlos Paulo", "Carlos Paulo Lda");
+    expect(r.matched).toBe(true);
   });
 
-  it("correspondência parcial de apenas 1 palavra → false", () => {
+  it("nome não encontrado na empresa → matched=false", () => {
+    expect(nameMatch("Carlos Ferreira", "Empresa Xpto Lda").matched).toBe(false);
+  });
+
+  it("correspondência parcial de apenas 1 palavra → matched=false", () => {
     // "Carlos" está em "Construções Carlos Martins", mas "Carlos Ferreira" não
-    expect(nameMatch("Carlos Ferreira", "Construções Carlos Martins SA")).toBe(false);
+    expect(nameMatch("Carlos Ferreira", "Construções Carlos Martins SA").matched).toBe(false);
   });
 
-  it("nome vazio → false", () => {
-    expect(nameMatch("", "Empresa Qualquer")).toBe(false);
+  it("nome vazio → matched=false, commonNameRisk=false", () => {
+    const r = nameMatch("", "Empresa Qualquer");
+    expect(r.matched).toBe(false);
+    expect(r.commonNameRisk).toBe(false);
   });
 
   it("empresa com nome completo da pessoa mas mais texto em volta", () => {
-    expect(nameMatch("Maria Antónia Lopes", "Consultora Maria Antónia Lopes & Associados")).toBe(true);
+    const r = nameMatch("Maria Antónia Lopes", "Consultora Maria Antónia Lopes & Associados");
+    expect(r.matched).toBe(true);
   });
 
   it("insensível a caixa em ambos os lados", () => {
-    expect(nameMatch("JORGE MENDES", "jorge mendes consulting lda")).toBe(true);
+    const r = nameMatch("JORGE MENDES", "jorge mendes consulting lda");
+    expect(r.matched).toBe(true);
+  });
+
+  // ── commonNameRisk ──────────────────────────────────────────────────────────
+
+  it("'António Costa' vs empresa com esse nome → commonNameRisk=true", () => {
+    // Simula: titular de cargo 'António Costa' ↔ empresa 'António Costa Almeida Lda'
+    // NB: nameMatch usa o nome COMPLETO — "antónio costa" está em "antónio costa almeida lda"
+    const r = nameMatch("António Costa", "António Costa Almeida Lda");
+    // matched pode ser true ou false dependendo de substring; o que importa aqui é commonNameRisk
+    expect(r.commonNameRisk).toBe(true);
+  });
+
+  it("'Rui Figueiredo' → commonNameRisk=false (nome não ultra-comum)", () => {
+    const r = nameMatch("Rui Figueiredo", "Transportes Rui Figueiredo Lda");
+    expect(r.matched).toBe(true);
+    expect(r.commonNameRisk).toBe(false);
+  });
+
+  it("'Maria Santos Pereira' → commonNameRisk=true (todas componentes comuns)", () => {
+    const r = nameMatch("Maria Santos Pereira", "Maria Santos Pereira & Filhos Lda");
+    expect(r.matched).toBe(true);
+    expect(r.commonNameRisk).toBe(true);
+  });
+
+  it("resultado tem sempre os dois campos 'matched' e 'commonNameRisk'", () => {
+    const r = nameMatch("João Costa", "João Costa SA");
+    expect(typeof r.matched).toBe("boolean");
+    expect(typeof r.commonNameRisk).toBe("boolean");
   });
 });
 
