@@ -156,7 +156,7 @@ export function GraphPage() {
 
         {/* Legenda de setores — clicável para filtrar (só na vista base) */}
         {!loading && (
-          <div className="pointer-events-auto absolute bottom-4 left-4 max-w-[220px] rounded-lg border border-line bg-ink/75 p-3 text-xs backdrop-blur">
+          <div className="pointer-events-auto absolute bottom-4 left-4 z-20 max-w-[220px] rounded-lg border border-line bg-ink/75 p-3 text-xs backdrop-blur">
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-faint">Setor (cor)</span>
               {sectorFilter && <button onClick={() => setSectorFilter(null)} className="text-[10px] text-gold hover:underline">limpar</button>}
@@ -176,7 +176,7 @@ export function GraphPage() {
 
         {/* Inspetor — detalhe do nó selecionado */}
         {sel && (
-          <div className="absolute right-4 top-16 max-h-[calc(100dvh-130px)] w-80 overflow-y-auto rounded-xl border border-line bg-surface/95 p-4 backdrop-blur rise">
+          <div className="absolute right-4 top-16 z-20 max-h-[calc(100dvh-130px)] w-80 overflow-y-auto rounded-xl border border-line bg-surface/95 p-4 backdrop-blur rise">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted">
                 <span className="h-2 w-2 rounded-full" style={{ background: colorOfSector(sel.sector) }} />
