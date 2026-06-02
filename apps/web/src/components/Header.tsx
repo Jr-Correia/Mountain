@@ -1,35 +1,27 @@
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useCommandPalette } from "./system/command-palette-context";
+import { StatusLED } from "./system/StatusLED";
 
 export function Header({ right }: { right?: ReactNode }) {
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `text-sm transition ${isActive ? "text-text" : "text-faint hover:text-muted"}`;
+  const { setOpen } = useCommandPalette();
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-ink/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-6 py-4 lg:px-8">
-        <div className="flex items-baseline gap-6">
-          <Link to="/" className="flex items-baseline">
-            <span className="font-display text-2xl font-semibold tracking-tight text-text">
-              Mountain<span className="text-gold">.</span>
-            </span>
-          </Link>
-          <nav className="flex items-center gap-4">
-            <NavLink to="/" end className={tab}>Sinais</NavLink>
-            <NavLink to="/situacao" className={tab}>Situação</NavLink>
-            <NavLink to="/sociedade" className={tab}>Sociedade</NavLink>
-            <NavLink to="/rede" className={tab}>Rede 3D</NavLink>
-            <NavLink to="/explorar" className={tab}>Explorar</NavLink>
-            <NavLink to="/entidades" className={tab}>Entidades</NavLink>
-            <NavLink to="/estrategias" className={tab}>Estratégias</NavLink>
-            <NavLink to="/panorama" className={tab}>Panorama</NavLink>
-            <NavLink to="/historico" className={tab}>Histórico</NavLink>
-            <NavLink to="/casos" className={tab}>Casos</NavLink>
-            <NavLink to="/integridade" className={tab}>Integridade</NavLink>
-            <NavLink to="/comparar" className={tab}>Comparar</NavLink>
-            <NavLink to="/fontes" className={tab}>Fontes</NavLink>
-          </nav>
+      <div className="flex items-center justify-between gap-4 px-6 py-3">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex items-center gap-2 rounded-md border border-line bg-surface/60 px-3 py-1.5 text-sm text-faint transition hover:border-gold/40 hover:text-muted"
+        >
+          <span>Pesquisar ou saltar…</span>
+          <kbd className="rounded border border-line bg-ink px-1.5 py-0.5 font-mono text-[10px] text-muted">⌘K</kbd>
+        </button>
+        <div className="flex items-center gap-4">
+          {right}
+          <div className="hidden items-center gap-3 md:flex">
+            <StatusLED state="ok" label="API" />
+            <StatusLED state="ok" label="Cache" />
+          </div>
         </div>
-        <div className="flex items-center gap-3 text-muted">{right}</div>
       </div>
       <div className="h-px w-full bg-gradient-to-r from-gold/60 via-gold/10 to-transparent" />
     </header>
