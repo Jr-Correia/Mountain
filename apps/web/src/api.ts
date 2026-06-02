@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat } from "./types";
 const BASE = "/api";
 
 export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
@@ -33,5 +33,14 @@ export async function getForecast(): Promise<ForecastPoint[]> {
 }
 export async function getCoalitions(): Promise<Coalition[]> {
   const r = await fetch(`${BASE}/coalitions`);
+  return r.json();
+}
+export async function getEvents(params: Record<string, string> = {}): Promise<EventRecord[]> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  const r = await fetch(`${BASE}/events?${qs}`);
+  return r.json();
+}
+export async function getEventStats(): Promise<EventStat[]> {
+  const r = await fetch(`${BASE}/events/stats`);
   return r.json();
 }

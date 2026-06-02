@@ -5,6 +5,7 @@ import { signals } from "./routes/signals";
 import { graph } from "./routes/graph";
 import { society } from "./routes/society";
 import { coalitions } from "./routes/coalitions";
+import { events } from "./routes/events";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -14,3 +15,4 @@ app.route("/signals", signals);
 app.route("/graph", graph);
 app.route("/society", society);
 app.route("/coalitions", coalitions);
+app.route("/events", events);

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SocietyPage } from "./pages/SocietyPage";
+import { SituacaoPage } from "./pages/SituacaoPage";
 import { ContractDetail } from "./pages/ContractDetail";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
@@ -18,6 +19,7 @@ export function App() {
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<InsightsPage />} />
+          <Route path="/situacao" element={<SituacaoPage />} />
           <Route path="/sociedade" element={<SocietyPage />} />
           <Route path="/rede" element={<GraphPage />} />
           <Route path="/explorar" element={<SearchPage />} />
