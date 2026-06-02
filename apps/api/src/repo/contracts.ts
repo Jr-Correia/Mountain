@@ -15,28 +15,35 @@ export interface ContractFilters {
 }
 
 export async function upsertContracts(rows: Contract[]): Promise<number> {
-  let n = 0;
-  for (const c of rows) {
-    if (!c.id) continue;
-    await sql`
-      INSERT INTO contracts (id, source, publication_date, signing_date, contract_type, procedure_type,
-        contracting_authority, contracting_authority_nif, contractor, contractor_nif,
-        object_description, cpv, value_eur, final_value_eur, price_change_reason, execution_location, raw)
-      VALUES (${c.id}, ${c.source}, ${c.publicationDate}, ${c.signingDate}, ${c.contractType}, ${c.procedureType},
-        ${c.contractingAuthority}, ${c.contractingAuthorityNif}, ${c.contractor}, ${c.contractorNif},
-        ${c.objectDescription}, ${c.cpv}, ${c.valueEur}, ${c.finalValueEur ?? null}, ${c.priceChangeReason ?? null},
-        ${c.executionLocation}, ${sql.json(c.raw as any)})
-      ON CONFLICT (id) DO UPDATE SET
-        source = EXCLUDED.source, publication_date = EXCLUDED.publication_date, signing_date = EXCLUDED.signing_date,
-        contract_type = EXCLUDED.contract_type, procedure_type = EXCLUDED.procedure_type,
-        contracting_authority = EXCLUDED.contracting_authority, contracting_authority_nif = EXCLUDED.contracting_authority_nif,
-        contractor = EXCLUDED.contractor, contractor_nif = EXCLUDED.contractor_nif,
-        object_description = EXCLUDED.object_description, cpv = EXCLUDED.cpv, value_eur = EXCLUDED.value_eur,
-        final_value_eur = EXCLUDED.final_value_eur, price_change_reason = EXCLUDED.price_change_reason,
-        execution_location = EXCLUDED.execution_location, raw = EXCLUDED.raw, ingested_at = now()`;
-    n++;
-  }
-  return n;
+  // Dedupe por id dentro do lote (um INSERT bulk não pode afetar a mesma linha 2×).
+  const byId = new Map<string, Contract>();
+  for (const c of rows) if (c.id) byId.set(c.id, c);
+  const batch = [...byId.values()];
+  if (batch.length === 0) return 0;
+
+  const values = batch.map((c) => ({
+    id: c.id, source: c.source,
+    publication_date: c.publicationDate, signing_date: c.signingDate,
+    contract_type: c.contractType, procedure_type: c.procedureType,
+    contracting_authority: c.contractingAuthority, contracting_authority_nif: c.contractingAuthorityNif,
+    contractor: c.contractor, contractor_nif: c.contractorNif,
+    object_description: c.objectDescription, cpv: c.cpv,
+    value_eur: c.valueEur, final_value_eur: c.finalValueEur ?? null,
+    price_change_reason: c.priceChangeReason ?? null, execution_location: c.executionLocation,
+    raw: sql.json(c.raw as any),
+  }));
+
+  await sql`
+    INSERT INTO contracts ${sql(values)}
+    ON CONFLICT (id) DO UPDATE SET
+      source = EXCLUDED.source, publication_date = EXCLUDED.publication_date, signing_date = EXCLUDED.signing_date,
+      contract_type = EXCLUDED.contract_type, procedure_type = EXCLUDED.procedure_type,
+      contracting_authority = EXCLUDED.contracting_authority, contracting_authority_nif = EXCLUDED.contracting_authority_nif,
+      contractor = EXCLUDED.contractor, contractor_nif = EXCLUDED.contractor_nif,
+      object_description = EXCLUDED.object_description, cpv = EXCLUDED.cpv, value_eur = EXCLUDED.value_eur,
+      final_value_eur = EXCLUDED.final_value_eur, price_change_reason = EXCLUDED.price_change_reason,
+      execution_location = EXCLUDED.execution_location, raw = EXCLUDED.raw, ingested_at = now()`;
+  return batch.length;
 }
 
 function buildWhere(f: ContractFilters) {

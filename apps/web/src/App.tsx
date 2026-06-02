@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
+import { EntitiesPage } from "./pages/EntitiesPage";
 import { SocietyPage } from "./pages/SocietyPage";
 import { SituacaoPage } from "./pages/SituacaoPage";
 import { ContractDetail } from "./pages/ContractDetail";
@@ -23,6 +24,7 @@ export function App() {
           <Route path="/sociedade" element={<SocietyPage />} />
           <Route path="/rede" element={<GraphPage />} />
           <Route path="/explorar" element={<SearchPage />} />
+          <Route path="/entidades" element={<EntitiesPage />} />
           <Route path="/contratos/:id" element={<ContractDetail />} />
         </Routes>
       </Suspense>

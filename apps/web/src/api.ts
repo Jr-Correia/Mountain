@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts } from "./types";
 const BASE = "/api";
 
 export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
@@ -13,6 +13,19 @@ export async function getContract(id: string): Promise<Contract> {
 export async function getStats(params: Record<string, string>): Promise<ProcedureStat[]> {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
   const r = await fetch(`${BASE}/contracts/stats?${qs}`);
+  return r.json();
+}
+export async function searchEntities(params: Record<string, string>): Promise<EntityResult> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  const r = await fetch(`${BASE}/entities?${qs}`);
+  return r.json();
+}
+export async function getEntity(id: string): Promise<Entity> {
+  const r = await fetch(`${BASE}/entities/${encodeURIComponent(id)}`);
+  return r.json();
+}
+export async function getEntityContracts(id: string): Promise<EntityContracts> {
+  const r = await fetch(`${BASE}/entities/${encodeURIComponent(id)}/contracts`);
   return r.json();
 }
 export async function getSignals(): Promise<Signal[]> {

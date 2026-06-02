@@ -18,6 +18,22 @@ export interface Contract {
 export interface SearchResult { items: Contract[]; total: number; limit: number; offset: number; }
 export interface ProcedureStat { procedure_type: string; count: number; total_value: number; }
 
+export interface Entity {
+  id: string;
+  nif: string | null;
+  name: string;
+  countryCode: string | null;
+  country: string | null;
+  numContracts: number;
+  asContractorCount: number;
+  asContractorValue: number;
+  asAuthorityCount: number;
+  asAuthorityValue: number;
+  source?: string;
+}
+export interface EntityResult { items: Entity[]; total: number; limit: number; offset: number; }
+export interface EntityContracts { entity: Entity; contracts: Contract[]; }
+
 export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite";
 export type Severity = "alto" | "medio" | "baixo";
 export interface Signal {
