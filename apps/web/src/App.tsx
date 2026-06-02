@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AppShell } from "./components/system/AppShell";
+import { CommandCenterPage } from "./pages/CommandCenterPage";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { EntitiesPage } from "./pages/EntitiesPage";
@@ -28,7 +29,8 @@ export function App() {
       <AppShell>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<InsightsPage />} />
+            <Route path="/" element={<CommandCenterPage />} />
+            <Route path="/sinais" element={<InsightsPage />} />
             <Route path="/situacao" element={<SituacaoPage />} />
             <Route path="/sociedade" element={<SocietyPage />} />
             <Route path="/rede" element={<GraphPage />} />
