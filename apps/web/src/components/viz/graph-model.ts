@@ -3,7 +3,8 @@ import louvain from "graphology-communities-louvain";
 import type { ExploreGraph } from "../../api";
 import { colorOfSector, FLAG_COLOR } from "./colors";
 
-const sizeOf = (value: number) => 2 + Math.log10(value + 1) * 1.6;
+// Hierarquia de tamanho com mais contraste: hubs grandes destacam-se (≈2 → ≈19).
+const sizeOf = (value: number) => Math.max(2, (Math.log10(value + 1) - 2) * 3.2);
 
 /** Build a graphology graph with deterministic circular seed positions, sizes,
  *  sector/flag colors and Louvain communities. WebGL-free → unit-testable. */
