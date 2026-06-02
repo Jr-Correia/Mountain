@@ -23,9 +23,32 @@ function MunicipalityCard({ m }: { m: MunicipalityImpact }) {
           <div className="text-[10px] uppercase tracking-wider text-faint">índice de tensão</div>
         </div>
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-2">
-        <div className="h-full rounded-full" style={{ width: `${m.tensionIndex}%`, background: color }} />
-      </div>
+      {(() => {
+        const b = (m as any).breakdown as { socioeconomic: number; opacity: number; signals: number } | undefined;
+        const segs = b ? [
+          { k: "socioeconómico", v: b.socioeconomic, c: "#4ec5b8" },
+          { k: "opacidade", v: b.opacity, c: "#d8a64a" },
+          { k: "sinais", v: b.signals, c: "#e5575b" },
+        ] : null;
+        return (
+          <div className="mt-3">
+            <div className="flex h-1.5 overflow-hidden rounded-full bg-ink-2">
+              {segs
+                ? segs.map((s) => (s.v > 0 ? <div key={s.k} style={{ width: `${s.v}%`, background: s.c }} /> : null))
+                : <div className="h-full rounded-full" style={{ width: `${m.tensionIndex}%`, background: color }} />}
+            </div>
+            {segs && (
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-faint">
+                {segs.map((s) => (
+                  <span key={s.k} className="flex items-center gap-1">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: s.c }} />{s.k} {s.v}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <Metric k="Gasto / habitante" v={eur(m.perCapita)} accent />
         <Metric k="Gasto total" v={eur(m.totalSpending)} />
