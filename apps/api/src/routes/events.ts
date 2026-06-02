@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import { listEvents, eventStats } from "../realtime/store";
+import { cached } from "../cache";
 
 export const events = new Hono();
 
-events.get("/stats", async (c) => c.json(await eventStats()));
+// Eventos mudam com o scheduler de tempo-real → TTL curto (não a invalidação de ingestão).
+events.get("/stats", async (c) => c.json(await cached("events:stats", 60, () => eventStats())));
 events.get("/", async (c) => {
   const q = c.req.query();
-  return c.json(await listEvents({ type: q.type || undefined, from: q.from || undefined, to: q.to || undefined, limit: q.limit ? Number(q.limit) : 100 }));
+  const key = "events:list:" + new URL(c.req.url).search;
+  return c.json(await cached(key, 60, () => listEvents({ type: q.type || undefined, from: q.from || undefined, to: q.to || undefined, limit: q.limit ? Number(q.limit) : 100 })));
 });

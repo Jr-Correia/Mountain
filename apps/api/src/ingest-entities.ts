@@ -1,6 +1,7 @@
 import { sql } from "./db/client";
 import { dadosGovEntitiesSource, parseDadosGovEntity } from "./sources/dados-gov/entities";
 import { upsertEntities } from "./repo/entities";
+import { cacheInvalidateAll } from "./cache";
 import type { Entity } from "./domain/entity";
 
 export async function runEntityIngest(source = dadosGovEntitiesSource()) {
@@ -19,6 +20,7 @@ export async function runEntityIngest(source = dadosGovEntitiesSource()) {
     if (batch.length) upserted += await upsertEntities(batch);
     await sql`UPDATE ingestion_runs SET finished_at = now(), records_seen = ${seen},
       records_upserted = ${upserted}, status = 'done' WHERE id = ${run.id}`;
+    await cacheInvalidateAll();
     return { seen, upserted };
   } catch (e: any) {
     await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',
@@ -31,5 +33,7 @@ if (import.meta.main) {
   console.log("a ingerir entidades de dados.gov.pt (Portal BASE / IMPIC)…");
   const res = await runEntityIngest();
   console.log("ingestão de entidades concluída", res);
+  const { warmCache } = await import("./warm");
+  await warmCache().catch((e) => console.error("warm falhou:", e?.message ?? e));
   await sql.end();
 }

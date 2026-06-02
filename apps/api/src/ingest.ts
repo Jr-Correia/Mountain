@@ -2,6 +2,9 @@ import { sql } from "./db/client";
 import { fileJsonSource } from "./sources/base-gov/source";
 import { parseBaseContract } from "./sources/base-gov/parse";
 import { upsertContracts } from "./repo/contracts";
+import { cacheInvalidateAll, acquireLock, releaseLock } from "./cache";
+import { warmCache } from "./warm";
+import { refreshMatViews } from "./matviews";
 import type { Contract } from "./domain/contract";
 
 export interface RecordSource {
@@ -10,11 +13,17 @@ export interface RecordSource {
 export interface IngestOptions {
   sourceName?: string;
   parse?: (raw: any) => Contract;
+  /** Não pré-aquecer a cache no fim (usar em backfills multi-ano; aquece-se uma vez no fim). */
+  skipWarm?: boolean;
 }
 
 export async function runIngest(source: RecordSource, opts: IngestOptions = {}) {
   const sourceName = opts.sourceName ?? "base.gov.pt";
   const parse = opts.parse ?? parseBaseContract;
+  // Lock distribuído: impede duas ingestões em simultâneo (sem Redis, é no-op).
+  if (!(await acquireLock("ingest", 3600))) {
+    throw new Error("Já existe uma ingestão em curso (lock Redis). Tenta mais tarde.");
+  }
   const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES (${sourceName}) RETURNING id`;
   let seen = 0, upserted = 0;
   try {
@@ -29,11 +38,20 @@ export async function runIngest(source: RecordSource, opts: IngestOptions = {}) 
     if (batch.length) upserted += await upsertContracts(batch);
     await sql`UPDATE ingestion_runs SET finished_at = now(), records_seen = ${seen},
       records_upserted = ${upserted}, status = 'done' WHERE id = ${run.id}`;
+    await cacheInvalidateAll();
+    // Finaliza (uma vez; nos backfills multi-ano faz-se no fim): recria as
+    // tabelas-resumo e pré-aquece a cache — nunca há cold-miss no 1.º pedido.
+    if (!opts.skipWarm) {
+      await refreshMatViews().catch((e) => console.error("refresh MV falhou:", e?.message ?? e));
+      await warmCache().catch((e) => console.error("warm falhou:", e?.message ?? e));
+    }
     return { seen, upserted };
   } catch (e: any) {
     await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',
       error = ${String(e?.message ?? e)} WHERE id = ${run.id}`;
     throw e;
+  } finally {
+    await releaseLock("ingest");
   }
 }
 

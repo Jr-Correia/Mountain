@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { searchContracts, countContracts, getContract, statsByProcedure, type ContractFilters } from "../repo/contracts";
+import { cached, ANALYSIS_TTL } from "../cache";
 
 export const contracts = new Hono();
 
@@ -20,7 +21,9 @@ function parseFilters(c: any): ContractFilters {
   };
 }
 
-contracts.get("/stats", async (c) => c.json(await statsByProcedure(parseFilters(c))));
+contracts.get("/stats", async (c) =>
+  c.json(await cached("contracts:stats:" + new URL(c.req.url).search, ANALYSIS_TTL, () => statsByProcedure(parseFilters(c)))),
+);
 
 contracts.get("/:id", async (c) => {
   const row = await getContract(c.req.param("id"));
@@ -29,6 +32,9 @@ contracts.get("/:id", async (c) => {
 
 contracts.get("/", async (c) => {
   const f = parseFilters(c);
-  const [items, total] = await Promise.all([searchContracts(f), countContracts(f)]);
-  return c.json({ items, total, limit: f.limit ?? 50, offset: f.offset ?? 0 });
+  const key = "contracts:list:" + new URL(c.req.url).search;
+  return c.json(await cached(key, ANALYSIS_TTL, async () => {
+    const [items, total] = await Promise.all([searchContracts(f), countContracts(f)]);
+    return { items, total, limit: f.limit ?? 50, offset: f.offset ?? 0 };
+  }));
 });

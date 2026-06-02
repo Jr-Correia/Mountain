@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { searchEntities, countEntities, getEntity, entityContracts, type EntityFilters } from "../repo/entities";
+import { searchEntities, countEntities, getEntity, entityContracts, topEntitiesByValue, type EntityFilters } from "../repo/entities";
+import { cached, zsetTop, ANALYSIS_TTL } from "../cache";
 
 export const entities = new Hono();
 
@@ -19,6 +20,20 @@ function parseFilters(c: any): EntityFilters {
   };
 }
 
+// Rankings instantâneos (ZSET Redis), com fallback SQL se a cache estiver fria.
+entities.get("/rankings", async (c) => {
+  const kind = ["contractors", "authorities", "suspect"].includes(c.req.query("kind") ?? "")
+    ? (c.req.query("kind") as string)
+    : "contractors";
+  const limit = Math.min(Number(c.req.query("limit")) || 20, 100);
+  let top = await zsetTop(kind, limit);
+  if (top.length === 0 && kind !== "suspect") {
+    const rows = await topEntitiesByValue(kind === "authorities" ? "authority" : "contractor", limit);
+    top = rows.map((r) => ({ member: r.name, score: r.value }));
+  }
+  return c.json({ kind, items: top });
+});
+
 entities.get("/:id/contracts", async (c) => {
   const ent = await getEntity(c.req.param("id"));
   if (!ent) return c.json({ error: "not found" }, 404);
@@ -34,6 +49,9 @@ entities.get("/:id", async (c) => {
 
 entities.get("/", async (c) => {
   const f = parseFilters(c);
-  const [items, total] = await Promise.all([searchEntities(f), countEntities(f)]);
-  return c.json({ items, total, limit: f.limit ?? 50, offset: f.offset ?? 0 });
+  const key = "entities:list:" + new URL(c.req.url).search;
+  return c.json(await cached(key, ANALYSIS_TTL, async () => {
+    const [items, total] = await Promise.all([searchEntities(f), countEntities(f)]);
+    return { items, total, limit: f.limit ?? 50, offset: f.offset ?? 0 };
+  }));
 });
