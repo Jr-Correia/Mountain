@@ -12,6 +12,7 @@ import {
   GitCompare,
   ListChecks,
   Database,
+  Siren,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,7 +28,7 @@ export interface RailGroup {
 }
 
 export const RAIL_GROUPS: RailGroup[] = [
-  { group: "Centro", items: [{ to: "/", label: "Sinais", icon: Activity, end: true }] },
+  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }] },
   {
     group: "Investigar",
     items: [

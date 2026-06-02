@@ -11,7 +11,7 @@ test("rende todos os itens de navegação", () => {
     </MemoryRouter>
   );
   const total = RAIL_GROUPS.reduce((n, g) => n + g.items.length, 0);
-  expect(total).toBe(13);
+  expect(total).toBe(14);
   expect(screen.getByRole("link", { name: /Rede 3D/i })).toBeDefined();
   expect(screen.getByRole("link", { name: /Entidades/i })).toBeDefined();
 });
