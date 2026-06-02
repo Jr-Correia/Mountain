@@ -312,7 +312,8 @@ Rotas finas (estilo `society.ts`); a lógica vive em `ask/`.
 
 - **v1 (este spec):** motor completo + capacidades existentes embrulhadas +
   `redes_decisor_beneficiario` + painel `PerguntarPage`. Zero fontes novas.
-  Versões *lite* de portas giratórias / coautorias entram se o esforço for baixo.
+  - *Stretch (não bloqueia a v1):* versões *lite* de portas giratórias / coautorias
+    parlamentares, **apenas se** o esforço for trivial sobre os dados atuais.
 - **v2:** fonte de **indicadores socioeconómicos** (INE/PORDATA) → capacidade
   `indicador_por_governo` (desemprego/inflação por mandato — o padrão "X por governo");
   planeamento multi-capacidade; streaming de progresso no painel.
