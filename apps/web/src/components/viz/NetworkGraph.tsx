@@ -14,33 +14,37 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const graph = buildGraphModel(data);
-    const iters = graph.order > 2000 ? 100 : 250;
+    const el = containerRef.current;
+    if (!el || data.nodes.length === 0) return;
+    let renderer: Sigma | null = null;
     try {
-      forceAtlas2.assign(graph, { iterations: iters, settings: { gravity: 0.5, scalingRatio: 8, barnesHutOptimize: graph.order > 1000 } });
-    } catch { /* layout best-effort */ }
-    const renderer = new Sigma(graph, containerRef.current, {
-      defaultEdgeColor: "rgba(120,130,150,0.12)",
-      labelColor: { color: "#9aa2b1" },
-      labelDensity: 0.2,
-      labelRenderedSizeThreshold: 8,
-    });
-
-    renderer.on("enterNode", ({ node }) => {
-      const neighbors = new Set<string>([node, ...graph.neighbors(node)]);
-      renderer.setSetting("nodeReducer", (n, attrs) =>
-        neighbors.has(n) ? attrs : { ...attrs, color: "#20242c", label: "" });
-      renderer.setSetting("edgeReducer", (e, attrs) =>
-        graph.hasExtremity(e, node) ? { ...attrs, color: "rgba(216,166,74,0.4)" } : { ...attrs, hidden: true });
-    });
-    renderer.on("leaveNode", () => {
-      renderer.setSetting("nodeReducer", null);
-      renderer.setSetting("edgeReducer", null);
-    });
-    if (onNodeClick) renderer.on("clickNode", ({ node }) => onNodeClick(node));
-
-    return () => { renderer.kill(); };
+      const graph = buildGraphModel(data);
+      const iters = graph.order > 2000 ? 100 : 250;
+      try {
+        forceAtlas2.assign(graph, { iterations: iters, settings: { gravity: 0.5, scalingRatio: 8, barnesHutOptimize: graph.order > 1000 } });
+      } catch { /* layout best-effort */ }
+      const r = new Sigma(graph, el, {
+        defaultEdgeColor: "rgba(120,130,150,0.12)",
+        labelColor: { color: "#9aa2b1" },
+        labelDensity: 0.2,
+        labelRenderedSizeThreshold: 8,
+      });
+      renderer = r;
+      r.on("enterNode", ({ node }) => {
+        const neighbors = new Set<string>([node, ...graph.neighbors(node)]);
+        r.setSetting("nodeReducer", (n, attrs) => (neighbors.has(n) ? attrs : { ...attrs, color: "#20242c", label: "" }));
+        r.setSetting("edgeReducer", (e, attrs) => (graph.hasExtremity(e, node) ? { ...attrs, color: "rgba(216,166,74,0.4)" } : { ...attrs, hidden: true }));
+      });
+      r.on("leaveNode", () => {
+        r.setSetting("nodeReducer", null);
+        r.setSetting("edgeReducer", null);
+      });
+      if (onNodeClick) r.on("clickNode", ({ node }) => onNodeClick(node));
+    } catch (e) {
+      // Nunca deixar uma falha do Sigma derrubar a app inteira — regista e segue.
+      console.error("NetworkGraph: falha ao iniciar o Sigma:", e);
+    }
+    return () => { renderer?.kill(); };
   }, [data, onNodeClick]);
 
   return <div ref={containerRef} className={`h-full w-full ${className}`} />;
