@@ -13,6 +13,7 @@ export interface MunicipalityImpact {
   ajusteShare: number; // 0-1
   signalCount: number;
   tensionIndex: number; // 0-100, agregado e EXPERIMENTAL
+  breakdown: { socioeconomic: number; opacity: number; signals: number }; // contribuições (pontos)
 }
 
 /**
@@ -40,20 +41,22 @@ export async function impactByMunicipality(): Promise<MunicipalityImpact[]> {
       (s) => s.authority && s.authority.toLowerCase().includes(String(m.name).toLowerCase())
     ).length;
     const unemp = Number(m.unemployment_rate ?? 0);
+    const pp = Number(m.purchasing_power ?? 100);
 
-    // Índice de tensão (0-100): stress socioeconómico + opacidade da contratação + densidade de sinais.
-    const tensionIndex = Math.round(
-      Math.min(100,
-        (Math.min(unemp, 15) / 15) * 40 +
-        ajusteShare * 30 +
-        Math.min(1, signalCount / 3) * 30)
-    );
+    // Índice de tensão (0-100): vulnerabilidade socioeconómica (desemprego + baixo poder
+    // de compra) + opacidade da contratação (ajuste direto) + densidade de sinais.
+    const vulnerability = Math.min(1, (Math.min(unemp, 15) / 15) * 0.6 + (Math.max(0, 100 - pp) / 40) * 0.4);
+    const socioeconomic = Math.round(vulnerability * 40);
+    const opacity = Math.round(ajusteShare * 30);
+    const signalsPts = Math.round(Math.min(1, signalCount / 3) * 30);
+    const tensionIndex = Math.min(100, socioeconomic + opacity + signalsPts);
 
     out.push({
       name: m.name, population: m.population, unemployment: unemp,
-      purchasingPower: Number(m.purchasing_power ?? 0), region: m.region ?? null,
+      purchasingPower: pp, region: m.region ?? null,
       totalSpending: total, perCapita, contractCount: agg.n, ajusteShare,
       signalCount, tensionIndex,
+      breakdown: { socioeconomic, opacity, signals: signalsPts },
     });
   }
   return out.sort((a, b) => b.tensionIndex - a.tensionIndex);

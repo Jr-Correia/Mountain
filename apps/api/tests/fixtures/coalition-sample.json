@@ -1,0 +1,8 @@
+[
+  { "idcontrato": "rc1", "dataPublicacao": "2024-01-15", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530111111 - Câmara Municipal de Rio Claro", "adjudicatarios": "520111111 - Alfa Obras, Lda", "objectoContrato": "Pavimentação rua 1", "precoContratual": "45.000,00 €" },
+  { "idcontrato": "rc2", "dataPublicacao": "2024-03-15", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530111111 - Câmara Municipal de Rio Claro", "adjudicatarios": "520222222 - Beta Infra, SA", "objectoContrato": "Pavimentação rua 2", "precoContratual": "48.000,00 €" },
+  { "idcontrato": "rc3", "dataPublicacao": "2024-05-15", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530111111 - Câmara Municipal de Rio Claro", "adjudicatarios": "520333333 - Gama Construções, Lda", "objectoContrato": "Pavimentação rua 3", "precoContratual": "47.000,00 €" },
+  { "idcontrato": "ma1", "dataPublicacao": "2024-02-10", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530222222 - Câmara Municipal de Monte Alto", "adjudicatarios": "520111111 - Alfa Obras, Lda", "objectoContrato": "Saneamento zona A", "precoContratual": "52.000,00 €" },
+  { "idcontrato": "ma2", "dataPublicacao": "2024-04-10", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530222222 - Câmara Municipal de Monte Alto", "adjudicatarios": "520222222 - Beta Infra, SA", "objectoContrato": "Saneamento zona B", "precoContratual": "51.000,00 €" },
+  { "idcontrato": "ma3", "dataPublicacao": "2024-06-10", "tipoprocedimento": "Ajuste Direto", "adjudicante": "530222222 - Câmara Municipal de Monte Alto", "adjudicatarios": "520333333 - Gama Construções, Lda", "objectoContrato": "Saneamento zona C", "precoContratual": "53.000,00 €" }
+]
