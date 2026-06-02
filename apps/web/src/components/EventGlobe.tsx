@@ -47,17 +47,19 @@ export default function EventGlobe({ events, cutoff }: { events: EventRecord[]; 
       <Globe
         ref={globeEl}
         width={dim.w} height={dim.h}
-        globeImageUrl="https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-dark.jpg"
+        globeImageUrl="https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg"
+        bumpImageUrl="https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png"
         backgroundColor="#0a0c10"
-        showAtmosphere atmosphereColor="#d8a64a" atmosphereAltitude={0.16}
+        showAtmosphere atmosphereColor="#3a6ea5" atmosphereAltitude={0.22}
         pointsData={pts} pointLat="lat" pointLng="lng"
         pointColor={colorFor}
-        pointAltitude={(p: any) => (p.severity === "vermelho" ? 0.12 : 0.02)}
-        pointRadius={0.28}
-        pointLabel={(p: any) => p.title}
+        pointAltitude={(p: any) => (p.severity === "vermelho" ? 0.16 : p.severity === "laranja" ? 0.08 : 0.03)}
+        pointRadius={(p: any) => (p.severity === "vermelho" ? 0.45 : 0.3)}
+        pointResolution={6}
+        pointLabel={(p: any) => `<div style="background:#14181f;border:1px solid #262c38;border-radius:6px;padding:4px 8px;font:12px system-ui;color:#ecebe6">${p.title}</div>`}
         ringsData={rings}
         ringColor={(r: any) => (t: number) => hexRgba(r.color, Math.sqrt(1 - t))}
-        ringMaxRadius={4} ringPropagationSpeed={2} ringRepeatPeriod={700}
+        ringMaxRadius={5} ringPropagationSpeed={2.5} ringRepeatPeriod={650}
       />
     </div>
   );
