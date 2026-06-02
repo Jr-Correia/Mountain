@@ -1,17 +1,27 @@
 import { sql } from "./db/client";
-import { fileJsonSource, type RawRecordSource } from "./sources/base-gov/source";
+import { fileJsonSource } from "./sources/base-gov/source";
 import { parseBaseContract } from "./sources/base-gov/parse";
 import { upsertContracts } from "./repo/contracts";
 import type { Contract } from "./domain/contract";
 
-export async function runIngest(source: RawRecordSource, sourceName = "base.gov.pt") {
+export interface RecordSource {
+  records(): AsyncIterable<any>;
+}
+export interface IngestOptions {
+  sourceName?: string;
+  parse?: (raw: any) => Contract;
+}
+
+export async function runIngest(source: RecordSource, opts: IngestOptions = {}) {
+  const sourceName = opts.sourceName ?? "base.gov.pt";
+  const parse = opts.parse ?? parseBaseContract;
   const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES (${sourceName}) RETURNING id`;
   let seen = 0, upserted = 0;
   try {
     let batch: Contract[] = [];
     for await (const raw of source.records()) {
       seen++;
-      const c = parseBaseContract(raw);
+      const c = parse(raw);
       if (!c.id) continue;
       batch.push(c);
       if (batch.length >= 500) { upserted += await upsertContracts(batch); batch = []; }
