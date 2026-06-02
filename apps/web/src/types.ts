@@ -59,3 +59,15 @@ export interface MunicipalityImpact {
   tensionIndex: number;
 }
 export interface ForecastPoint { month: string; value: number; kind: "history" | "forecast"; }
+
+export interface Coalition {
+  id: string;
+  contractors: string[];
+  authorities: string[];
+  contractorCount: number;
+  authorityCount: number;
+  totalValue: number;
+  contractCount: number;
+  flaggedCount: number;
+  score: number;
+}
