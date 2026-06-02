@@ -15,13 +15,10 @@ async function hit(path: string) {
 }
 
 const paths = [
-  "/centrality/hubs?limit=8",
+  "/overview",
+  "/overview/sources-health",
   "/centrality/communities?min=3",
-  "/integrity/offshore",
-  "/integrity/pre-election?windowDays=90",
   "/integrity/revolving-door",
-  "/jurisprudence/stats",
-  "/audits/stats",
 ];
 
 for (const p of paths) await hit(p);
