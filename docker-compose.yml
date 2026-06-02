@@ -1,6 +1,10 @@
 services:
   db:
     image: postgres:16
+    # /dev/shm default do Docker é 64MB — insuficiente para queries paralelas do
+    # Postgres sobre milhões de contratos (erro 53100 "could not resize shared
+    # memory segment"). 1GB dá folga para hash aggregates e parallel workers.
+    shm_size: "1gb"
     environment:
       POSTGRES_USER: mountain
       POSTGRES_PASSWORD: REDACTED

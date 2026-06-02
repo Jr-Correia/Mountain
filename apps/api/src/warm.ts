@@ -4,6 +4,8 @@ import { getSignals } from "./analysis/signals";
 import { getGraph } from "./analysis/graph";
 import { detectCoalitions } from "./analysis/coalitions";
 import { impactByMunicipality, spendingForecast, riskByGeography } from "./analysis/society";
+import { loadEdges } from "./analysis/network";
+import { getOverview, getSourcesHealth } from "./analysis/overview";
 
 const label = (s: string) => s.match(/^\d{9}\s*-\s*(.+)$/)?.[1] ?? s;
 
@@ -52,4 +54,10 @@ export async function warmCache(): Promise<void> {
     cacheSet("society:risk-map:municipality", riskMunicipality, ANALYSIS_TTL),
     warmRankings(signals),
   ]);
+
+  // Pré-aquece a rede e a página-capa (Estado da Nação). Estas leem o cache de
+  // signals/edges acabado de popular — o custo é pago aqui, no job de ingestão,
+  // e NUNCA num pedido do utilizador (que passa a servir do cache em ~1ms).
+  await loadEdges();
+  await Promise.all([getOverview(), getSourcesHealth()]);
 }

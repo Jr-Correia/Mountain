@@ -170,7 +170,10 @@ export async function getOverview(): Promise<Overview> {
     let topSignals: TopSignal[] = [];
     let signalCount = 0;
     try {
-      const signals: Signal[] = await getSignals();
+      // Lê o cache partilhado com /signals (pré-aquecido por warmCache na ingestão).
+      // Só calcula se estiver frio — NUNCA recalcula os ~16s a cada pedido do /overview,
+      // e não compete com o REFRESH das materialized views durante a ingestão.
+      const signals: Signal[] = await cached("signals", ANALYSIS_TTL, getSignals);
       signalCount = signals.length;
       topSignals = signals.slice(0, 5).map((s) => ({
         id: s.id,
