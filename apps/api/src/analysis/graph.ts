@@ -26,14 +26,20 @@ const label = (s: string) => {
   return m ? m[1] : s;
 };
 
-/** Constrói o grafo entidade↔empresa a partir dos contratos, marcando o que aparece nos sinais. */
-export async function getGraph(): Promise<Graph> {
+/**
+ * Constrói o grafo entidade↔empresa a partir dos contratos, marcando o que
+ * aparece nos sinais. Limitado às maiores relações por valor — num dataset
+ * nacional há dezenas de milhar de pares; o grafo mostra os mais relevantes.
+ */
+export async function getGraph(limit = 200): Promise<Graph> {
   const edges = await sql`
     SELECT contracting_authority AS authority, contractor,
       count(*)::int AS n, sum(value_eur)::float AS total
     FROM contracts
     WHERE contracting_authority IS NOT NULL AND contractor IS NOT NULL AND value_eur IS NOT NULL
-    GROUP BY contracting_authority, contractor`;
+    GROUP BY contracting_authority, contractor
+    ORDER BY sum(value_eur) DESC NULLS LAST
+    LIMIT ${limit}`;
 
   const signals = await getSignals();
   const flagged = new Set<string>();
