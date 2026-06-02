@@ -29,27 +29,81 @@ export function normalize(s: string): string {
 }
 
 /**
- * Correspondência de nome completo: devolve `true` se `personName` aparece,
- * normalizado, no texto `companyText` (nome do adjudicatário ou razão social).
+ * Primeiros nomes portugueses muito comuns (normalizados).
+ * Usados para detectar correspondências de alto risco de homonímia.
+ * Critério: os ~40 nomes masculinos/femininos mais frequentes em PT.
+ */
+const COMMON_FIRST_NAMES = new Set([
+  "joao", "jose", "antonio", "manuel", "francisco", "carlos", "paulo",
+  "pedro", "luis", "miguel", "jorge", "rui", "mario", "fernando", "nuno",
+  "hugo", "andre", "tiago", "rodrigo", "david", "rafael", "bruno",
+  "maria", "ana", "isabel", "teresa", "carla", "patricia", "sandra",
+  "filipa", "catarina", "paula", "rita", "ines", "sofia", "claudia",
+  "helena", "cristina", "margarida", "beatriz", "vera", "rosa",
+]);
+
+/**
+ * Apelidos portugueses muito comuns (normalizados).
+ * Os ~30 apelidos mais frequentes em PT.
+ */
+const COMMON_SURNAMES = new Set([
+  "silva", "santos", "ferreira", "pereira", "oliveira", "costa", "rodrigues",
+  "martins", "jesus", "sousa", "fernandes", "gomes", "lopes", "marques",
+  "alves", "almeida", "ribeiro", "pinto", "carvalho", "teixeira", "moreira",
+  "correia", "mendes", "nunes", "vieira", "monteiro", "cardoso", "reis",
+  "simoes", "melo",
+]);
+
+/**
+ * Devolve `true` se TODAS as palavras do nome (normalizado) são componentes
+ * muito comuns (primeiro nome + apelido ultra-frequentes). Isto sinaliza
+ * alto risco de homonímia — ex.: "João Silva", "António Costa".
+ *
+ * Função pura — exportada para testes.
+ */
+export function isCommonName(personName: string): boolean {
+  const words = normalize(personName).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  return words.every((w) => COMMON_FIRST_NAMES.has(w) || COMMON_SURNAMES.has(w));
+}
+
+/**
+ * Resultado estendido de correspondência de nome: inclui se a correspondência
+ * ocorreu e se o nome tem alto risco de homonímia.
+ */
+export interface NameMatchResult {
+  matched: boolean;
+  /**
+   * `true` se todas as componentes do nome são muito comuns (ex.: "João Silva"),
+   * aumentando o risco de falso positivo por homonímia. Útil para a UI filtrar/ordenar.
+   */
+  commonNameRisk: boolean;
+}
+
+/**
+ * Correspondência de nome completo: devolve `matched` (bool) e `commonNameRisk` (bool).
  *
  * Requisitos mínimos de segurança anti-homonímia:
  *   - O nome da pessoa tem de ter >= 2 palavras
- *   - O nome normalizado tem de ter >= 8 caracteres
+ *   - O nome normalizado (sem espaços) tem de ter >= 10 caracteres
  *   - A correspondência é por inclusão de substring (nome completo dentro do texto)
  *     — nunca por correspondência parcial de 1 palavra só
  *
  * Função pura — sem acesso a DB; exportada para testes.
  */
-export function nameMatch(personName: string, companyText: string): boolean {
+export function nameMatch(personName: string, companyText: string): NameMatchResult {
   const normPerson = normalize(personName);
   const normCompany = normalize(companyText);
 
   // Rejeitar nomes demasiado curtos ou com apenas 1 palavra
   const words = normPerson.split(/\s+/).filter(Boolean);
-  if (words.length < 2) return false;
-  if (normPerson.replace(/\s+/g, "").length < 8) return false;
+  if (words.length < 2) return { matched: false, commonNameRisk: false };
+  // Mínimo 10 chars (sem espaços) — mais restritivo que os 8 anteriores
+  if (normPerson.replace(/\s+/g, "").length < 10) return { matched: false, commonNameRisk: false };
 
-  return normCompany.includes(normPerson);
+  const matched = normCompany.includes(normPerson);
+  const commonNameRisk = isCommonName(personName);
+  return { matched, commonNameRisk };
 }
 
 // ─── Lista de jurisdições offshore / alto risco ───────────────────────────────
@@ -154,6 +208,12 @@ export interface RevolvingDoorResult {
   /** Aviso ético obrigatório — gerado automaticamente em cada resultado. */
   note: string;
   confidence: "baixa";
+  /**
+   * `true` quando todas as componentes do nome são muito comuns em PT
+   * (ex.: "João Silva"). A UI deve ordenar/filtrar estes resultados para o fim
+   * pois têm risco acrescido de falso positivo por homonímia.
+   */
+  commonNameRisk: boolean;
 }
 
 export interface OffshoreContractorResult {
@@ -214,7 +274,8 @@ export async function revolvingDoor(): Promise<RevolvingDoorResult[]> {
       const companyName: string = c.contractor ?? "";
       if (!companyName) continue;
 
-      if (nameMatch(personName, companyName)) {
+      const match = nameMatch(personName, companyName);
+      if (match.matched) {
         results.push({
           person: personName,
           office: h.office ?? "",
@@ -225,6 +286,7 @@ export async function revolvingDoor(): Promise<RevolvingDoorResult[]> {
           // Aviso ético obrigatório — nunca remover
           note: "Indício fraco — possível homonímia; requer verificação manual antes de qualquer conclusão",
           confidence: "baixa",
+          commonNameRisk: match.commonNameRisk,
         });
       }
     }
@@ -276,17 +338,28 @@ export async function offshoreContractors(): Promise<OffshoreContractorResult[]>
 
   if (results.length === 0) return results;
 
-  // Enriquece com contagem real de contratos por adjudicatário
+  // Enriquece com contagem REAL de contratos da tabela `contracts`.
+  // Estratégia: se a entidade tiver NIF (campo `nif` em `entities`), cruza por NIF;
+  // caso contrário, cruza por nome exato do adjudicatário.
+  // Fazemos uma única query com LEFT JOIN para cobrir ambos os casos.
   const names = results.map((r) => r.contractor);
   const counts = await sql`
-    SELECT contractor, count(*)::int AS n
-    FROM contracts
-    WHERE contractor = ANY(${names})
-    GROUP BY contractor`;
+    SELECT
+      e.name          AS contractor,
+      count(c.id)::int AS n
+    FROM entities e
+    LEFT JOIN contracts c
+      ON (
+        (e.nif IS NOT NULL AND c.contractor_nif = e.nif)
+        OR
+        (e.nif IS NULL AND c.contractor = e.name)
+      )
+    WHERE e.name = ANY(${names}::text[])
+    GROUP BY e.name`;
 
   const countMap = new Map<string, number>();
   for (const row of counts as any[]) {
-    countMap.set(row.contractor, Number(row.n));
+    countMap.set(row.contractor, Number(row.n ?? 0));
   }
   for (const r of results) {
     r.contractCount = countMap.get(r.contractor) ?? 0;

@@ -183,18 +183,25 @@ export function connectedComponents(edges: Edge[]): Component[] {
 }
 
 /**
- * Filtra componentes por tamanho mínimo e devolve-as ordenadas por
+ * Filtra componentes por tamanho mínimo e máximo, e devolve-as ordenadas por
  * totalValue desc, com um id estável e o campo `size`.
  *
+ * Componentes gigantes (ex.: > 200 membros) NÃO são anéis suspeitos — são o
+ * mercado geral interligado. O parâmetro `maxSize` (default 200) exclui-as
+ * para reduzir ruído. A maior componente real pode ter 3000+ membros e seria
+ * um falso positivo óbvio sem este filtro.
+ *
  * @param components - resultado de connectedComponents()
- * @param minSize    - tamanho mínimo (número de membros)
+ * @param minSize    - tamanho mínimo (número de membros); default chamado é 3
+ * @param maxSize    - tamanho máximo (número de membros); default 200
  */
 export function rankCommunities(
   components: Component[],
-  minSize: number
+  minSize: number,
+  maxSize = 200,
 ): RankedCommunity[] {
   return components
-    .filter((c) => c.members.length >= minSize)
+    .filter((c) => c.members.length >= minSize && c.members.length <= maxSize)
     .sort((a, b) => b.totalValue - a.totalValue || b.members.length - a.members.length)
     .map((c, i) => ({
       id: `comm:${i}`,
@@ -244,15 +251,17 @@ export async function hubs(limit = 20): Promise<HubResult[]> {
 }
 
 /**
- * Devolve as componentes conexas com pelo menos `minSize` membros,
- * ordenadas por valor total desc.
+ * Devolve as componentes conexas com pelo menos `minSize` membros e no máximo
+ * `maxSize` membros, ordenadas por valor total desc.
+ * Componentes gigantes (> maxSize, default 200) representam o mercado geral
+ * interligado — não são anéis suspeitos e são excluídas para reduzir ruído.
  * O resultado é cacheado 24h.
  */
-export async function communities(minSize = 3): Promise<CommunityResult[]> {
-  return cached(`centrality:communities:${minSize}`, ANALYSIS_TTL, async () => {
+export async function communities(minSize = 3, maxSize = 200): Promise<CommunityResult[]> {
+  return cached(`centrality:communities:${minSize}:${maxSize}`, ANALYSIS_TTL, async () => {
     const edges = await loadEdges();
     const components = connectedComponents(edges);
-    const ranked = rankCommunities(components, minSize);
+    const ranked = rankCommunities(components, minSize, maxSize);
 
     return ranked.map((c) => ({
       id:         c.id,
