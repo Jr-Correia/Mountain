@@ -21,9 +21,12 @@ export function Header({ right }: { right?: ReactNode }) {
             <NavLink to="/explorar" className={tab}>Explorar</NavLink>
             <NavLink to="/entidades" className={tab}>Entidades</NavLink>
             <NavLink to="/estrategias" className={tab}>Estratégias</NavLink>
+            <NavLink to="/panorama" className={tab}>Panorama</NavLink>
             <NavLink to="/historico" className={tab}>Histórico</NavLink>
             <NavLink to="/casos" className={tab}>Casos</NavLink>
             <NavLink to="/integridade" className={tab}>Integridade</NavLink>
+            <NavLink to="/comparar" className={tab}>Comparar</NavLink>
+            <NavLink to="/fontes" className={tab}>Fontes</NavLink>
           </nav>
         </div>
         <div className="flex items-center gap-3 text-muted">{right}</div>

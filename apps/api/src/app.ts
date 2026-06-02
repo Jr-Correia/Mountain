@@ -20,6 +20,7 @@ import { centrality } from "./routes/centrality";
 import { integrity } from "./routes/integrity";
 import { jurisprudence } from "./routes/jurisprudence";
 import { audits } from "./routes/audits";
+import { overview } from "./routes/overview";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -44,3 +45,4 @@ app.route("/centrality", centrality);
 app.route("/integrity", integrity);
 app.route("/jurisprudence", jurisprudence);
 app.route("/audits", audits);
+app.route("/overview", overview);
