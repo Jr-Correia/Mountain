@@ -92,3 +92,74 @@ export async function spendingForecast(months = 6): Promise<ForecastPoint[]> {
   }
   return out;
 }
+
+export interface ZoneRisk {
+  level: "district" | "municipality";
+  district: string;
+  municipality: string | null;
+  contractCount: number;
+  totalValue: number;
+  ajusteCount: number;
+  ajusteShare: number; // 0-1, ponderado por valor
+  nearThresholdCount: number; // ajustes diretos com valor junto ao limite legal
+  riskScore: number; // 0-100, EXPERIMENTAL — opacidade + densidade junto ao limite
+}
+
+/**
+ * Risco de contratação agregado por geografia (distrito ou concelho), a partir
+ * de execution_location ("Portugal, Distrito, Concelho"). Pensado para alimentar
+ * um mapa de calor. O riskScore é uma PISTA agregada, não um veredicto.
+ */
+export async function riskByGeography(level: "district" | "municipality" = "district"): Promise<ZoneRisk[]> {
+  // Alguns contratos têm várias localizações separadas por newline; usamos só a
+  // primeira ("Portugal, Distrito, Concelho") para o mapa.
+  const rows = await sql`
+    WITH first_loc AS (
+      -- multi-localização vem separada por newline OU por tags <BR/>; normaliza
+      -- todas as tags para newline e fica só com a primeira localização.
+      SELECT split_part(regexp_replace(execution_location, '<[^>]*>', chr(10), 'g'), chr(10), 1) AS part,
+        value_eur, procedure_type
+      FROM contracts
+      WHERE execution_location IS NOT NULL AND value_eur IS NOT NULL
+    ), loc AS (
+      SELECT
+        regexp_replace(btrim(split_part(part, ',', 2)), '\\s+', ' ', 'g') AS district,
+        regexp_replace(btrim(split_part(part, ',', 3)), '\\s+', ' ', 'g') AS municipality,
+        value_eur, procedure_type
+      FROM first_loc
+    )
+    SELECT
+      district,
+      ${level === "municipality" ? sql`municipality` : sql`NULL`} AS municipality,
+      count(*)::int AS n,
+      coalesce(sum(value_eur), 0)::float AS total,
+      count(*) FILTER (WHERE procedure_type ILIKE '%ajuste%')::int AS ajuste_n,
+      coalesce(sum(value_eur) FILTER (WHERE procedure_type ILIKE '%ajuste%'), 0)::float AS ajuste_total,
+      count(*) FILTER (WHERE procedure_type ILIKE '%ajuste%' AND (
+        (value_eur >= 19000 AND value_eur < 20000) OR
+        (value_eur >= 28500 AND value_eur < 30000) OR
+        (value_eur >= 71250 AND value_eur < 75000)))::int AS near_n
+    FROM loc
+    WHERE district <> '' AND district <> 'Portugal'
+    GROUP BY 1 ${level === "municipality" ? sql`, 2` : sql``}`;
+
+  return (rows as any[])
+    .filter((r) => r.n >= 5)
+    .map((r) => {
+      const ajusteShare = r.total > 0 ? r.ajuste_total / r.total : 0;
+      const nearShare = r.ajuste_n > 0 ? r.near_n / r.ajuste_n : 0;
+      const riskScore = Math.round(Math.min(100, ajusteShare * 60 + Math.min(1, nearShare) * 40));
+      return {
+        level,
+        district: r.district,
+        municipality: r.municipality ?? null,
+        contractCount: r.n,
+        totalValue: r.total,
+        ajusteCount: r.ajuste_n,
+        ajusteShare,
+        nearThresholdCount: r.near_n,
+        riskScore,
+      };
+    })
+    .sort((a, b) => b.riskScore - a.riskScore);
+}

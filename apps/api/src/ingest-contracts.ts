@@ -1,5 +1,7 @@
 import { sql } from "./db/client";
 import { runIngest } from "./ingest";
+import { warmCache } from "./warm";
+import { refreshMatViews } from "./matviews";
 import { dadosGovContractsSource, parseDadosGovContract } from "./sources/dados-gov/contracts";
 
 /** Ingere contratos nacionais (Portal BASE / IMPIC) por ano, via dados.gov.pt. */
@@ -7,6 +9,7 @@ export async function ingestContractsYear(year: number) {
   return runIngest(dadosGovContractsSource(year), {
     sourceName: `dados.gov.pt/portal-base/contratos/${year}`,
     parse: parseDadosGovContract,
+    skipWarm: true, // aquece-se uma vez no fim do backfill (não por ano)
   });
 }
 
@@ -25,5 +28,8 @@ if (import.meta.main) {
       console.error(`  ${y}: ERRO`, e?.message ?? e);
     }
   }
+  console.log("a recriar tabelas-resumo e a pré-aquecer a cache…");
+  await refreshMatViews().catch((e) => console.error("refresh MV falhou:", e?.message ?? e));
+  await warmCache().catch((e) => console.error("warm falhou:", e?.message ?? e));
   await sql.end();
 }

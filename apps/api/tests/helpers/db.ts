@@ -1,8 +1,10 @@
 import { sql } from "../../src/db/client";
+import { cacheInvalidateAll } from "../../src/cache";
 import munis from "../fixtures/municipalities.json";
 
 export async function resetContracts() {
   await sql`TRUNCATE contracts`;
+  await cacheInvalidateAll(); // evita resultados cacheados stale entre testes
 }
 
 export async function resetMunicipalities() {

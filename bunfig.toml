@@ -1,0 +1,5 @@
+# Garante que QUALQUER `bun test` (mesmo corrido a partir da raiz) usa a BD de
+# testes isolada (mountain_test), e nunca a base com dados reais. O preload
+# aponta para o setup do pacote api.
+[test]
+preload = ["./apps/api/tests/setup.ts"]

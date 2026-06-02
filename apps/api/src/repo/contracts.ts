@@ -24,6 +24,7 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
   const values = batch.map((c) => ({
     id: c.id, source: c.source,
     publication_date: c.publicationDate, signing_date: c.signingDate,
+    adjudication_date: c.adjudicationDate ?? null,
     contract_type: c.contractType, procedure_type: c.procedureType,
     contracting_authority: c.contractingAuthority, contracting_authority_nif: c.contractingAuthorityNif,
     contractor: c.contractor, contractor_nif: c.contractorNif,
@@ -37,6 +38,7 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
     INSERT INTO contracts ${sql(values)}
     ON CONFLICT (id) DO UPDATE SET
       source = EXCLUDED.source, publication_date = EXCLUDED.publication_date, signing_date = EXCLUDED.signing_date,
+      adjudication_date = EXCLUDED.adjudication_date,
       contract_type = EXCLUDED.contract_type, procedure_type = EXCLUDED.procedure_type,
       contracting_authority = EXCLUDED.contracting_authority, contracting_authority_nif = EXCLUDED.contracting_authority_nif,
       contractor = EXCLUDED.contractor, contractor_nif = EXCLUDED.contractor_nif,
@@ -72,6 +74,7 @@ function mapRow(r: any): Contract {
   return {
     id: r.id, source: r.source,
     publicationDate: toISODate(r.publication_date), signingDate: toISODate(r.signing_date),
+    adjudicationDate: r.adjudication_date != null ? toISODate(r.adjudication_date) : undefined,
     contractType: r.contract_type, procedureType: r.procedure_type,
     contractingAuthority: r.contracting_authority, contractingAuthorityNif: r.contracting_authority_nif,
     contractor: r.contractor, contractorNif: r.contractor_nif,
@@ -83,11 +86,16 @@ function mapRow(r: any): Contract {
   };
 }
 
+// Colunas das listagens — exclui o jsonb `raw` (pesado e não usado nas listas).
+const LIST_COLS = sql`id, source, publication_date, signing_date, contract_type, procedure_type,
+  contracting_authority, contracting_authority_nif, contractor, contractor_nif,
+  object_description, cpv, value_eur, final_value_eur, price_change_reason, execution_location`;
+
 export async function searchContracts(f: ContractFilters): Promise<Contract[]> {
   const where = buildWhere(f);
   const limit = Math.min(f.limit ?? 50, 500);
   const offset = f.offset ?? 0;
-  const rows = await sql`SELECT * FROM contracts ${where}
+  const rows = await sql`SELECT ${LIST_COLS} FROM contracts ${where}
     ORDER BY publication_date DESC NULLS LAST, value_eur DESC NULLS LAST
     LIMIT ${limit} OFFSET ${offset}`;
   return rows.map(mapRow);

@@ -43,4 +43,6 @@ export const signalTypeLabel: Record<string, string> = {
   perto_limite: "Valor junto ao limite",
   derrapagem: "Derrapagem de custos",
   fim_de_ano: "Concentração de fim de ano",
+  captura_fornecedor: "Captura de fornecedor",
+  anomalia_temporal: "Celebrado antes de adjudicado",
 };

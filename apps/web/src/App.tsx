@@ -3,9 +3,13 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { EntitiesPage } from "./pages/EntitiesPage";
+import { EstrategiasPage } from "./pages/EstrategiasPage";
 import { SocietyPage } from "./pages/SocietyPage";
 import { SituacaoPage } from "./pages/SituacaoPage";
 import { ContractDetail } from "./pages/ContractDetail";
+import { HistoricoPage } from "./pages/HistoricoPage";
+import { CasosPage } from "./pages/CasosPage";
+import { IntegridadePage } from "./pages/IntegridadePage";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
 const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
@@ -25,7 +29,11 @@ export function App() {
           <Route path="/rede" element={<GraphPage />} />
           <Route path="/explorar" element={<SearchPage />} />
           <Route path="/entidades" element={<EntitiesPage />} />
+          <Route path="/estrategias" element={<EstrategiasPage />} />
           <Route path="/contratos/:id" element={<ContractDetail />} />
+          <Route path="/historico" element={<HistoricoPage />} />
+          <Route path="/casos" element={<CasosPage />} />
+          <Route path="/integridade" element={<IntegridadePage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

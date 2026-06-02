@@ -34,6 +34,19 @@ export interface Entity {
 export interface EntityResult { items: Entity[]; total: number; limit: number; offset: number; }
 export interface EntityContracts { entity: Entity; contracts: Contract[]; }
 
+export interface Strategy {
+  type: string;
+  label: string;
+  hypothesis: string;
+  rule: string;
+  strength: "alto" | "medio" | "exploratorio";
+}
+export interface IngestStatus {
+  coverage: { byYear: { year: number; count: number; total_value: number }[]; total: number; withoutDate: number };
+  entities: { total: number; with_nif: number; authorities: number; contractors: number };
+  runs: { id: number; source: string; started_at: string; finished_at: string | null; records_seen: number; records_upserted: number; status: string; error: string | null }[];
+}
+
 export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite";
 export type Severity = "alto" | "medio" | "baixo";
 export interface Signal {
@@ -57,6 +70,7 @@ export interface GraphNode {
   value: number;
   count: number;
   flagged: boolean;
+  signalTypes?: string[];
 }
 export interface GraphLink { source: string; target: string; value: number; count: number; flagged: boolean; }
 export interface Graph { nodes: GraphNode[]; links: GraphLink[]; }

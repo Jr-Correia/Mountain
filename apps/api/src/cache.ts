@@ -1,0 +1,131 @@
+// Cache de resultados de análises caras (signals, graph, coalitions, society).
+// Estas só mudam após uma ingestão, por isso cacheamos com TTL + invalidação
+// explícita no fim de cada ingestão. Usa Redis (Bun.redis) se REDIS_URL estiver
+// definido; caso contrário cai para um cache em memória do processo.
+
+import { redis as bunRedis } from "bun";
+
+const PREFIX = "mountain:cache:";
+// As análises só mudam com uma ingestão (que invalida explicitamente a cache),
+// por isso o TTL é longo — evita recalcular 48s a cada expiração.
+export const ANALYSIS_TTL = 86400; // 24h
+const useRedis = !!process.env.REDIS_URL;
+let redisHealthy = useRedis;
+
+type Entry = { v: unknown; exp: number };
+const mem = new Map<string, Entry>();
+// Keys conhecidas, para invalidação sem depender de SCAN.
+const known = new Set<string>();
+
+function now() {
+  return Date.now();
+}
+
+export async function cacheGet<T>(key: string): Promise<T | null> {
+  const k = PREFIX + key;
+  if (redisHealthy) {
+    try {
+      const s = await bunRedis.get(k);
+      return s ? (JSON.parse(s) as T) : null;
+    } catch {
+      redisHealthy = false; // degrada silenciosamente para memória
+    }
+  }
+  const e = mem.get(k);
+  if (e && e.exp > now()) return e.v as T;
+  if (e) mem.delete(k);
+  return null;
+}
+
+export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+  const k = PREFIX + key;
+  known.add(k);
+  if (redisHealthy) {
+    try {
+      await bunRedis.set(k, JSON.stringify(value));
+      await bunRedis.expire(k, ttlSeconds);
+      return;
+    } catch {
+      redisHealthy = false;
+    }
+  }
+  mem.set(k, { v: value, exp: now() + ttlSeconds * 1000 });
+}
+
+/** Memoização com cache: devolve o valor cacheado ou calcula-o e guarda-o. */
+export async function cached<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
+  const hit = await cacheGet<T>(key);
+  if (hit !== null) return hit;
+  const value = await compute();
+  await cacheSet(key, value, ttlSeconds);
+  return value;
+}
+
+/**
+ * Invalida TODAS as entradas (chamar no fim de uma ingestão). Apaga por padrão
+ * no Redis para funcionar entre processos (o processo de ingestão não conhece as
+ * chaves escritas pelo processo da API).
+ */
+export async function cacheInvalidateAll(): Promise<void> {
+  mem.clear();
+  known.clear();
+  if (redisHealthy) {
+    try {
+      const keys = ((await bunRedis.send("KEYS", [PREFIX + "*"])) as string[]) ?? [];
+      for (const k of keys) await bunRedis.del(k);
+    } catch {
+      redisHealthy = false;
+    }
+  }
+}
+
+export const cacheBackend = () => (redisHealthy ? "redis" : "memory");
+
+// ── Lock distribuído (evita ingestões concorrentes) ───────────────────────
+/** Tenta adquirir um lock (SET NX EX). Sem Redis, não bloqueia (devolve true). */
+export async function acquireLock(name: string, ttlSeconds: number): Promise<boolean> {
+  if (!redisHealthy) return true;
+  try {
+    const r = await bunRedis.send("SET", [`${PREFIX}lock:${name}`, String(now()), "NX", "EX", String(ttlSeconds)]);
+    return r != null; // null = já existe (NX falhou)
+  } catch {
+    redisHealthy = false;
+    return true;
+  }
+}
+export async function releaseLock(name: string): Promise<void> {
+  if (!redisHealthy) return;
+  try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { redisHealthy = false; }
+}
+
+// ── Sorted sets para rankings instantâneos (top-N sem tocar no Postgres) ───
+export async function zsetReplace(name: string, entries: { member: string; score: number }[]): Promise<void> {
+  if (!redisHealthy || entries.length === 0) return;
+  const key = `${PREFIX}rank:${name}`;
+  try {
+    await bunRedis.del(key);
+    const args: string[] = [key];
+    for (const e of entries) args.push(String(e.score), e.member);
+    await bunRedis.send("ZADD", args);
+    await bunRedis.expire(key, ANALYSIS_TTL);
+  } catch {
+    redisHealthy = false;
+  }
+}
+export async function zsetTop(name: string, limit: number): Promise<{ member: string; score: number }[]> {
+  if (!redisHealthy) return [];
+  try {
+    const raw = (await bunRedis.send("ZREVRANGE", [`${PREFIX}rank:${name}`, "0", String(limit - 1), "WITHSCORES"])) as any[];
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    // RESP3: array de pares [member, score]; RESP2: array plano [member, score, ...].
+    if (Array.isArray(raw[0])) {
+      return raw.map((pair: any[]) => ({ member: String(pair[0]), score: Number(pair[1]) }));
+    }
+    const out: { member: string; score: number }[] = [];
+    for (let i = 0; i < raw.length; i += 2) out.push({ member: String(raw[i]), score: Number(raw[i + 1]) });
+    return out;
+  } catch {
+    redisHealthy = false;
+    return [];
+  }
+}

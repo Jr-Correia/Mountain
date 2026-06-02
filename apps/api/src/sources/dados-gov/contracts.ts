@@ -53,6 +53,7 @@ export function parseDadosGovContract(raw: DadosGovRawContract): Contract {
     source: "dados.gov.pt/portal-base",
     publicationDate: parseUsDate(raw.dataPublicacao),
     signingDate: parseUsDate(raw.dataCelebracaoContrato),
+    adjudicationDate: parseUsDate(raw.dataDecisaoAdjudicacao as string | undefined),
     contractType: raw.tipoContrato ?? null,
     procedureType: raw.tipoprocedimento ?? null,
     contractingAuthority: raw.adjudicante ?? null,

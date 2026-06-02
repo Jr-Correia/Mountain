@@ -68,11 +68,15 @@ function mapRow(r: any): Entity {
   };
 }
 
+// Listagens excluem o jsonb `raw`.
+const LIST_COLS = sql`id, nif, name, country_code, country, num_contracts,
+  as_contractor_count, as_contractor_value, as_authority_count, as_authority_value, source`;
+
 export async function searchEntities(f: EntityFilters): Promise<Entity[]> {
   const where = buildWhere(f);
   const limit = Math.min(f.limit ?? 50, 500);
   const offset = f.offset ?? 0;
-  const rows = await sql`SELECT * FROM entities ${where} ${orderBy(f)} LIMIT ${limit} OFFSET ${offset}`;
+  const rows = await sql`SELECT ${LIST_COLS} FROM entities ${where} ${orderBy(f)} LIMIT ${limit} OFFSET ${offset}`;
   return rows.map(mapRow);
 }
 
@@ -85,6 +89,13 @@ export async function countEntities(f: EntityFilters): Promise<number> {
 export async function getEntity(id: string): Promise<Entity | null> {
   const [row] = await sql`SELECT * FROM entities WHERE id = ${id} OR nif = ${id}`;
   return row ? mapRow(row) : null;
+}
+
+/** Top entidades por valor (adjudicatário ou adjudicante) — fallback dos rankings ZSET. */
+export async function topEntitiesByValue(role: "contractor" | "authority", limit = 20) {
+  const col = role === "authority" ? sql`as_authority_value` : sql`as_contractor_value`;
+  const rows = await sql`SELECT name, ${col} AS value FROM entities WHERE ${col} > 0 ORDER BY ${col} DESC LIMIT ${Math.min(limit, 100)}`;
+  return rows.map((r: any) => ({ name: r.name as string, value: Number(r.value) }));
 }
 
 /** Contratos ligados a uma entidade (por NIF, em qualquer dos papéis). */

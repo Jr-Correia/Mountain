@@ -3,6 +3,7 @@ export interface Contract {
   source: string;
   publicationDate: string | null; // "YYYY-MM-DD"
   signingDate: string | null;
+  adjudicationDate?: string | null; // data de decisão de adjudicação
   contractType: string | null;
   procedureType: string | null;
   contractingAuthority: string | null;
