@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 
 const BASE = "/api";
 
@@ -546,22 +546,10 @@ export function PanoramaPage() {
   }, []);
 
   return (
-    <div className="min-h-screen">
-      <Header />
-
-      <div className="mx-auto max-w-6xl px-6 py-8 lg:px-8 space-y-6">
-
-        {/* Cabeçalho da página */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Estado da Nação
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Visão geral em tempo real —{" "}
-            <span className="text-gold">poder, contratos, indícios e alertas</span>{" "}
-            num único ecrã.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-6">
+        <PageHead crumb="Análise / Panorama" title="Estado da Nação"
+          desc="Visão geral em tempo real — poder, contratos, indícios e alertas num único ecrã." />
 
         {/* Bloco de poder atual */}
         <PowerHeader
@@ -625,6 +613,6 @@ export function PanoramaPage() {
           inocência em vigor. Consulta as fontes originais para informação oficial.
         </p>
       </div>
-    </div>
+    </div></div>
   );
 }
