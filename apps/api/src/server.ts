@@ -1,7 +1,9 @@
 import { app } from "./app";
+import { runWorker } from "./ask/worker";
+import { getRegistry, getLlm } from "./ask/runtime";
 
 const port = Number(process.env.PORT ?? 3001);
 console.log(`API em http://localhost:${port}`);
-// Análises a frio (cache miss sobre milhões de linhas) podem passar dos 10s
-// por defeito do Bun.serve. Damos folga; com cache os pedidos são instantâneos.
+// Worker do motor de perguntas — em background, não bloqueia o arranque.
+runWorker(getRegistry(), getLlm()).catch((e) => console.error("[ask:worker]", e));
 export default { port, idleTimeout: 120, fetch: app.fetch };
