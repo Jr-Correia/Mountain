@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import Graph from "graphology";
-import Sigma from "sigma";
+import { Graph } from "@antv/g6";
 import { colorOfSector, FLAG_COLOR } from "./colors";
 import type { ExploreGraph } from "../../api";
 
@@ -10,13 +9,12 @@ export interface NetworkGraphProps {
   className?: string;
 }
 
-const sizeOf = (value: number) => Math.max(2, (Math.log10(value + 1) - 2) * 3.2);
+const sizeOf = (value: number) => Math.max(6, (Math.log10(value + 1) - 2) * 7);
 
 /**
- * Rede (Sigma, WebGL): desenha as posições JÁ pré-calculadas no servidor (FA2
- * cacheado). O cliente nunca calcula layout → nunca congela, render fiável.
- * Cor por setor (as minhas cores, iguais à legenda), tamanho por valor, rótulos
- * nos hubs, realce de vizinhos ao passar o rato, clique faz drill-down.
+ * Rede com AntV G6 (FOSS, MIT, sem marca de água): layout de força animado do lado
+ * do cliente + render rico. Cor por setor (as minhas cores = legenda), tamanho por
+ * valor, rótulos só nos maiores hubs, realce de vizinhos, clique faz drill-down.
  */
 export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -24,8 +22,6 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
   const onClickRef = useRef(onNodeClick);
   onClickRef.current = onNodeClick;
 
-  // size-gate: o Sigma rebenta com "container has no height" se montar a 0px;
-  // só montamos quando o ResizeObserver confirma dimensão real.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -39,66 +35,54 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
   useEffect(() => {
     const el = containerRef.current;
     if (!el || !ready || data.nodes.length === 0) return;
-    let renderer: Sigma | null = null;
+
+    // rótulo só para os ~45 maiores hubs (por valor) → limpo
+    const topIds = new Set([...data.nodes].sort((a, b) => b.value - a.value).slice(0, 45).map((n) => n.id));
+    const nodes = data.nodes.map((n) => ({
+      id: n.id,
+      data: { label: n.label, sector: n.sector, value: n.value, flagged: n.flagged },
+    }));
+    const edges = data.links.map((l, i) => ({ id: `e${i}`, source: l.source, target: l.target }));
+
+    let graph: Graph | null = null;
     try {
-      const g = new Graph({ type: "undirected", multi: false, allowSelfLoops: false });
-      data.nodes.forEach((n, i) => {
-        if (g.hasNode(n.id)) return;
-        g.addNode(n.id, {
-          label: n.label,
-          x: n.x ?? Math.cos(i) * 10, // posição do servidor (fallback defensivo)
-          y: n.y ?? Math.sin(i) * 10,
-          size: sizeOf(n.value),
-          color: n.flagged ? FLAG_COLOR : colorOfSector(n.sector),
-        });
+      graph = new Graph({
+        container: el,
+        autoResize: true,
+        data: { nodes, edges },
+        node: {
+          style: {
+            size: (d: any) => sizeOf(d.data.value),
+            fill: (d: any) => (d.data.flagged ? FLAG_COLOR : colorOfSector(d.data.sector)),
+            stroke: "#0a0c10",
+            lineWidth: 0.5,
+            labelText: (d: any) => (topIds.has(d.id) ? d.data.label : undefined),
+            labelFill: "#d6dce8",
+            labelFontSize: 10,
+            labelFontFamily: "IBM Plex Mono, ui-monospace, monospace",
+            labelBackground: true,
+            labelBackgroundFill: "rgba(10,12,16,0.65)",
+            labelBackgroundRadius: 3,
+          },
+        },
+        edge: { style: { stroke: "rgba(120,170,210,0.18)", lineWidth: 0.5 } },
+        layout: { type: "d3-force", collide: { radius: 16 }, manyBody: { strength: -34 }, link: { distance: 44 } },
+        behaviors: ["zoom-canvas", "drag-canvas", "drag-element", { type: "hover-activate", degree: 1 }],
+        autoFit: "view",
+        animation: false,
       });
-      for (const l of data.links) {
-        if (g.hasNode(l.source) && g.hasNode(l.target) && !g.hasEdge(l.source, l.target)) {
-          g.addEdge(l.source, l.target, { color: "rgba(120,170,210,0.22)" });
-        }
-      }
-
-      renderer = new Sigma(g, el, {
-        allowInvalidContainer: true,
-        defaultEdgeColor: "rgba(120,170,210,0.22)",
-        labelFont: "'IBM Plex Mono', ui-monospace, monospace",
-        labelColor: { color: "#d6dce8" },
-        labelSize: 11,
-        labelWeight: "600",
-        labelDensity: 0.5,
-        labelGridCellSize: 150,
-        labelRenderedSizeThreshold: 16, // só os maiores hubs ganham rótulo
-        zIndex: true,
-        minCameraRatio: 0.05,
-        maxCameraRatio: 16,
-      });
-      const r = renderer;
-      r.getCamera().animatedReset({ duration: 0 }); // enquadra (posições já finais)
-
-      r.on("enterNode", ({ node }) => {
-        const focus = new Set<string>([node, ...g.neighbors(node)]);
-        r.setSetting("nodeReducer", (nd, attrs) =>
-          focus.has(nd) ? { ...attrs, zIndex: 1 } : { ...attrs, color: "#1b2026", label: "", zIndex: 0 });
-        r.setSetting("edgeReducer", (e, attrs) =>
-          g.hasExtremity(e, node) ? { ...attrs, color: "rgba(216,166,74,0.6)", zIndex: 1 } : { ...attrs, hidden: true });
-      });
-      r.on("leaveNode", () => {
-        r.setSetting("nodeReducer", null);
-        r.setSetting("edgeReducer", null);
-      });
-      r.on("clickNode", ({ node }) => onClickRef.current?.(node));
-    } catch (e) {
-      console.error("NetworkGraph (Sigma): falha ao iniciar:", e);
+      const onClick = (e: any) => {
+        const id = e?.target?.id ?? e?.itemId;
+        if (id) onClickRef.current?.(String(id));
+      };
+      graph.on("node:click", onClick);
+      graph.render();
+    } catch (err) {
+      console.error("NetworkGraph (G6): falha ao iniciar:", err);
     }
-    return () => { renderer?.kill(); };
+
+    return () => { try { graph?.destroy(); } catch { /* já destruído */ } };
   }, [ready, data]);
 
-  return (
-    <div className={`relative h-full w-full ${className}`}>
-      <div ref={containerRef} className="absolute inset-0" />
-      {(!ready || data.nodes.length === 0) && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted">a montar a rede…</div>
-      )}
-    </div>
-  );
+  return <div ref={containerRef} className={`relative h-full w-full ${className}`} style={{ background: "#0a0c10" }} />;
 }
