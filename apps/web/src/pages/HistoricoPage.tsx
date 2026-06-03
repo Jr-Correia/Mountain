@@ -127,7 +127,7 @@ function GovTimeline({
   const span = maxY - minY || 1;
 
   return (
-    <div className="rounded-xl border border-line bg-surface/70 p-5">
+    <div className="card p-5">
       <div className="text-[11px] uppercase tracking-wider text-faint mb-3">Faixa de governos (clica para mudar o ano)</div>
       <div className="relative h-9 w-full overflow-hidden rounded">
         {govs.map((g) => {
@@ -178,7 +178,7 @@ function GovTimeline({
 function PoliticalTimeline({ events }: { events: TimelineEvent[] }) {
   if (!events.length) return null;
   return (
-    <div className="rounded-xl border border-line bg-surface/70 px-5 py-4">
+    <div className="card px-5 py-4">
       <div className="text-[11px] uppercase tracking-wider text-faint mb-3">Linha do tempo política</div>
       <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
         {events.map((ev, i) => {
@@ -227,7 +227,7 @@ function NewsPanel({
   const maxCount = themes[0]?.count ?? 1;
 
   return (
-    <div className="rounded-xl border border-line bg-surface/70 p-5 space-y-4">
+    <div className="card p-5 space-y-4">
       <div className="text-[11px] uppercase tracking-wider text-faint">Notícias &amp; temas</div>
 
       {/* Distribuição de temas */}
@@ -360,7 +360,7 @@ function GovStats({ gov }: { gov: GovernmentRecord | undefined }) {
         { label: "Despesa pública", value: eur(gov.totalSpending), accent: false },
         { label: "Sinais de alerta", value: gov.signalCount.toLocaleString("pt-PT"), accent: gov.signalCount > 0 },
       ].map((s) => (
-        <div key={s.label} className="rounded-xl border border-line bg-surface/70 p-3 text-center">
+        <div key={s.label} className="card p-3 text-center">
           <div className="text-[10px] uppercase tracking-wider text-faint">{s.label}</div>
           <div className={`mt-1 font-mono text-base font-medium tnum ${s.accent ? "text-flag" : "text-gold"}`}>
             {s.value}

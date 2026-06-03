@@ -219,7 +219,7 @@ export function IndicadoresPage() {
         {/* ─── Explorador de indicadores ───────────────────────────────────── */}
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           {/* Catálogo */}
-          <div className="rounded-xl border border-line bg-surface/70 p-4">
+          <div className="card p-4">
             <div className="mb-3 flex flex-wrap gap-1.5">
               <button
                 onClick={() => setTheme("")}
@@ -261,7 +261,7 @@ export function IndicadoresPage() {
           </div>
 
           {/* Série */}
-          <div className="rounded-xl border border-line bg-surface/70 p-4">
+          <div className="card p-4">
             {loadingSeries || !sel ? (
               <Skeleton className="h-[300px] w-full" />
             ) : (
@@ -313,7 +313,7 @@ export function IndicadoresPage() {
         </div>
 
         {/* ─── Cruzamento município ─────────────────────────────────────────── */}
-        <div className="mt-6 rounded-xl border border-line bg-surface/70 p-4">
+        <div className="mt-6 card p-4">
           <div className="mb-1 flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-flag" aria-hidden />
             <h2 className="text-sm font-medium text-text">Cruzamento município — criminalidade × contratação da câmara</h2>

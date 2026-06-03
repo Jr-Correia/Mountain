@@ -165,7 +165,7 @@ export function SituacaoPage() {
         {trends.length > 0 && (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {trends.slice(0, 4).map((t) => (
-              <div key={t.type} className="rounded-xl border border-line bg-surface/70 p-3">
+              <div key={t.type} className="card p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase tracking-wider text-faint">{t.type}</span>
                   <span className="font-mono text-sm tnum" style={{ color: t.dir === "up" ? "#e5575b" : t.dir === "down" ? "#4ec5b8" : "#9aa2b1" }}>
@@ -190,7 +190,7 @@ export function SituacaoPage() {
 
         {/* Risco por região (experimental) — frequência + recência + severidade por zona */}
         {risk.length > 0 && (
-          <div className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
+          <div className="mt-4 card p-4">
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <h3 className="text-[11px] uppercase tracking-wider text-faint">Risco por região · {GEO_TYPES.includes(type) ? type : "sismo"} (experimental)</h3>
               <span className="text-[10px] text-faint">score = frequência + recência + severidade · recentes/total</span>
@@ -238,7 +238,7 @@ export function SituacaoPage() {
 
         {/* Controlo de tempo */}
         {maxT > minT && (
-          <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface/70 px-4 py-2">
+          <div className="mt-2 flex items-center gap-3 card px-4 py-2">
             <button onClick={togglePlay} className="rounded-md bg-gold px-3 py-1 text-sm font-semibold text-ink transition hover:brightness-110">
               {playing ? "❚❚" : "▶"}
             </button>
@@ -249,7 +249,7 @@ export function SituacaoPage() {
         )}
 
         {/* Timeline + previsão */}
-        <div className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
+        <div className="mt-4 card p-4">
           <div className="mb-3 flex items-baseline justify-between">
             <h3 className="text-[11px] uppercase tracking-wider text-faint">Eventos por dia + previsão</h3>
             <span className="text-xs text-muted">previsão 7 dias: <span className="font-mono text-teal tnum">~{fc.next7}</span> eventos</span>
@@ -268,7 +268,7 @@ export function SituacaoPage() {
         </div>
 
         {/* Lista */}
-        <div className="mt-4 rounded-xl border border-line bg-surface/70 px-5">
+        <div className="mt-4 card px-5">
           {loading ? <p className="py-8 text-sm text-muted">A carregar eventos…</p>
             : events.length === 0 ? <p className="py-8 text-sm text-muted">Sem eventos.</p>
               : events.slice(0, 80).map((e) => <EventRow key={e.id} e={e} />)}

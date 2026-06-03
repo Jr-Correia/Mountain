@@ -304,7 +304,7 @@ function CaseCard({
   const status = getStatusConfig(c.status);
 
   return (
-    <div className="rounded-xl border border-line bg-surface/70 transition hover:border-line-soft">
+    <div className="card transition hover:border-line-soft">
       <button
         onClick={onToggle}
         className="w-full text-left px-5 py-4"
@@ -515,7 +515,7 @@ export function CasosPage() {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="rounded-xl border border-line bg-surface/70 px-5 py-4 animate-pulse"
+                className="card px-5 py-4 animate-pulse"
               >
                 <div className="h-3 w-1/3 rounded bg-line" />
                 <div className="mt-2 h-2 w-2/3 rounded bg-line" />
@@ -526,7 +526,7 @@ export function CasosPage() {
         )}
 
         {!loading && error && (
-          <div className="rounded-xl border border-line bg-surface/70 px-5 py-8 text-center">
+          <div className="card px-5 py-8 text-center">
             <p className="text-sm text-muted">
               Não foi possível carregar os casos. A API pode estar indisponível.
             </p>
@@ -537,7 +537,7 @@ export function CasosPage() {
         )}
 
         {!loading && !error && filtered.length === 0 && (
-          <div className="rounded-xl border border-line bg-surface/70 px-5 py-10 text-center">
+          <div className="card px-5 py-10 text-center">
             <p className="text-sm text-muted">
               {cases.length === 0
                 ? "Nenhum caso registado ainda."
