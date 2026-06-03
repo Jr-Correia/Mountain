@@ -51,19 +51,26 @@ export function SocietyPage() {
       <div className="grid col-32">
         <Panel title="Risco por distrito" className="min-h-[320px]"
           right={<SegControl value={view} options={VIEWS} onChange={setView} />} bodyStyle={{ padding: view === "cartograma" ? 16 : 0 }}>
-          <div style={{ height: "58vh", overflow: "hidden" }}>
-            {loading ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 13, color: "var(--ink-3)" }}>a cruzar dados…</div>
-              : districts.length === 0 ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 12, color: "var(--ink-4)" }}>Sem dados de sociedade para o território.</div>
-                : view === "cartograma"
-                  ? <div style={{ maxWidth: 520, margin: "0 auto" }}>
-                      <Cartogram data={districts} metric={metric} selected={sel} onPick={(d) => setSel(d.district)} />
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, justifyContent: "center" }}>
-                        <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>BAIXO</span>
-                        <div style={{ width: 200, height: 8, background: "linear-gradient(90deg, var(--good), var(--watch), var(--hostile))" }} />
-                        <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>ALTO</span>
-                      </div>
-                    </div>
-                  : <RiskMap society={munis} onDistrictClick={(d) => setSel(d.district)} />}
+          <div style={{ height: "58vh", overflow: "hidden", position: "relative" }}>
+            {loading ? (
+              <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 13, color: "var(--ink-3)" }}>a cruzar dados…</div>
+            ) : view === "cartograma" ? (
+              <div style={{ maxWidth: 520, margin: "0 auto" }}>
+                <Cartogram data={districts} metric={metric} selected={sel} onPick={(d) => setSel(d.district)} />
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, justifyContent: "center" }}>
+                  <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>BAIXO</span>
+                  <div style={{ width: 200, height: 8, background: "linear-gradient(90deg, var(--good), var(--watch), var(--hostile))" }} />
+                  <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>ALTO</span>
+                </div>
+              </div>
+            ) : (
+              <RiskMap society={munis} onDistrictClick={(d) => setSel(d.district)} />
+            )}
+            {!loading && districts.length === 0 && (
+              <div className="mono" style={{ position: "absolute", left: 12, bottom: 12, fontSize: 10, color: "var(--ink-4)", letterSpacing: "0.08em" }}>
+                cobertura territorial esparsa — /society sem distritos mapeados
+              </div>
+            )}
           </div>
         </Panel>
 
