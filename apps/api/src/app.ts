@@ -25,6 +25,7 @@ import { search } from "./routes/search";
 import { announcements } from "./routes/announcements";
 import { indicators } from "./routes/indicators";
 import { municipios } from "./routes/municipios";
+import { ask } from "./routes/ask";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -54,3 +55,4 @@ app.route("/search", search);
 app.route("/announcements", announcements);
 app.route("/indicators", indicators);
 app.route("/municipios", municipios);
+app.route("/ask", ask);
