@@ -25,7 +25,7 @@ export function Spark({ data, color = "var(--accent)", h = 36, fill = true }: { 
   if (!data.length) return <svg height={h} />;
   const W = 100, d = sparkPath(data, W, h);
   const last = data[data.length - 1], lo = Math.min(...data), hi = Math.max(...data), span = hi - lo || 1;
-  const lx = W, ly = h - 3 - ((last - lo) / span) * (h - 6);
+  const lx = data.length > 1 ? W : 0, ly = h - 3 - ((last - lo) / span) * (h - 6);
   return (
     <svg viewBox={`0 0 ${W} ${h}`} preserveAspectRatio="none" style={{ width: "100%", height: h, display: "block" }}>
       {fill && <path d={`${d} L ${W} ${h} L 0 ${h} Z`} fill={color} opacity="0.12" />}
@@ -36,7 +36,7 @@ export function Spark({ data, color = "var(--accent)", h = 36, fill = true }: { 
 }
 
 export function MiniBars({ data, color = "var(--accent)", h = 40, labels }: { data: number[]; color?: string; h?: number; labels?: (string | number)[] }) {
-  const hi = Math.max(...data) || 1;
+  const hi = data.length ? Math.max(...data) : 1;
   return (
     <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: h }}>
       {data.map((v, i) => (
@@ -51,7 +51,7 @@ export function HBar({ lab, val, pct, color = "var(--accent)", fmt }: { lab: str
   return (
     <div className="hbar">
       <span className="lab" title={lab}>{lab}</span>
-      <span className="track"><i style={{ width: `${Math.max(2, pct * 100)}%`, background: color }} /></span>
+      <span className="track"><i style={{ width: `${Math.max(2, Math.min(100, pct * 100))}%`, background: color }} /></span>
       <span className="val">{fmt ? fmt(val) : val}</span>
     </div>
   );
@@ -67,7 +67,7 @@ export function Gauge({ v }: { v: number }) {
     <svg viewBox="0 0 140 78" style={{ width: 160 }}>
       <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="var(--panel-hi)" strokeWidth="9" />
       <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${x} ${y}`} fill="none" stroke={riscoColor(v)} strokeWidth="9" />
-      <text x={cx} y={cy - 6} textAnchor="middle" fontFamily="var(--mono)" fontSize="22" fill="var(--ink)">{(v * 100).toFixed(0)}</text>
+      <text x={cx} y={cy - 6} textAnchor="middle" fontFamily="var(--mono)" fontSize="22" fill="var(--ink)">{(Math.max(0, Math.min(1, v)) * 100).toFixed(0)}</text>
       <text x={cx} y={cy + 10} textAnchor="middle" fontFamily="var(--mono)" fontSize="8" fill="var(--ink-3)" letterSpacing="2">ÍNDICE</text>
     </svg>
   );
