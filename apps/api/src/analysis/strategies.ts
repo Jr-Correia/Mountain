@@ -66,4 +66,18 @@ export const STRATEGIES: Strategy[] = [
     rule: "Data de celebração anterior à data de decisão de adjudicação (Portal BASE).",
     strength: "alto",
   },
+  {
+    type: "aditamentos",
+    label: "Aditamentos sucessivos",
+    hypothesis: "Proposta baixa para ganhar, depois aditamentos que inflacionam o preço (scope creep).",
+    rule: "Contrato com ≥ 2 modificações contratuais, ou preço alterado > 150% do valor inicial.",
+    strength: "alto",
+  },
+  {
+    type: "janela_curta",
+    label: "Janela de submissão curta",
+    hypothesis: "Pouco tempo para concorrer = concorrência afastada / vencedor pré-determinado (Fazekas).",
+    rule: "Concurso público com prazo de propostas ≤ 3 dias (ou negativo, anterior à publicação).",
+    strength: "alto",
+  },
 ];

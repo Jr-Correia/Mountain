@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { getContract } from "../api";
+import { getContract, getContractAmendments, getAnnouncementByNumber, type Amendment, type Announcement } from "../api";
 import { Header } from "../components/Header";
 import { eurFull, eur, dateLabel, procedureStyle, entityLabel } from "../format";
 import type { Contract } from "../types";
@@ -37,14 +37,25 @@ function PartyField({ label, name, nif, role }: { label: string; name: string | 
 export function ContractDetail() {
   const { id } = useParams();
   const [c, setC] = useState<Contract | null>(null);
+  const [amendments, setAmendments] = useState<Amendment[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (id) getContract(id).then((x) => { setC(x); setLoading(false); });
+    if (!id) return;
+    getContract(id).then((x) => {
+      setC(x); setLoading(false);
+      const n = x?.raw && (x.raw as any).nAnuncio ? String((x.raw as any).nAnuncio) : "";
+      if (n) getAnnouncementByNumber(n, x?.contractingAuthorityNif ?? undefined).then(setAnnouncements).catch(() => {});
+    });
+    getContractAmendments(id).then(setAmendments).catch(() => {});
   }, [id]);
 
   const proc = procedureStyle(c?.procedureType);
   const fin = c ? ((c as any).finalValueEur as number | null | undefined) : null;
   const overrun = fin && c?.valueEur && fin > c.valueEur ? Math.round((fin / c.valueEur - 1) * 100) : null;
+  const ann = announcements[0];
+  const minDeadline = announcements.length ? Math.min(...announcements.map((a) => a.submissionDeadlineDays ?? Infinity)) : null;
+  const shortWindow = minDeadline != null && Number.isFinite(minDeadline) && minDeadline <= 3;
 
   return (
     <div className="min-h-screen">
@@ -81,6 +92,65 @@ export function ContractDetail() {
                   Preço final {overrun ? <span className="text-flag">· derrapagem +{overrun}%</span> : null}
                 </span>
                 <span className={`font-mono text-lg tnum ${overrun ? "text-flag" : "text-text"}`}>{eur(fin)}</span>
+              </div>
+            )}
+
+            {ann && (
+              <div className="mt-6 rounded-lg border border-line bg-surface p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[11px] uppercase tracking-wider text-faint">Anúncio do procedimento</span>
+                  {ann.url && (
+                    <a href={ann.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted underline-offset-2 transition hover:text-gold hover:underline">
+                      Diário da República ↗
+                    </a>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+                  <div><span className="text-faint">Modelo: </span><span className="text-text">{ann.procedureModel ?? "—"}</span></div>
+                  <div><span className="text-faint">Preço base: </span><span className="text-text tnum">{ann.basePrice != null ? eur(ann.basePrice) : "—"}</span></div>
+                  <div>
+                    <span className="text-faint">Prazo de propostas: </span>
+                    <span className={shortWindow ? "font-semibold text-flag" : "text-text"}>
+                      {minDeadline != null && Number.isFinite(minDeadline) ? `${minDeadline} dia(s)` : "—"}{shortWindow ? " ⚠" : ""}
+                    </span>
+                  </div>
+                </div>
+                {shortWindow && (
+                  <p className="mt-2 text-xs leading-snug text-flag/90">
+                    Janela de submissão muito curta para um concurso — pouco tempo para concorrer. Indício a investigar.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {amendments.length > 0 && (
+              <div className="mt-6">
+                <h2 className="mb-2 text-[11px] uppercase tracking-wider text-faint">
+                  Modificações contratuais ({amendments.length})
+                </h2>
+                <ol className="space-y-2">
+                  {amendments.map((a) => {
+                    const up = a.alteredPrice && c.valueEur && a.alteredPrice > c.valueEur
+                      ? Math.round((a.alteredPrice / c.valueEur - 1) * 100) : null;
+                    return (
+                      <li key={a.id} className="rounded-lg border border-line bg-surface px-4 py-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-sm text-text">{a.actType ?? "Modificação"}</span>
+                          <span className="font-mono text-xs text-faint">{dateLabel(a.amendmentDate)}</span>
+                        </div>
+                        {a.alteredPrice != null && (
+                          <div className="mt-1 text-sm">
+                            <span className="text-muted">Preço alterado: </span>
+                            <span className={`font-mono tnum ${up ? "text-flag" : "text-text"}`}>
+                              {eur(a.alteredPrice)}{up ? ` · +${up}%` : ""}
+                            </span>
+                          </div>
+                        )}
+                        {a.reason && <p className="mt-1 text-xs leading-snug text-faint">{a.reason}</p>}
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             )}
 

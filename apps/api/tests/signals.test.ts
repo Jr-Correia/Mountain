@@ -1,5 +1,5 @@
 import { test, expect, beforeEach } from "bun:test";
-import { resetContracts } from "./helpers/db";
+import { resetContracts, resetAmendments, resetAnnouncements } from "./helpers/db";
 import { upsertContracts } from "../src/repo/contracts";
 import { parseBaseContract } from "../src/sources/base-gov/parse";
 import sample from "./fixtures/signals-sample.json";
@@ -9,6 +9,10 @@ import {
 
 beforeEach(async () => {
   await resetContracts();
+  // limpa tabelas auxiliares que outros detetores (aditamentos/janela curta) leem,
+  // para getSignals ver só os contratos do fixture
+  await resetAmendments();
+  await resetAnnouncements();
   await upsertContracts(sample.map(parseBaseContract));
 });
 
@@ -40,6 +44,9 @@ test("perto do limite: 4 ajustes da Beta junto aos 30k", async () => {
 
 test("getSignals devolve tudo ordenado por score", async () => {
   const r = await getSignals();
-  expect(r.length).toBe(7);
+  // 7 sinais base + 1 do detetor perto-do-limite POR ENTIDADE (Vale Verde tem 4
+  // ajustes encostados aos 30k → padrão sistemático). getSignals concatena getExtraSignals.
+  expect(r.length).toBe(8);
+  expect(r.some((s) => s.id.startsWith("lim_ent:"))).toBe(true);
   for (let i = 1; i < r.length; i++) expect(r[i - 1].score).toBeGreaterThanOrEqual(r[i].score);
 });

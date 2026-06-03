@@ -98,6 +98,27 @@ export async function releaseLock(name: string): Promise<void> {
   try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { redisHealthy = false; }
 }
 
+/**
+ * Adquire o lock, corre fn e liberta-o no fim (try/finally).
+ * Se não conseguir adquirir, faz console.warn e devolve null (não lança erro).
+ * Sem Redis (dev), nunca bloqueia — comporta-se como se o lock fosse sempre obtido.
+ */
+export async function withLock<T>(
+  name: string,
+  ttlSeconds: number,
+  fn: () => Promise<T>,
+): Promise<T | null> {
+  if (!(await acquireLock(name, ttlSeconds))) {
+    console.warn(`[lock] não foi possível adquirir o lock "${name}" — outra ingestão já a decorrer`);
+    return null;
+  }
+  try {
+    return await fn();
+  } finally {
+    await releaseLock(name);
+  }
+}
+
 // ── Sorted sets para rankings instantâneos (top-N sem tocar no Postgres) ───
 export async function zsetReplace(name: string, entries: { member: string; score: number }[]): Promise<void> {
   if (!redisHealthy || entries.length === 0) return;

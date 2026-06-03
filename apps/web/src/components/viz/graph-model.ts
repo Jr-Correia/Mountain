@@ -11,13 +11,17 @@ const sizeOf = (value: number) => Math.max(2, (Math.log10(value + 1) - 2) * 3.2)
 export function buildGraphModel(explore: ExploreGraph): Graph {
   const g = new Graph({ type: "undirected", multi: false, allowSelfLoops: false });
   const n = explore.nodes.length || 1;
+  const GOLDEN = Math.PI * (3 - Math.sqrt(5));
   explore.nodes.forEach((node, i) => {
-    const angle = (i / n) * Math.PI * 2;
+    // seed em DISCO (phyllotaxis) — preenche a área e dá ao FA2 um bom arranque.
+    // Um seed em anel deixava o grafo num anel oco (FA2 não o consegue colapsar).
+    const radius = Math.sqrt((i + 0.5) / n) * 100;
+    const a = i * GOLDEN;
     if (!g.hasNode(node.id)) {
       g.addNode(node.id, {
         label: node.label,
-        x: Math.cos(angle) * 10,
-        y: Math.sin(angle) * 10,
+        x: Math.cos(a) * radius,
+        y: Math.sin(a) * radius,
         size: sizeOf(node.value),
         color: node.flagged ? FLAG_COLOR : colorOfSector(node.sector),
         sector: node.sector,

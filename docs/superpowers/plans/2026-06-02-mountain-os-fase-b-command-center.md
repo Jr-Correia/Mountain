@@ -239,7 +239,7 @@ No unit test (WebGL). Acceptance is browser verification in Task 5 of B-G3 / B-G
 // apps/web/src/components/viz/NetworkGraph.tsx
 import { useEffect, useRef } from "react";
 import Sigma from "sigma";
-import { forceAtlas2 } from "graphology-layout-forceatlas2"; // NOTE: confirm import shape from Task 1 spike (default vs named)
+import forceAtlas2 from "graphology-layout-forceatlas2"; // default export (locked via spike: default.assign is the fn)
 import { buildGraphModel } from "./graph-model";
 import type { ExploreGraph } from "../../api";
 
@@ -553,7 +553,7 @@ git commit -m "feat(web): add Command Center KPI + alert-feed logic" -m "Co-Auth
 
 No unit test for the page (renders WebGL children). Browser-verified in Task 11.
 
-- [ ] **Step 1: Build the page** composing: header KPI row (`MetricReadout` from `buildKpis`), `NetworkGraph` hero inside a `Module`, an alert feed (`SignalPill` list from `topSignals(getSignals(), 12)`, each linking to `/entidades/:nif`), and `RiskMap` inside a `Module`. Fetch with the existing getters (`getIngestStatus`, `getSignals`, `getSignalSummary`, `getExploreGraph`, `getSociety`). Loading states via `Skeleton`. Use the page structure pattern of existing pages (render `<Header right={…}/>` then content; the shell rail is already around it). Graph node click → `navigate(`/entidades/${nifFromId}`)` (extract NIF from the node id with the existing `\b(\d{9})\b` pattern; fall back to `/explorar`).
+- [ ] **Step 1: Build the page** composing: header KPI row (`MetricReadout` from `buildKpis`), `NetworkGraph` hero inside a `Module`, an alert feed (`SignalPill` list from `topSignals(getSignals(), 12)`), and a **system-status strip** (NOT the map — deferred: `/society` is an unpopulated stub). The status strip is a `Module`/footer with `StatusLED`s (API, Cache) + live counts from `getIngestStatus` (contracts, entities, último ingest) + a muted "Cobertura completa em breve" note. Fetch with existing getters (`getIngestStatus`, `getSignals`, `getSignalSummary`, `getExploreGraph`). Loading via `Skeleton`. Page structure follows existing pages (render `<Header right={…}/>` then content; shell rail already wraps it). Graph node click → `navigate(\`/entidades/${nif}\`)` (extract NIF from node id via `\b(\d{9})\b`; fall back to `/explorar`). Alert-feed items link to `/explorar?contractor=…` or `?authority=…`. **Do NOT import `RiskMap`** here (keep it unused but built for a later geo step).
 
 - [ ] **Step 2: Swap the landing route** in `apps/web/src/App.tsx`: import `CommandCenterPage`; change `<Route path="/" element={<InsightsPage />} />` to `<Route path="/" element={<CommandCenterPage />} />` and add `<Route path="/sinais" element={<InsightsPage />} />` (keep InsightsPage reachable). Leave all other routes unchanged.
 

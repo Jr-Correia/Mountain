@@ -45,4 +45,6 @@ export const signalTypeLabel: Record<string, string> = {
   fim_de_ano: "Concentração de fim de ano",
   captura_fornecedor: "Captura de fornecedor",
   anomalia_temporal: "Celebrado antes de adjudicado",
+  aditamentos: "Aditamentos sucessivos",
+  janela_curta: "Janela de submissão curta",
 };

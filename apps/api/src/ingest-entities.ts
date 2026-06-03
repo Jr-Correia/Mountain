@@ -1,32 +1,41 @@
 import { sql } from "./db/client";
 import { dadosGovEntitiesSource, parseDadosGovEntity } from "./sources/dados-gov/entities";
 import { upsertEntities } from "./repo/entities";
-import { cacheInvalidateAll } from "./cache";
+import { cacheInvalidateAll, withLock } from "./cache";
 import type { Entity } from "./domain/entity";
 
 export async function runEntityIngest(source = dadosGovEntitiesSource()) {
-  const sourceName = "dados.gov.pt/portal-base/entidades";
-  const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES (${sourceName}) RETURNING id`;
-  let seen = 0, upserted = 0;
-  try {
-    let batch: Entity[] = [];
-    for await (const raw of source.records()) {
-      seen++;
-      const e = parseDadosGovEntity(raw);
-      if (!e.id || !e.name) continue;
-      batch.push(e);
-      if (batch.length >= 500) { upserted += await upsertEntities(batch); batch = []; }
+  // Lock por-tipo (chave distinta da ingestão de contratos): só serializa entidades↔entidades.
+  const result = await withLock("ingest:entities", 1800, async () => {
+    const sourceName = "dados.gov.pt/portal-base/entidades";
+    const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES (${sourceName}) RETURNING id`;
+    let seen = 0, upserted = 0;
+    try {
+      let batch: Entity[] = [];
+      for await (const raw of source.records()) {
+        seen++;
+        const e = parseDadosGovEntity(raw);
+        if (!e.id || !e.name) continue;
+        batch.push(e);
+        if (batch.length >= 500) { upserted += await upsertEntities(batch); batch = []; }
+      }
+      if (batch.length) upserted += await upsertEntities(batch);
+      await sql`UPDATE ingestion_runs SET finished_at = now(), records_seen = ${seen},
+        records_upserted = ${upserted}, status = 'done' WHERE id = ${run.id}`;
+      await cacheInvalidateAll();
+      return { seen, upserted };
+    } catch (e: any) {
+      await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',
+        error = ${String(e?.message ?? e)} WHERE id = ${run.id}`;
+      throw e;
     }
-    if (batch.length) upserted += await upsertEntities(batch);
-    await sql`UPDATE ingestion_runs SET finished_at = now(), records_seen = ${seen},
-      records_upserted = ${upserted}, status = 'done' WHERE id = ${run.id}`;
-    await cacheInvalidateAll();
-    return { seen, upserted };
-  } catch (e: any) {
-    await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',
-      error = ${String(e?.message ?? e)} WHERE id = ${run.id}`;
-    throw e;
+  });
+
+  if (result === null) {
+    console.warn("ingestão já a decorrer — ignorada");
+    return null;
   }
+  return result;
 }
 
 if (import.meta.main) {

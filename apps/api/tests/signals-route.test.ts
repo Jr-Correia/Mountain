@@ -1,5 +1,5 @@
 import { test, expect, beforeEach } from "bun:test";
-import { resetContracts } from "./helpers/db";
+import { resetContracts, resetAmendments, resetAnnouncements } from "./helpers/db";
 import { upsertContracts } from "../src/repo/contracts";
 import { parseBaseContract } from "../src/sources/base-gov/parse";
 import sample from "./fixtures/signals-sample.json";
@@ -7,6 +7,8 @@ import { app } from "../src/app";
 
 beforeEach(async () => {
   await resetContracts();
+  await resetAmendments();
+  await resetAnnouncements();
   await upsertContracts(sample.map(parseBaseContract));
 });
 
@@ -15,7 +17,9 @@ test("GET /signals devolve sinais ordenados", async () => {
   expect(res.status).toBe(200);
   const body = await res.json();
   expect(Array.isArray(body)).toBe(true);
-  expect(body.length).toBe(7);
+  // inclui o novo detetor perto-do-limite por-entidade (ver signals.test.ts)
+  expect(body.length).toBe(8);
   expect(body[0].score).toBeGreaterThanOrEqual(body[body.length - 1].score);
   expect(body.some((s: any) => s.type === "fracionamento")).toBe(true);
+  expect(body.some((s: any) => s.id.startsWith("lim_ent:"))).toBe(true);
 });
