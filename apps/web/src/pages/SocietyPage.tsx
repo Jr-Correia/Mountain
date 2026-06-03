@@ -1,136 +1,94 @@
-import { useEffect, useState } from "react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
-import { Header } from "../components/Header";
-import { ChartCard } from "../components/ChartCard";
-import { ChartTooltip } from "../components/ChartTooltip";
-import { getSociety, getForecast } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { Panel, PageHead, Kpi } from "../components/system/Panel";
+import { SegControl } from "../components/system/charts";
+import { RiskMap } from "../components/viz/RiskMap";
+import { Cartogram, type CartogramMetric } from "../components/viz/Cartogram";
+import { aggregateByDistrict } from "../components/viz/geo-aggregate";
+import { DISTRICT_CENTROIDS } from "../components/viz/pt-districts";
+import { getSociety } from "../api";
 import { eur, num } from "../format";
-import type { MunicipalityImpact, ForecastPoint } from "../types";
+import type { MunicipalityImpact } from "../types";
 
-const tensionColor = (t: number) => (t >= 66 ? "#e5575b" : t >= 33 ? "#d8a64a" : "#4ec5b8");
-
-function MunicipalityCard({ m }: { m: MunicipalityImpact }) {
-  const color = tensionColor(m.tensionIndex);
-  return (
-    <div className="rounded-xl border border-line bg-surface/70 p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-text">{m.name}</h3>
-          <div className="text-xs text-faint">{m.region ?? "—"} · {num(m.population)} hab.</div>
-        </div>
-        <div className="text-right">
-          <div className="font-mono text-2xl font-medium tnum" style={{ color }}>{m.tensionIndex}</div>
-          <div className="text-[10px] uppercase tracking-wider text-faint">índice de tensão</div>
-        </div>
-      </div>
-      {(() => {
-        const b = (m as any).breakdown as { socioeconomic: number; opacity: number; signals: number } | undefined;
-        const segs = b ? [
-          { k: "socioeconómico", v: b.socioeconomic, c: "#4ec5b8" },
-          { k: "opacidade", v: b.opacity, c: "#d8a64a" },
-          { k: "sinais", v: b.signals, c: "#e5575b" },
-        ] : null;
-        return (
-          <div className="mt-3">
-            <div className="flex h-1.5 overflow-hidden rounded-full bg-ink-2">
-              {segs
-                ? segs.map((s) => (s.v > 0 ? <div key={s.k} style={{ width: `${s.v}%`, background: s.c }} /> : null))
-                : <div className="h-full rounded-full" style={{ width: `${m.tensionIndex}%`, background: color }} />}
-            </div>
-            {segs && (
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-faint">
-                {segs.map((s) => (
-                  <span key={s.k} className="flex items-center gap-1">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: s.c }} />{s.k} {s.v}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <Metric k="Gasto / habitante" v={eur(m.perCapita)} accent />
-        <Metric k="Gasto total" v={eur(m.totalSpending)} />
-        <Metric k="Desemprego" v={`${m.unemployment.toFixed(1)}%`} />
-        <Metric k="Via ajuste direto" v={`${Math.round(m.ajusteShare * 100)}%`} />
-        <Metric k="Sinais" v={String(m.signalCount)} />
-        <Metric k="Contratos" v={String(m.contractCount)} />
-      </dl>
-    </div>
-  );
-}
-function Metric({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
-  return (
-    <div className="flex items-center justify-between">
-      <dt className="text-faint">{k}</dt>
-      <dd className={`font-mono tnum ${accent ? "text-gold" : "text-text"}`}>{v}</dd>
-    </div>
-  );
-}
-
-function ForecastChart({ data }: { data: ForecastPoint[] }) {
-  if (data.length < 2) return <div className="flex h-[240px] items-center justify-center text-sm text-faint">Dados insuficientes para previsão</div>;
-  const firstForecast = data.find((p) => p.kind === "forecast")?.month;
-  const merged = data.map((p, i) => {
-    const isBoundary = data[i - 1]?.kind === "history" && p.kind === "forecast";
-    return {
-      month: p.month,
-      history: p.kind === "history" ? p.value : isBoundary ? p.value : null,
-      forecast: p.kind === "forecast" || (data[i + 1]?.kind === "forecast" && p.kind === "history") ? p.value : null,
-    };
-  });
-  return (
-    <div style={{ width: "100%", height: 260 }}>
-      <ResponsiveContainer>
-        <LineChart data={merged} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
-          <XAxis dataKey="month" tick={{ fill: "#9aa2b1", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "#262c38" }} />
-          <YAxis tick={{ fill: "#5f6675", fontSize: 11 }} tickLine={false} axisLine={false} width={52}
-            tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
-          <Tooltip content={<ChartTooltip formatter={(v: number) => eur(v)} />} />
-          {firstForecast && <ReferenceLine x={firstForecast} stroke="#262c38" strokeDasharray="3 3" />}
-          <Line type="monotone" dataKey="history" stroke="#d8a64a" strokeWidth={2} dot={false} connectNulls name="histórico" />
-          <Line type="monotone" dataKey="forecast" stroke="#4ec5b8" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls name="previsão" />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+const METRICS: [CartogramMetric, string][] = [["tension", "TENSÃO"], ["spending", "GASTO"], ["signals", "SINAIS"]];
+const VIEWS: [string, string][] = [["mapa", "Mapa"], ["cartograma", "Cartograma"]];
+const tensionColor = (t: number) => (t >= 66 ? "var(--hostile)" : t >= 33 ? "var(--watch)" : "var(--good)");
 
 export function SocietyPage() {
   const [munis, setMunis] = useState<MunicipalityImpact[]>([]);
-  const [forecast, setForecast] = useState<ForecastPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [metric, setMetric] = useState<CartogramMetric>("tension");
+  const [view, setView] = useState("mapa");
+  const [sel, setSel] = useState<string | null>(null);
+
   useEffect(() => {
-    Promise.all([getSociety(), getForecast()]).then(([m, f]) => { setMunis(m); setForecast(f); setLoading(false); });
+    let alive = true;
+    getSociety().then((m) => { if (alive) { setMunis(m); setLoading(false); } }).catch(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
   }, []);
 
+  const districts = useMemo(() => aggregateByDistrict(munis, DISTRICT_CENTROIDS), [munis]);
+  const selDistrict = districts.find((d) => d.district === sel) ?? null;
+  const selMunis = useMemo(
+    () => (sel ? munis.filter((m) => m.region === sel).sort((a, b) => b.tensionIndex - a.tensionIndex) : []),
+    [munis, sel],
+  );
+  const totalSpending = munis.reduce((a, m) => a + (m.totalSpending || 0), 0);
+  const worst = districts.slice().sort((a, b) => b.tension - a.tension)[0];
+
   return (
-    <div className="min-h-screen">
-      <Header right={<span className="font-mono text-xs tnum">{loading ? "…" : `${munis.length} municípios`}</span>} />
-      <div className="mx-auto max-w-5xl px-6 py-8 lg:px-8">
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Sociedade &amp; Impacto</h1>
-          <p className="mt-1 text-sm text-muted">
-            Impacto da contratação na população e tensão social — <span className="text-gold">agregado e experimental, pistas não veredictos</span>.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <PageHead crumb="Análise / Sociedade" title="Impacto territorializado"
+        desc="O risco projetado sobre o território — distrito a distrito."
+        right={<SegControl value={metric} options={METRICS} onChange={(m) => setMetric(m as CartogramMetric)} />} />
 
-        <div className="mt-6">
-          <ChartCard title="Gasto público — tendência e previsão (experimental)">
-            {loading ? <div className="h-[240px]" /> : <ForecastChart data={forecast} />}
-          </ChartCard>
-        </div>
-
-        <h2 className="mt-8 mb-3 font-display text-xl font-semibold text-text">Municípios por tensão</h2>
-        {loading ? (
-          <p className="text-sm text-muted">A cruzar dados socioeconómicos…</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {munis.map((m) => <MunicipalityCard key={m.name} m={m} />)}
-          </div>
-        )}
+      <div className="kpis" style={{ marginBottom: 12 }}>
+        <Kpi accent k="Municípios" v={loading ? "…" : num(munis.length)} />
+        <Kpi k="Distritos com dados" v={loading ? "…" : num(districts.length)} />
+        <Kpi k="Gasto total" v={loading ? "…" : eur(totalSpending)} />
+        <Kpi k="Distrito de maior tensão" v={worst ? worst.district : "—"} sub={worst ? `tensão ${Math.round(worst.tension)}` : undefined} />
       </div>
-    </div>
+
+      <div className="grid col-32">
+        <Panel title="Risco por distrito" className="min-h-[320px]"
+          right={<SegControl value={view} options={VIEWS} onChange={setView} />} bodyStyle={{ padding: view === "cartograma" ? 16 : 0 }}>
+          <div style={{ height: "58vh", overflow: "hidden" }}>
+            {loading ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 13, color: "var(--ink-3)" }}>a cruzar dados…</div>
+              : districts.length === 0 ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 12, color: "var(--ink-4)" }}>Sem dados de sociedade para o território.</div>
+                : view === "cartograma"
+                  ? <div style={{ maxWidth: 520, margin: "0 auto" }}>
+                      <Cartogram data={districts} metric={metric} selected={sel} onPick={(d) => setSel(d.district)} />
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16, justifyContent: "center" }}>
+                        <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>BAIXO</span>
+                        <div style={{ width: 200, height: 8, background: "linear-gradient(90deg, var(--good), var(--watch), var(--hostile))" }} />
+                        <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>ALTO</span>
+                      </div>
+                    </div>
+                  : <RiskMap society={munis} onDistrictClick={(d) => setSel(d.district)} />}
+          </div>
+        </Panel>
+
+        <Panel title={selDistrict ? selDistrict.district : "Selecione um distrito"} bodyStyle={{ padding: selDistrict ? 0 : 16 }}>
+          {selDistrict ? (
+            <div>
+              <div style={{ padding: 14, borderBottom: "1px solid var(--line)" }}>
+                <div className="kv"><span className="k">TENSÃO MÁX.</span><span className="v" style={{ color: tensionColor(selDistrict.tension) }}>{Math.round(selDistrict.tension)}</span></div>
+                <div className="kv"><span className="k">GASTO</span><span className="v">{eur(selDistrict.spending)}</span></div>
+                <div className="kv"><span className="k">SINAIS</span><span className="v">{num(selDistrict.signals)}</span></div>
+                <div className="kv"><span className="k">CONTRATOS</span><span className="v">{num(selDistrict.count)}</span></div>
+              </div>
+              <div className="mono" style={{ fontSize: 9.5, letterSpacing: "0.12em", color: "var(--ink-3)", padding: "10px 14px 4px" }}>MUNICÍPIOS DE MAIOR TENSÃO</div>
+              {selMunis.slice(0, 8).map((m) => (
+                <div key={m.name} className="row-card" style={{ cursor: "default" }}>
+                  <span className="tdot" style={{ background: tensionColor(m.tensionIndex), width: 8, height: 8 }} />
+                  <span style={{ flex: 1, fontSize: 12 }}>{m.name}</span>
+                  <span className="mono" style={{ fontSize: 10, color: "var(--ink-3)" }}>{m.tensionIndex} · {eur(m.perCapita)}/hab</span>
+                </div>
+              ))}
+              {selMunis.length === 0 && <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem municípios registados neste distrito.</div>}
+            </div>
+          ) : <div style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.6 }}>Clica num distrito no mapa ou cartograma para ver o detalhe: tensão, gasto, sinais e os municípios mais expostos.</div>}
+        </Panel>
+      </div>
+    </div></div>
   );
 }
