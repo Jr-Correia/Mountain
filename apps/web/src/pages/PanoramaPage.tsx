@@ -206,7 +206,7 @@ function KpiCard({
   loading: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface/70 px-4 py-4 flex flex-col items-center text-center">
+    <div className="card px-4 py-4 flex flex-col items-center text-center">
       <div className="text-[10px] uppercase tracking-wider text-faint mb-1">{label}</div>
       {loading ? (
         <div className="h-6 w-20 rounded bg-line animate-pulse" />
@@ -231,7 +231,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface/70 flex flex-col">
+    <div className="card flex flex-col">
       <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-line">
         <span className="text-[11px] uppercase tracking-wider text-faint">{title}</span>
         <Link
@@ -446,7 +446,7 @@ function PowerHeader({
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-line bg-surface/70 px-6 py-5 animate-pulse">
+      <div className="card px-6 py-5 animate-pulse">
         <div className="h-4 w-2/3 rounded bg-line mb-2" />
         <div className="h-3 w-1/3 rounded bg-line" />
       </div>
@@ -559,7 +559,7 @@ export function PanoramaPage() {
 
         {/* Erro global */}
         {!loading && error && (
-          <div className="rounded-xl border border-line bg-surface/70 px-5 py-8 text-center">
+          <div className="card px-5 py-8 text-center">
             <p className="text-sm text-muted">
               Não foi possível carregar o panorama. A API pode estar indisponível.
             </p>

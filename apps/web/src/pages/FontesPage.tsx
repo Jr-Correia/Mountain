@@ -355,7 +355,7 @@ function LinhasCatalogo({ healthMap }: { healthMap: Map<string, SourceHealth> })
 
 function CartaoCatalogo({ f, health }: { f: FonteCatalogo; health: SourceHealth | undefined }) {
   return (
-    <div className="rounded-xl border border-line bg-surface/70 px-5 py-4 space-y-2">
+    <div className="card px-5 py-4 space-y-2">
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
@@ -474,7 +474,7 @@ export function FontesPage() {
             ].map((s) => (
               <div
                 key={s.label}
-                className="rounded-xl border border-line bg-surface/70 p-3 text-center"
+                className="card p-3 text-center"
               >
                 <div className="text-[10px] uppercase tracking-wider text-faint">
                   {s.label}
@@ -504,7 +504,7 @@ export function FontesPage() {
 
           {/* Loading */}
           {loading && (
-            <div className="rounded-xl border border-line bg-surface/70 overflow-hidden animate-pulse">
+            <div className="card overflow-hidden animate-pulse">
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
@@ -521,7 +521,7 @@ export function FontesPage() {
 
           {/* API indisponível */}
           {!loading && !apiOk && (
-            <div className="rounded-xl border border-line bg-surface/70 px-5 py-6 text-center">
+            <div className="card px-5 py-6 text-center">
               <p className="text-sm text-muted">
                 Não foi possível obter dados de saúde das fontes.
               </p>
@@ -534,7 +534,7 @@ export function FontesPage() {
 
           {/* Tabela quando há dados */}
           {!loading && apiOk && (
-            <div className="rounded-xl border border-line bg-surface/70 overflow-hidden">
+            <div className="card overflow-hidden">
               {health.length === 0 ? (
                 <div className="px-5 py-8 text-center">
                   <p className="text-sm text-muted">
@@ -580,7 +580,7 @@ export function FontesPage() {
 
           {/* Quando a API falha mas temos catálogo — mostrar tabela com colunas vazias */}
           {!loading && !apiOk && (
-            <div className="rounded-xl border border-line bg-surface/70 overflow-hidden">
+            <div className="card overflow-hidden">
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-line bg-ink/40">

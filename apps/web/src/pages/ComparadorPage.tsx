@@ -262,7 +262,7 @@ function CompareCharts({ govA, govB, colorA, colorB }: CompareChartProps) {
   ];
 
   return (
-    <div className="rounded-xl border border-line bg-surface/70 p-5">
+    <div className="card p-5">
       <div className="text-[11px] uppercase tracking-wider text-faint mb-4">Comparação visual</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {charts.map(({ title, dataA, dataB, format }) => {
@@ -456,12 +456,12 @@ export function ComparadorPage() {
         {/* ─── Estado loading ───────────────────────────────────────────────── */}
         {loading && (
           <div className="space-y-4">
-            <div className="h-12 rounded-xl border border-line bg-surface/70 animate-pulse" />
+            <div className="h-12 card animate-pulse" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[1, 2].map((i) => (
                 <div
                   key={i}
-                  className="rounded-xl border border-line bg-surface/70 p-5 animate-pulse space-y-3"
+                  className="card p-5 animate-pulse space-y-3"
                 >
                   <div className="h-3 w-1/3 rounded bg-line" />
                   <div className="h-5 w-2/3 rounded bg-line" />
@@ -474,7 +474,7 @@ export function ComparadorPage() {
 
         {/* ─── Estado erro ──────────────────────────────────────────────────── */}
         {!loading && error && (
-          <div className="rounded-xl border border-line bg-surface/70 px-5 py-10 text-center">
+          <div className="card px-5 py-10 text-center">
             <p className="text-sm text-muted">
               Não foi possível carregar a lista de governos.
             </p>
@@ -488,7 +488,7 @@ export function ComparadorPage() {
         {!loading && !error && govs.length > 0 && (
           <>
             {/* Seletores */}
-            <div className="rounded-xl border border-line bg-surface/70 p-5">
+            <div className="card p-5">
               <div className="text-[11px] uppercase tracking-wider text-faint mb-4">
                 Seleciona dois governos para comparar
               </div>
@@ -558,7 +558,7 @@ export function ComparadorPage() {
                 />
 
                 {/* Nota metodológica */}
-                <div className="rounded-xl border border-line bg-surface/70 px-5 py-4">
+                <div className="card px-5 py-4">
                   <p className="text-[11px] text-faint leading-relaxed">
                     <span className="text-text font-medium">Nota metodológica:</span>{" "}
                     a despesa reflete contratos publicados em bases de dados públicas
@@ -572,7 +572,7 @@ export function ComparadorPage() {
 
             {/* Vazio: sem dois governos distintos selecionados */}
             {!canCompare && selectedA !== selectedB && govs.length > 0 && (
-              <div className="rounded-xl border border-line bg-surface/70 px-5 py-10 text-center">
+              <div className="card px-5 py-10 text-center">
                 <p className="text-sm text-muted">
                   Seleciona dois governos distintos para iniciar a comparação.
                 </p>

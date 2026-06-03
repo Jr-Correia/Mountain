@@ -100,7 +100,7 @@ function SkeletonRows({ n = 5 }: { n?: number }) {
 /** Mensagem de estado vazio */
 function EmptyState({ msg, endpoint }: { msg: string; endpoint: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface/70 px-5 py-10 text-center">
+    <div className="card px-5 py-10 text-center">
       <p className="text-sm text-muted">{msg}</p>
       <p className="mt-1 text-xs text-faint">
         Endpoint: <span className="font-mono">{endpoint}</span>
@@ -146,7 +146,7 @@ function HubsSection() {
   const maxDegree = hubs && hubs.length > 0 ? Math.max(...hubs.map((h) => h.degree)) : 1;
 
   return (
-    <section className="rounded-xl border border-line bg-surface/70 p-5">
+    <section className="card p-5">
       <SectionHeader
         icon="◈"
         title="Hubs de Poder"
@@ -240,7 +240,7 @@ function RevolvingDoorSection() {
   }, []);
 
   return (
-    <section className="rounded-xl border border-line bg-surface/70 p-5">
+    <section className="card p-5">
       <SectionHeader
         icon="⟳"
         title="Porta Giratória"
@@ -330,7 +330,7 @@ function OffshoreSection() {
   }, []);
 
   return (
-    <section className="rounded-xl border border-line bg-surface/70 p-5">
+    <section className="card p-5">
       <SectionHeader
         icon="⚑"
         title="Adjudicatários Offshore"
@@ -412,7 +412,7 @@ function PreElectionSection() {
   }, []);
 
   return (
-    <section className="rounded-xl border border-line bg-surface/70 p-5">
+    <section className="card p-5">
       <SectionHeader
         icon="↑"
         title="Picos Pré-Eleitorais"
