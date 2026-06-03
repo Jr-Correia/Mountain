@@ -13,6 +13,8 @@ import {
   ListChecks,
   Database,
   Siren,
+  TrendingUp,
+  MessageCircle,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,7 +30,7 @@ export interface RailGroup {
 }
 
 export const RAIL_GROUPS: RailGroup[] = [
-  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }] },
+  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }, { to: "/perguntar", label: "Perguntar", icon: MessageCircle }] },
   {
     group: "Investigar",
     items: [
@@ -44,6 +46,7 @@ export const RAIL_GROUPS: RailGroup[] = [
       { to: "/sociedade", label: "Sociedade", icon: Users },
       { to: "/panorama", label: "Panorama", icon: LayoutDashboard },
       { to: "/historico", label: "Histórico", icon: History },
+      { to: "/indicadores", label: "Indicadores", icon: TrendingUp },
     ],
   },
   {
