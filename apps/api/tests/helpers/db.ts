@@ -28,3 +28,7 @@ export async function resetMunicipalities() {
       VALUES (${m.name}, ${m.population}, ${m.unemployment_rate}, ${m.purchasing_power}, ${m.region})`;
   }
 }
+
+export async function resetAskJobs() {
+  await sql`TRUNCATE ask_jobs`;
+}
