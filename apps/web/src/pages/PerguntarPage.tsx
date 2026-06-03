@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { askQuestion, getAsk, getAskCapabilities, type AskResult, type AskCapability } from "../api";
+import { PageHead } from "../components/system/Panel";
 import { AnswerPanel } from "../components/AnswerPanel";
+
+const STEPS = ["Interpretar a pergunta", "Escolher capacidades", "Cruzar a ontologia", "Compor o painel"];
 
 export function PerguntarPage() {
   const [q, setQ] = useState("");
@@ -8,17 +11,23 @@ export function PerguntarPage() {
   const [result, setResult] = useState<AskResult | null>(null);
   const [errMsg, setErrMsg] = useState("");
   const [examples, setExamples] = useState<string[]>([]);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     getAskCapabilities().then((caps: AskCapability[]) => setExamples(caps.flatMap((c) => c.examples).slice(0, 6))).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (state !== "loading") { setStep(0); return; }
+    const id = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 700);
+    return () => clearInterval(id);
+  }, [state]);
 
   async function ask(question: string) {
     setState("loading"); setResult(null); setErrMsg("");
     try {
       const job = await askQuestion(question);
       if (job.status === "done" && job.result) { setResult(job.result); setState("done"); return; }
-      // polling
       let tries = 0;
       const poll = async () => {
         const j = await getAsk(job.jobId);
@@ -32,31 +41,50 @@ export function PerguntarPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <h1 className="text-xl font-semibold">Perguntar aos dados</h1>
-      <p className="mt-1 text-sm text-muted">Escreve uma pergunta sobre contratação ou política. A resposta vem com fontes verificáveis.</p>
+    <div className="work"><div className="work-pad" style={{ maxWidth: 1000, margin: "0 auto" }}>
+      <PageHead crumb="Centro / Perguntar" title="Perguntar"
+        desc="Pergunta em linguagem natural. A resposta vem com fontes verificáveis." />
 
-      <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ex.: que anéis cresceram sob o governo de 2018?"
-          className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-accent" />
-        <button type="submit" disabled={state === "loading"} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium disabled:opacity-50">
-          {state === "loading" ? "A pensar…" : "Perguntar"}
+      <div style={{ position: "relative" }}>
+        <input className="ask-input" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) ask(q.trim()); }}
+          placeholder="ex.: que empresas ganham sobretudo por ajuste direto?" />
+        <button className="kbtn on" style={{ position: "absolute", right: 8, top: 8, padding: "7px 14px" }}
+          disabled={state === "loading"} onClick={() => q.trim() && ask(q.trim())}>
+          {state === "loading" ? "A PENSAR…" : "EXECUTAR ▸"}
         </button>
-      </form>
+      </div>
 
       {state === "idle" && examples.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {examples.map((ex) => (
-            <button key={ex} onClick={() => { setQ(ex); ask(ex); }} className="rounded-full border border-white/10 px-3 py-1 text-xs text-muted hover:border-accent hover:text-fg">{ex}</button>
-          ))}
+        <div className="sugg">
+          {examples.map((ex) => <button key={ex} onClick={() => { setQ(ex); ask(ex); }}>{ex}</button>)}
         </div>
       )}
 
-      <div className="mt-6">
-        {state === "loading" && <p className="text-sm text-muted">A interpretar a pergunta e a cruzar os dados…</p>}
-        {state === "error" && <p className="text-sm text-red-400">Erro: {errMsg}</p>}
-        {state === "done" && result && <AnswerPanel result={result} />}
-      </div>
-    </div>
+      {state === "loading" && (
+        <div style={{ marginTop: 16 }}>
+          <div className="panel">
+            <div className="panel-h"><span className="dot" />PLANO DE EXECUÇÃO<div className="right"><span className="mono" style={{ fontSize: 9.5 }}>JOB · FILA ASSÍNCRONA</span></div></div>
+            <div className="panel-b" style={{ padding: "4px 12px" }}>
+              {STEPS.map((label, i) => (
+                <div className="plan-step" key={label}>
+                  {i === step ? <span className="spinner" /> : <span className="tdot" style={{ background: i < step ? "var(--good)" : "var(--ink-4)", width: 8, height: 8 }} />}
+                  <span className="cap">{label}</span>
+                  <span className="st" style={{ color: i < step ? "var(--good)" : i === step ? "var(--accent)" : "var(--ink-4)" }}>
+                    {i < step ? "CONCLUÍDO" : i === step ? "A EXECUTAR" : "EM FILA"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {state === "error" && (
+        <div style={{ marginTop: 16 }} className="panel"><div className="panel-b" style={{ padding: 14, fontSize: 13, color: "var(--hostile)" }}>Erro: {errMsg}</div></div>
+      )}
+
+      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} /></div>}
+    </div></div>
   );
 }
