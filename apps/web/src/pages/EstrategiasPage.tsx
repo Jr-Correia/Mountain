@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 import { getStrategies, getSignalSummary, getIngestStatus } from "../api";
 import { eur, num, dateLabel, signalTypeLabel } from "../format";
 import type { Strategy, IngestStatus } from "../types";
@@ -39,15 +39,10 @@ export function EstrategiasPage() {
   const running = status?.runs.find((r) => r.status === "running");
 
   return (
-    <div className="min-h-screen">
-      <Header right={<span className="font-mono text-xs tnum">{status ? `${num(status.coverage.total)} contratos` : "…"}</span>} />
-      <div className="mx-auto max-w-[1400px] space-y-10 px-6 py-8 lg:px-8">
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Estratégias & Cobertura</h1>
-          <p className="mt-1 text-sm text-muted">
-            Como o Mountain procura pistas de risco, e que dados já estão carregados. As estratégias geram <strong>pistas</strong>, não veredictos.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-10">
+        <PageHead crumb="Estado / Estratégias" title="Estratégias & Cobertura"
+          desc="Como o Mountain procura pistas de risco, e que dados já estão carregados. As estratégias geram pistas, não veredictos." />
 
         {/* Estratégias de deteção */}
         <section className="space-y-4">
@@ -151,6 +146,6 @@ export function EstrategiasPage() {
           </div>
         </section>
       </div>
-    </div>
+    </div></div>
   );
 }
