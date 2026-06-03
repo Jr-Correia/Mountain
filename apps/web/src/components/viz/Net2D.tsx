@@ -32,8 +32,11 @@ export function Net2D({ nodes, links, focusId, onPick, className = "" }: Net2DPr
     const cssvar = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
     type N = Net2DNode & { x: number; y: number; vx: number; vy: number; grau: number; _init?: boolean };
+    // O(n²) por frame: limita aos top-N por valor para manter fluido e legível.
+    const CAP = 280;
+    const ranked = nodes.length > CAP ? [...nodes].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, CAP) : nodes;
     const byId = new Map<string, N>();
-    const sim: N[] = nodes.map((n) => {
+    const sim: N[] = ranked.map((n) => {
       const o: N = { ...n, x: Math.random() * 600, y: Math.random() * 400, vx: 0, vy: 0, grau: 0 };
       byId.set(n.id, o); return o;
     });
