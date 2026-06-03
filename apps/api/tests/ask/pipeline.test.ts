@@ -24,3 +24,13 @@ test("answerQuestion devolve unanswerable quando nada cobre", async () => {
   expect(res.capabilityId).toBeNull();
   expect(res.unanswerable?.reason).toBe("fora do catálogo");
 });
+
+test("answerQuestion degrada para unanswerable quando os params são inválidos (ZodError)", async () => {
+  const reg = new CapabilityRegistry(); reg.register(fakeCap);
+  // O LLM escolheu a capacidade certa mas extraiu um param inválido (ano não-numérico).
+  const llm = new FakeLlm({ complete: { capabilityId: "teste", params: { ano: "nao-e-numero" } } });
+  const res = await answerQuestion("o que houve?", reg, llm);
+  expect(res.capabilityId).toBe("teste");
+  expect(res.unanswerable?.reason).toBeTruthy();
+  expect(res.summary).toBeNull();
+});

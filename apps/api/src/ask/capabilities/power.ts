@@ -1,14 +1,28 @@
 import { z } from "zod";
 import type { Capability } from "../capability";
 import { whoGoverned, listGovernments } from "../../analysis/power";
+import { cached, ANALYSIS_TTL } from "../../cache";
 
-export const quemGovernava: Capability<{ date: string }> = {
+/** Normaliza o input do LLM (ano "2015", data ISO, ou nada) numa data ISO. */
+function toISODate(raw: string): string {
+  const s = raw.trim();
+  if (/^\d{4}$/.test(s)) return `${s}-07-01`;            // só ano → meio do ano
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); // já é data ISO
+  return new Date().toISOString().slice(0, 10);           // sem data válida → hoje
+}
+
+export const quemGovernava: Capability<{ date?: string | number; ano?: string | number; data?: string | number }> = {
   id: "quem_governava",
-  description: "Quem governava Portugal numa data: governo, primeiro-ministro, Presidente e Ministro das Finanças.",
-  examples: ["quem governava em 2017?", "quem era primeiro-ministro a 25 de novembro de 2015?"],
-  params: z.object({ date: z.string().describe("data ISO YYYY-MM-DD") }),
-  async run({ date }) {
-    const ctx = await whoGoverned(date);
+  description: "Quem governava Portugal numa data OU ano: governo, primeiro-ministro, Presidente e Ministro das Finanças.",
+  examples: ["quem governava em 2017?", "quem era primeiro-ministro a 25 de novembro de 2015?", "quem governava em 2015?"],
+  // Aceita date/ano/data (o LLM varia o nome do campo) em string ou número.
+  params: z.object({
+    date: z.union([z.string(), z.number()]).optional(),
+    ano: z.union([z.string(), z.number()]).optional(),
+    data: z.union([z.string(), z.number()]).optional(),
+  }),
+  async run(p) {
+    const ctx = await whoGoverned(toISODate(String(p.date ?? p.data ?? p.ano ?? "")));
     const sources = ctx.government
       ? [{ kind: "government" as const, id: ctx.government.id, label: ctx.government.name }]
       : [];
@@ -33,7 +47,7 @@ export const gastoPorGoverno: Capability<Record<string, never>> = {
   examples: ["gasto por governo", "quanto gastou cada governo?"],
   params: z.object({}),
   async run() {
-    const govs = await listGovernments();
+    const govs = await cached("ask:gasto_por_governo", ANALYSIS_TTL, () => listGovernments());
     return {
       summary: { governos: govs.map((g) => ({ governo: g.name, pm: g.pm, gasto: g.totalSpendingEur, contratos: g.contractCount })) },
       sources: govs.map((g) => ({ kind: "government" as const, id: g.id, label: g.name, meta: { gasto: g.totalSpendingEur } })),

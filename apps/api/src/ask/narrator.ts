@@ -1,8 +1,12 @@
 import type { LlmClient } from "./llm";
 
 const SYSTEM = `És um analista de dados públicos portugueses. Escreve 2 a 4 frases
-factuais em PT-PT a responder à pergunta. Usa APENAS os números exatos presentes nos
-dados (não arredondes nem inventes). Não emitas veredictos — isto são pistas, não provas.`;
+factuais em PT-PT a responder à pergunta, a partir dos dados fornecidos.
+REGRAS RÍGIDAS:
+- Usa SOMENTE números que apareçam EXATAMENTE nos dados; copia-os tal como estão.
+- NÃO somes, NÃO calcules totais, médias nem percentagens. Se um número não está nos
+  dados, NÃO o escrevas — descreve qualitativamente em vez de inventar um valor.
+- Não emitas veredictos — isto são pistas, não provas.`;
 
 function extractNumbers(text: string): number[] {
   return [...text.matchAll(/\d[\d.\s]*(?:,\d+)?/g)]
