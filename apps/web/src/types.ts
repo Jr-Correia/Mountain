@@ -116,3 +116,36 @@ export interface EventRecord {
   url: string | null;
 }
 export interface EventStat { type: string; count: number; latest: string | null; }
+
+export interface Indicator {
+  id: string;
+  source: string;
+  code: string;
+  name: string;
+  theme: string | null;
+  unit: string | null;
+  geoLevel: string | null;
+  periodicity: string | null;
+  sourceUrl: string | null;
+  lastPeriod: string | null;
+}
+export interface IndicatorValueRow {
+  region_code: string;
+  region: string | null;
+  period: string;
+  period_year: number | null;
+  category: string;
+  value: number | null;
+}
+export interface IndicatorSeries { indicator: Indicator; values: IndicatorValueRow[]; }
+export interface IndicatorTheme { theme: string; count: number; }
+export interface MunicipioCross {
+  concelho: string;
+  crimeRate: number | null;
+  crimeYear: number | null;
+  contractCount: number;
+  contractTotal: number;
+  ajustePct: number;
+  signalCount: number;
+  flag: boolean;
+}
