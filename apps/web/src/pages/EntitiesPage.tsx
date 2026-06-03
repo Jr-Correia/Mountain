@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Header } from "../components/Header";
+import { SkeletonRows } from "../components/Skeleton";
 import { searchEntities } from "../api";
 import { eur, num } from "../format";
 import type { Entity } from "../types";
@@ -74,9 +76,14 @@ export function EntitiesPage() {
               </tr>
             </thead>
             <tbody>
+              {loading && rows.length === 0 && <SkeletonRows rows={10} cols={6} />}
               {rows.map((e) => (
                 <tr key={e.id} className="border-b border-line/60 last:border-0 hover:bg-surface-2/40">
-                  <td className="px-4 py-3 text-text">{e.name || "—"}</td>
+                  <td className="px-4 py-3">
+                    <Link to={`/entidades/${encodeURIComponent(e.id)}`} className="text-text underline-offset-2 transition hover:text-gold hover:underline">
+                      {e.name || "—"}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3 font-mono text-xs text-muted tnum">{e.nif ?? "—"}</td>
                   <td className="px-4 py-3 text-muted">{e.countryCode ?? "—"}</td>
                   <td className="px-4 py-3 text-right tnum text-muted">{num(e.numContracts)}</td>

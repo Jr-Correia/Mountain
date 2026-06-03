@@ -13,6 +13,7 @@ import {
   scoreValorRedondo,
   scoreCpvGenerico,
   scoreMonopolioConcelho,
+  scorePertoLimiteEntidade,
 } from "../src/analysis/signals-extra";
 
 // ── sev ───────────────────────────────────────────────────────────────────
@@ -122,6 +123,24 @@ describe("scoreCpvGenerico", () => {
   });
   test("nunca ultrapassa 100", () => {
     expect(scoreCpvGenerico(100, 999_999_999)).toBeLessThanOrEqual(100);
+  });
+});
+
+// ── scorePertoLimiteEntidade ──────────────────────────────────────────────
+
+describe("scorePertoLimiteEntidade", () => {
+  test("3 contratos (mínimo) → score base 45", () => {
+    expect(scorePertoLimiteEntidade(3)).toBe(45);
+  });
+  test("sobe com mais contratos (5 > 3, mesmo tudo o resto)", () => {
+    expect(scorePertoLimiteEntidade(5)).toBeGreaterThan(scorePertoLimiteEntidade(3));
+  });
+  test("n=10 → severidade 'alto' (score >=70)", () => {
+    // 45 + (10-3)*8 = 45 + 56 = 101 → cap 100; sev = 'alto'
+    expect(sev(scorePertoLimiteEntidade(10))).toBe("alto");
+  });
+  test("nunca ultrapassa 100", () => {
+    expect(scorePertoLimiteEntidade(999)).toBeLessThanOrEqual(100);
   });
 });
 

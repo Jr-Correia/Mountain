@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Header } from "../components/Header";
 import { ChartTooltip } from "../components/ChartTooltip";
-import { getEvents, getEventStats } from "../api";
+import { getEvents, getEventStats, getRiskRegions, type RiskRegion } from "../api";
 import type { EventRecord, EventStat } from "../types";
+
+const GEO_TYPES = ["sismo", "incêndio", "cheia", "tempestade", "seca", "tsunami"];
 
 const EventGlobe = lazy(() => import("../components/EventGlobe"));
 
@@ -62,6 +64,17 @@ export function SituacaoPage() {
   const [cutoff, setCutoff] = useState(0);
   const [playing, setPlaying] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [sel, setSel] = useState<EventRecord | null>(null);
+  const [risk, setRisk] = useState<RiskRegion[]>([]);
+
+  // Risco por região (experimental) do tipo geofísico selecionado (default: sismo).
+  useEffect(() => {
+    const t = GEO_TYPES.includes(type) ? type : type === "" ? "sismo" : "";
+    if (!t) { setRisk([]); return; }
+    let alive = true;
+    getRiskRegions(t).then((r) => { if (alive) setRisk(Array.isArray(r) ? r : []); }).catch(() => { if (alive) setRisk([]); });
+    return () => { alive = false; };
+  }, [type]);
 
   function load(t = type) {
     setLoading(true);
@@ -179,11 +192,52 @@ export function SituacaoPage() {
           </div>
         )}
 
+        {/* Risco por região (experimental) — frequência + recência + severidade por zona */}
+        {risk.length > 0 && (
+          <div className="mt-4 rounded-xl border border-line bg-surface/70 p-4">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h3 className="text-[11px] uppercase tracking-wider text-faint">Risco por região · {GEO_TYPES.includes(type) ? type : "sismo"} (experimental)</h3>
+              <span className="text-[10px] text-faint">score = frequência + recência + severidade · recentes/total</span>
+            </div>
+            <div className="space-y-1.5">
+              {risk.slice(0, 8).map((r) => (
+                <div key={r.region} className="flex items-center gap-2">
+                  <span className="w-44 shrink-0 truncate text-xs text-muted" title={r.region}>{r.region}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-ink-2">
+                    <span className="block h-full rounded-full" style={{ width: `${Math.max(2, r.score)}%`, background: r.score >= 70 ? "#e5575b" : r.score >= 40 ? "#d8a64a" : "#4ec5b8" }} />
+                  </span>
+                  <span className="w-8 shrink-0 text-right font-mono text-[11px] text-text tnum">{r.score}</span>
+                  <span className="w-14 shrink-0 text-right font-mono text-[10px] text-faint tnum">{r.recentCount}/{r.count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Globo 3D */}
-        <div className="mt-5 overflow-hidden rounded-xl border border-line" style={{ height: "58vh", minHeight: 380 }}>
+        <div className="relative mt-5 overflow-hidden rounded-xl border border-line" style={{ height: "58vh", minHeight: 380 }}>
           <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted">A carregar globo 3D…</div>}>
-            {!loading && maxT > 0 && <EventGlobe events={events} cutoff={cutoff} />}
+            {!loading && maxT > 0 && <EventGlobe events={events} cutoff={cutoff} selectedId={sel?.id ?? null} onPointClick={setSel} />}
           </Suspense>
+          {!loading && (
+            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-line bg-ink/70 px-3 py-1 text-[11px] text-faint backdrop-blur">
+              Clica num ponto para detalhe + ligações
+            </div>
+          )}
+          {sel && (
+            <div className="absolute right-3 top-3 z-10 w-72 rounded-xl border border-line bg-surface/95 p-4 backdrop-blur rise">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider" style={{ borderColor: (TYPE_COLOR[sel.type] ?? "#9aa2b1") + "66", color: TYPE_COLOR[sel.type] ?? "#9aa2b1" }}>{sel.type}</span>
+                <button onClick={() => setSel(null)} className="text-faint transition hover:text-text">✕</button>
+              </div>
+              <h3 className="font-display text-sm font-semibold leading-snug text-text">{sel.title}</h3>
+              <div className="mt-1 font-mono text-[11px] text-faint tnum">{when(sel.occurredAt)}{sel.region ? ` · ${sel.region}` : ""}</div>
+              {sel.severity && <div className="mt-1 text-[11px]" style={{ color: SEV_COLOR[sel.severity] ?? "#9aa2b1" }}>severidade: {sel.severity}</div>}
+              {sel.description && <p className="mt-2 line-clamp-4 text-xs text-muted">{sel.description}</p>}
+              {sel.url && <a href={sel.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-gold underline-offset-2 hover:underline">abrir fonte →</a>}
+              <div className="mt-2 border-t border-line-soft pt-2 text-[10px] text-faint">Arcos ligam outros «{sel.type}» próximos no tempo.</div>
+            </div>
+          )}
         </div>
 
         {/* Controlo de tempo */}

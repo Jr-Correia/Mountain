@@ -7,6 +7,20 @@ export async function resetContracts() {
   await cacheInvalidateAll(); // evita resultados cacheados stale entre testes
 }
 
+export async function resetEntities() {
+  await sql`TRUNCATE entities`;
+  await cacheInvalidateAll();
+}
+
+export async function resetAmendments() {
+  await sql`TRUNCATE contract_amendments`;
+}
+
+export async function resetAnnouncements() {
+  await sql`TRUNCATE announcements`;
+  await cacheInvalidateAll();
+}
+
 export async function resetMunicipalities() {
   await sql`TRUNCATE municipalities`;
   for (const m of munis) {

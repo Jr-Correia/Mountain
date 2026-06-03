@@ -4,6 +4,8 @@ import { sql } from "./db/client";
 export async function refreshMatViews(): Promise<void> {
   await sql`REFRESH MATERIALIZED VIEW mv_pair_totals`;
   await sql`REFRESH MATERIALIZED VIEW mv_authority_totals`;
+  await sql`REFRESH MATERIALIZED VIEW mv_authority_cpv`;
+  await sql`REFRESH MATERIALIZED VIEW mv_geo_contractor`;
 }
 
 /**

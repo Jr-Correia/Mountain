@@ -22,6 +22,7 @@ import { PowerBar } from "../components/PowerBar";
 import type { PowerAtResponse } from "../components/PowerBar";
 import { HazardHeatStrip } from "../components/HazardHeatStrip";
 import type { HazardEvent, HazardTrendPoint, HazardRankItem } from "../components/HazardHeatStrip";
+import { Skeleton } from "../components/Skeleton";
 
 const BASE = "/api";
 
@@ -235,7 +236,16 @@ function NewsPanel({
           Distribuição por tema — clica para filtrar
         </div>
         {loadingThemes ? (
-          <p className="text-xs text-muted animate-pulse">A carregar temas…</p>
+          // Esqueleto com a forma das barras de tema (label + barra + contagem)
+          <div className="space-y-1.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex w-full items-center gap-2">
+                <Skeleton className="h-2.5 w-32 shrink-0" />
+                <Skeleton className="h-1.5 flex-1" />
+                <Skeleton className="h-2.5 w-10 shrink-0" />
+              </div>
+            ))}
+          </div>
         ) : themes.length === 0 ? (
           <p className="text-xs text-muted">Sem temas disponíveis.</p>
         ) : (
@@ -277,7 +287,19 @@ function NewsPanel({
           </div>
         )}
         {loadingNews ? (
-          <p className="text-xs text-muted animate-pulse">A carregar notícias…</p>
+          // Esqueleto com a forma dos cartões de notícia (fonte/data + título + resumo)
+          <div className="space-y-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="border-b border-line-soft pb-2 last:border-0">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-3 w-12" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+                <Skeleton className="mt-1.5 h-3 w-3/4" />
+                <Skeleton className="mt-1 h-2.5 w-full" />
+              </div>
+            ))}
+          </div>
         ) : news.length === 0 ? (
           <p className="text-xs text-muted">
             {selectedTheme ? `Sem notícias para "${selectedTheme}".` : "Seleciona um tema para ver notícias."}

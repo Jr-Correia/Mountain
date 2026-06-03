@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { searchContracts, countContracts, getContract, statsByProcedure, type ContractFilters } from "../repo/contracts";
+import { amendmentsForContract } from "../repo/amendments";
 import { cached, ANALYSIS_TTL } from "../cache";
 
 export const contracts = new Hono();
@@ -24,6 +25,8 @@ function parseFilters(c: any): ContractFilters {
 contracts.get("/stats", async (c) =>
   c.json(await cached("contracts:stats:" + new URL(c.req.url).search, ANALYSIS_TTL, () => statsByProcedure(parseFilters(c)))),
 );
+
+contracts.get("/:id/amendments", async (c) => c.json(await amendmentsForContract(c.req.param("id"))));
 
 contracts.get("/:id", async (c) => {
   const row = await getContract(c.req.param("id"));

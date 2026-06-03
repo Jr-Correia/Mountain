@@ -19,6 +19,8 @@ const paths = [
   "/overview/sources-health",
   "/centrality/communities?min=3",
   "/integrity/revolving-door",
+  "/signals",            // inclui agora o detetor perto-do-limite por-entidade (lim_ent:)
+  "/events/live?limit=5", // feed tempo-real via Redis LIST (fallback Postgres)
 ];
 
 for (const p of paths) await hit(p);

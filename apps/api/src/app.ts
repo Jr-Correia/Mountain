@@ -21,6 +21,10 @@ import { integrity } from "./routes/integrity";
 import { jurisprudence } from "./routes/jurisprudence";
 import { audits } from "./routes/audits";
 import { overview } from "./routes/overview";
+import { search } from "./routes/search";
+import { announcements } from "./routes/announcements";
+import { indicators } from "./routes/indicators";
+import { municipios } from "./routes/municipios";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -46,3 +50,7 @@ app.route("/integrity", integrity);
 app.route("/jurisprudence", jurisprudence);
 app.route("/audits", audits);
 app.route("/overview", overview);
+app.route("/search", search);
+app.route("/announcements", announcements);
+app.route("/indicators", indicators);
+app.route("/municipios", municipios);

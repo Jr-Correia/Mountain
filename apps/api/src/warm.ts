@@ -6,6 +6,7 @@ import { detectCoalitions } from "./analysis/coalitions";
 import { impactByMunicipality, spendingForecast, riskByGeography } from "./analysis/society";
 import { loadEdges } from "./analysis/network";
 import { getOverview, getSourcesHealth } from "./analysis/overview";
+import { getExploreGraph } from "./analysis/graph-explore";
 
 const label = (s: string) => s.match(/^\d{9}\s*-\s*(.+)$/)?.[1] ?? s;
 
@@ -60,4 +61,6 @@ export async function warmCache(): Promise<void> {
   // e NUNCA num pedido do utilizador (que passa a servir do cache em ~1ms).
   await loadEdges();
   await Promise.all([getOverview(), getSourcesHealth()]);
+  // Grafo denso da rede 3D — a query de setor (CPV) é pesada; pré-computada aqui.
+  await cacheSet("graph:explore", await getExploreGraph(), ANALYSIS_TTL);
 }
