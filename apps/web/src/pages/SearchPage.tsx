@@ -2,13 +2,10 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Filters, emptyFilters, type FilterState } from "../components/Filters";
 import { ContractTable } from "../components/ContractTable";
-import { ProcedureChart } from "../components/ProcedureChart";
-import { ValueChart } from "../components/ValueChart";
-import { KpiCards } from "../components/KpiCards";
-import { ChartCard } from "../components/ChartCard";
-import { Header } from "../components/Header";
+import { Panel, PageHead, Kpi } from "../components/system/Panel";
+import { HBar } from "../components/system/charts";
 import { searchContracts, getStats } from "../api";
-import { num } from "../format";
+import { eur, num } from "../format";
 import type { Contract, ProcedureStat } from "../types";
 
 const SIZE = 50;
@@ -17,10 +14,7 @@ export function SearchPage() {
   const [sp] = useSearchParams();
   const initial: FilterState = {
     ...emptyFilters,
-    q: sp.get("q") ?? "",
-    authority: sp.get("authority") ?? "",
-    contractor: sp.get("contractor") ?? "",
-    procedure: sp.get("procedure") ?? "",
+    q: sp.get("q") ?? "", authority: sp.get("authority") ?? "", contractor: sp.get("contractor") ?? "", procedure: sp.get("procedure") ?? "",
   };
   const [filters, setFilters] = useState<FilterState>(initial);
   const [rows, setRows] = useState<Contract[]>([]);
@@ -41,54 +35,43 @@ export function SearchPage() {
 
   function apply(next: FilterState) { setFilters(next); setPage(0); run(next, 0); }
   function clear() { apply(emptyFilters); }
-  function goto(p: number) { setPage(p); run(filters, p); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function goto(p: number) { setPage(p); run(filters, p); }
 
   const from = total === 0 ? 0 : page * SIZE + 1;
   const to = Math.min((page + 1) * SIZE, total);
+  const maxCount = Math.max(1, ...stats.map((s) => s.count));
+  const totalValue = stats.reduce((a, s) => a + (s.total_value || 0), 0);
 
   return (
-    <div className="min-h-screen">
-      <Header right={<span className="font-mono text-xs tnum">{loading ? "…" : `${num(total)} contratos`}</span>} />
-      <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-8 px-6 py-8 lg:grid-cols-[300px_1fr] lg:px-8">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+    <div className="work"><div className="work-pad">
+      <PageHead crumb="Investigar / Explorar" title="Explorar contratos"
+        desc="Filtra, cruza e investiga os contratos públicos."
+        right={<span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{loading ? "…" : `${num(total)} contratos`}</span>} />
+
+      <div className="grid" style={{ gridTemplateColumns: "300px 1fr", gap: 12, alignItems: "start" }}>
+        <Panel title="Filtros" bodyStyle={{ padding: 12 }}>
           <Filters value={filters} onChange={setFilters} onSubmit={() => apply(filters)} onClear={clear} onApply={apply} />
-        </aside>
-        <section className="space-y-6">
-          <div className="rise">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Explorar contratos</h1>
-            <p className="mt-1 text-sm text-muted">Filtra, cruza e investiga os contratos públicos.</p>
+        </Panel>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="kpis">
+            <Kpi accent k="Contratos" v={loading ? "…" : num(total)} />
+            <Kpi k="Valor (filtro)" v={loading ? "…" : eur(totalValue)} />
+            <Kpi k="Procedimentos" v={loading ? "…" : num(stats.length)} />
           </div>
-          <KpiCards total={total} stats={stats} />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <ChartCard title="Contratos por procedimento"><ProcedureChart data={stats} /></ChartCard>
-            <ChartCard title="Valor por procedimento"><ValueChart data={stats} /></ChartCard>
-          </div>
-          <div>
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="font-display text-xl font-semibold text-text">Resultados</h2>
-              <span className="font-mono text-xs text-faint tnum">
-                {loading ? "a analisar…" : total === 0 ? "0 encontrados" : `${num(from)}–${num(to)} de ${num(total)}`}
-              </span>
-            </div>
-            <ContractTable rows={rows} />
-            {total > SIZE && (
-              <div className="mt-4 flex items-center justify-between">
-                <span className="text-xs text-faint">Página {page + 1} de {num(Math.ceil(total / SIZE))}</span>
-                <div className="flex gap-2">
-                  <button disabled={page === 0 || loading} onClick={() => goto(page - 1)}
-                    className="rounded-md border border-line px-3 py-1.5 text-sm text-muted transition enabled:hover:border-gold/40 enabled:hover:text-text disabled:opacity-40">
-                    ← anterior
-                  </button>
-                  <button disabled={to >= total || loading} onClick={() => goto(page + 1)}
-                    className="rounded-md border border-line px-3 py-1.5 text-sm text-muted transition enabled:hover:border-gold/40 enabled:hover:text-text disabled:opacity-40">
-                    seguinte →
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+          <Panel title="Por procedimento" bodyStyle={{ padding: 12 }}>
+            {stats.length === 0 ? <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{loading ? "a analisar…" : "Sem dados."}</div>
+              : stats.map((s) => <HBar key={s.procedure_type} lab={s.procedure_type} val={s.count} pct={s.count / maxCount} fmt={num} color={s.procedure_type.toLowerCase().includes("ajuste") ? "var(--watch)" : "var(--accent)"} />)}
+          </Panel>
+          <Panel title={`Resultados · ${total === 0 ? 0 : `${num(from)}–${num(to)} de ${num(total)}`}`} bodyStyle={{ padding: 0 }}
+            right={total > SIZE ? <span style={{ display: "flex", gap: 6 }}>
+              <button className="kbtn" disabled={page === 0 || loading} onClick={() => goto(page - 1)}>← ANT.</button>
+              <button className="kbtn" disabled={to >= total || loading} onClick={() => goto(page + 1)}>SEG. →</button>
+            </span> : undefined}>
+            <div style={{ padding: 8 }}><ContractTable rows={rows} /></div>
+          </Panel>
+        </div>
       </div>
-    </div>
+    </div></div>
   );
 }
