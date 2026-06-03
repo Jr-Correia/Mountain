@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Cosmograph, prepareCosmographData } from "@cosmograph/react";
+import Graph from "graphology";
+import Sigma from "sigma";
+import { colorOfSector, FLAG_COLOR } from "./colors";
 import type { ExploreGraph } from "../../api";
 
 export interface NetworkGraphProps {
@@ -8,33 +10,24 @@ export interface NetworkGraphProps {
   className?: string;
 }
 
-const FLAG_SECTOR = "⚠ Sob atenção";
 const sizeOf = (value: number) => Math.max(2, (Math.log10(value + 1) - 2) * 3.2);
 
 /**
- * Rede em GPU (Cosmograph): simulação de força na placa gráfica — desenha dezenas
- * de milhares de nós, animada, sem bloquear o browser.
- *
- * Duas armadilhas resolvidas aqui:
- *  1) O Cosmograph mede o container UMA vez ao iniciar; se aí tiver altura 0 (flex
- *     por assentar), o canvas fica preso a 0px e a rede some. → só montamos depois
- *     de um ResizeObserver confirmar altura > 0.
- *  2) Os dados têm de passar pelo prepareCosmographData (cria as tabelas DuckDB que
- *     o Cosmograph lê); arrays crus renderizam um canvas vazio.
+ * Rede (Sigma, WebGL): desenha as posições JÁ pré-calculadas no servidor (FA2
+ * cacheado). O cliente nunca calcula layout → nunca congela, render fiável.
+ * Cor por setor (as minhas cores, iguais à legenda), tamanho por valor, rótulos
+ * nos hubs, realce de vizinhos ao passar o rato, clique faz drill-down.
  */
 export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraphProps) {
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const [config, setConfig] = useState<Record<string, unknown> | null>(null);
-  const idsRef = useRef<string[]>([]);
-  const cosmoRef = useRef<{ fitView?: (duration?: number) => void } | null>(null);
   const onClickRef = useRef(onNodeClick);
   onClickRef.current = onNodeClick;
-  const fit = () => { try { cosmoRef.current?.fitView?.(400); } catch { /* instância já removida */ } };
 
-  // (1) só fica "ready" quando o container tem dimensão real
+  // size-gate: o Sigma rebenta com "container has no height" se montar a 0px;
+  // só montamos quando o ResizeObserver confirma dimensão real.
   useEffect(() => {
-    const el = wrapRef.current;
+    const el = containerRef.current;
     if (!el) return;
     const check = () => { if (el.clientHeight > 0 && el.clientWidth > 0) setReady(true); };
     check();
@@ -43,63 +36,68 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
     return () => ro.disconnect();
   }, []);
 
-  // (2) prepara os dados (DuckDB) só depois de haver dimensão + dados
   useEffect(() => {
-    if (!ready || data.nodes.length === 0) { setConfig(null); return; }
-    let alive = true;
-
-    const points = data.nodes.map((n) => ({
-      id: n.id,
-      label: n.label,
-      sector: n.flagged ? FLAG_SECTOR : n.sector,
-      size: sizeOf(n.value),
-    }));
-    const links = data.links.map((l) => ({ source: l.source, target: l.target }));
-    idsRef.current = points.map((p) => p.id);
-
-    prepareCosmographData(
-      {
-        points: { pointIdBy: "id", pointColorBy: "sector", pointSizeBy: "size", pointLabelBy: "label" },
-        links: { linkSourceBy: "source", linkTargetsBy: ["target"] },
-      },
-      points,
-      links,
-    )
-      .then((res) => {
-        if (!alive || !res) return;
-        setConfig({
-          ...res.cosmographConfig,
-          points: res.points,
-          links: res.links,
-          backgroundColor: "#0a0c10",
-          linkColor: "rgba(130,140,160,0.16)",
-          linkWidth: 0.25,
-          showDynamicLabels: false,
-          showTopLabels: true,
-          hoveredPointCursor: "pointer",
-          onSimulationEnd: fit,
-          onClick: (index?: number) => {
-            if (typeof index === "number") {
-              const id = idsRef.current[index];
-              if (id) onClickRef.current?.(id);
-            }
-          },
+    const el = containerRef.current;
+    if (!el || !ready || data.nodes.length === 0) return;
+    let renderer: Sigma | null = null;
+    try {
+      const g = new Graph({ type: "undirected", multi: false, allowSelfLoops: false });
+      data.nodes.forEach((n, i) => {
+        if (g.hasNode(n.id)) return;
+        g.addNode(n.id, {
+          label: n.label,
+          x: n.x ?? Math.cos(i) * 10, // posição do servidor (fallback defensivo)
+          y: n.y ?? Math.sin(i) * 10,
+          size: sizeOf(n.value),
+          color: n.flagged ? FLAG_COLOR : colorOfSector(n.sector),
         });
-        // enquadra a câmara assim que o canvas tiver dados (e quando a sim. assenta)
-        setTimeout(fit, 1500);
-        setTimeout(fit, 4000);
-      })
-      .catch((e) => console.error("Cosmograph: falha a preparar os dados:", e));
+      });
+      for (const l of data.links) {
+        if (g.hasNode(l.source) && g.hasNode(l.target) && !g.hasEdge(l.source, l.target)) {
+          g.addEdge(l.source, l.target, { color: "rgba(120,170,210,0.22)" });
+        }
+      }
 
-    return () => { alive = false; };
+      renderer = new Sigma(g, el, {
+        allowInvalidContainer: true,
+        defaultEdgeColor: "rgba(120,170,210,0.22)",
+        labelFont: "'IBM Plex Mono', ui-monospace, monospace",
+        labelColor: { color: "#d6dce8" },
+        labelSize: 11,
+        labelWeight: "600",
+        labelDensity: 0.5,
+        labelGridCellSize: 150,
+        labelRenderedSizeThreshold: 16, // só os maiores hubs ganham rótulo
+        zIndex: true,
+        minCameraRatio: 0.05,
+        maxCameraRatio: 16,
+      });
+      const r = renderer;
+      r.getCamera().animatedReset({ duration: 0 }); // enquadra (posições já finais)
+
+      r.on("enterNode", ({ node }) => {
+        const focus = new Set<string>([node, ...g.neighbors(node)]);
+        r.setSetting("nodeReducer", (nd, attrs) =>
+          focus.has(nd) ? { ...attrs, zIndex: 1 } : { ...attrs, color: "#1b2026", label: "", zIndex: 0 });
+        r.setSetting("edgeReducer", (e, attrs) =>
+          g.hasExtremity(e, node) ? { ...attrs, color: "rgba(216,166,74,0.6)", zIndex: 1 } : { ...attrs, hidden: true });
+      });
+      r.on("leaveNode", () => {
+        r.setSetting("nodeReducer", null);
+        r.setSetting("edgeReducer", null);
+      });
+      r.on("clickNode", ({ node }) => onClickRef.current?.(node));
+    } catch (e) {
+      console.error("NetworkGraph (Sigma): falha ao iniciar:", e);
+    }
+    return () => { renderer?.kill(); };
   }, [ready, data]);
 
   return (
-    <div ref={wrapRef} className={`relative h-full w-full ${className}`}>
-      {config ? (
-        <Cosmograph {...config} ref={cosmoRef as never} />
-      ) : (
-        <div className="grid h-full w-full place-items-center text-sm text-muted">a montar a rede…</div>
+    <div className={`relative h-full w-full ${className}`}>
+      <div ref={containerRef} className="absolute inset-0" />
+      {(!ready || data.nodes.length === 0) && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted">a montar a rede…</div>
       )}
     </div>
   );
