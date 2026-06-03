@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross } from "./types";
 const BASE = "/api";
 
 export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
@@ -79,12 +79,14 @@ export async function getGraph(): Promise<Graph> {
   const r = await fetch(`${BASE}/graph`);
   return r.json();
 }
-export interface ExploreNode { id: string; label: string; type: "empresa" | "entidade"; sector: string; value: number; count: number; flagged: boolean; }
+export interface ExploreNode { id: string; label: string; type: "empresa" | "entidade"; sector: string; value: number; count: number; flagged: boolean; x?: number; y?: number; }
 export interface ExploreLink { source: string; target: string; value: number; }
 export interface ExploreGraph { nodes: ExploreNode[]; links: ExploreLink[]; sectors: string[]; }
-/** Grafo denso para exploração (rede 3D): muitos nós, payload leve, setor por nó. */
+/** Grafo denso para exploração (rede): nós já posicionados pelo servidor (FA2). */
 export async function getExploreGraph(): Promise<ExploreGraph> {
-  const r = await fetch(`${BASE}/graph/explore`);
+  // no-store: a resposta é servida da cache do servidor (instantânea) e evita que o
+  // browser sirva um payload antigo (ex.: sem x,y) quando a forma dos dados muda.
+  const r = await fetch(`${BASE}/graph/explore`, { cache: "no-store" });
   return r.json();
 }
 
@@ -124,5 +126,62 @@ export interface RiskRegion { region: string; score: number; count: number; rece
 export async function getRiskRegions(type: string): Promise<RiskRegion[]> {
   const r = await fetch(`${BASE}/risk/regions?type=${encodeURIComponent(type)}`);
   if (!r.ok) return [];
+  return r.json();
+}
+
+// ── Indicadores estatísticos (INE / Eurostat / BPstat) + cruzamento municipal ──
+export async function getIndicatorThemes(): Promise<IndicatorTheme[]> {
+  const r = await fetch(`${BASE}/indicators/themes`);
+  if (!r.ok) return [];
+  return r.json();
+}
+export async function getIndicators(params: { theme?: string; source?: string; q?: string } = {}): Promise<Indicator[]> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const r = await fetch(`${BASE}/indicators${qs ? `?${qs}` : ""}`);
+  if (!r.ok) return [];
+  return r.json();
+}
+/** Série de um indicador. O id contém ":" (ex. "ine:0008074") — caminho válido sem encode. */
+export async function getIndicatorSeries(
+  id: string,
+  params: { region?: string; from?: string; to?: string } = {},
+): Promise<IndicatorSeries | null> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const r = await fetch(`${BASE}/indicators/${id}${qs ? `?${qs}` : ""}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+export async function getMunicipalCross(): Promise<MunicipioCross[]> {
+  const r = await fetch(`${BASE}/municipios/cross`);
+  if (!r.ok) return [];
+  return r.json();
+}
+
+// ── Motor "Pergunta aos Dados" ──────────────────────────────────────────────
+export interface AskSource { kind: string; id: string; label: string; href?: string; meta?: Record<string, unknown>; }
+export interface AskViz { kind: "timeline" | "bar" | "map" | "network" | "table" | "kpi"; data: unknown; encoding?: Record<string, unknown>; }
+export interface AskResult {
+  question: string; narrative: string; capabilityId: string | null;
+  summary: unknown; sources: AskSource[]; viz: AskViz; notes?: string[];
+  unanswerable?: { reason: string };
+}
+export interface AskJobResponse {
+  jobId: string; status: "pending" | "running" | "done" | "failed";
+  result?: AskResult | null; error?: string | null; cached?: boolean;
+}
+export interface AskCapability { id: string; description: string; examples: string[]; }
+
+export async function askQuestion(question: string): Promise<AskJobResponse> {
+  const r = await fetch(`${BASE}/ask`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }),
+  });
+  return r.json();
+}
+export async function getAsk(jobId: string): Promise<AskJobResponse> {
+  const r = await fetch(`${BASE}/ask/${jobId}`);
+  return r.json();
+}
+export async function getAskCapabilities(): Promise<AskCapability[]> {
+  const r = await fetch(`${BASE}/ask/capabilities`);
   return r.json();
 }
