@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { Header } from "../components/Header";
-import { Module } from "../components/system/Module";
-import { MetricReadout } from "../components/system/MetricReadout";
-import { SignalPill } from "../components/system/SignalPill";
-import { StatusLED } from "../components/system/StatusLED";
+import { useNavigate } from "react-router-dom";
+import { Panel, PageHead, Kpi } from "../components/system/Panel";
+import { HBar } from "../components/system/charts";
+import { SignalRow } from "../components/system/rows";
 import { NetworkGraph } from "../components/viz/NetworkGraph";
 import { buildKpis, topSignals } from "../components/viz/kpis";
+import { signalToRow, signalsByType } from "./centro/signal-vm";
 import { getIngestStatus, getSignals, getSignalSummary, getExploreGraph } from "../api";
 import type { ExploreGraph } from "../api";
 import type { IngestStatus, Signal } from "../types";
-import { eur, num } from "../format";
+import { num } from "../format";
 
 const nifOf = (s: string) => s.match(/\b(\d{9})\b/)?.[1] ?? null;
+const runColor = (s: string) => (s === "ok" ? "var(--good)" : s === "error" ? "var(--hostile)" : "var(--watch)");
 
 export function CommandCenterPage() {
   const navigate = useNavigate();
@@ -31,56 +31,53 @@ export function CommandCenterPage() {
   }, []);
 
   const kpis = ingest ? buildKpis(ingest, signals, summary) : [];
-  const alerts = topSignals(signals, 12);
+  const altos = topSignals(signals.filter((s) => s.severity === "alto"), 7);
+  const byType = signalsByType(signals);
+  const maxType = byType[0]?.count ?? 1;
+  const goExplore = (qs?: string) => navigate(qs ? `/explorar?${qs}` : "/explorar");
 
   return (
-    <div className="flex h-dvh flex-col">
-      <Header right={<span className="font-mono text-xs tnum text-faint">{loading ? "…" : `${num(graph.nodes.length)} nós · ${num(signals.length)} sinais`}</span>} />
-      <div className="grid flex-1 grid-cols-1 gap-3 overflow-hidden p-3 lg:grid-cols-[1fr_340px] lg:grid-rows-[auto_1fr_auto]">
+    <div className="work"><div className="work-pad">
+      <PageHead crumb="Centro / Comando" title="Centro de Comando"
+        desc="Estado da plataforma de relance — sinais ativos, rede e cobertura."
+        right={<><span className="led" style={{ width: 7, height: 7 }} /><span className="mono" style={{ fontSize: 10, color: "var(--ink-2)", letterSpacing: "0.1em" }}>FUSÃO ATIVA</span></>} />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-2">
-          {kpis.map((k) => (
-            <div key={k.label} className="rounded-lg border border-line bg-surface/40 p-4">
-              <MetricReadout label={k.label} value={k.value} hint={k.hint} />
-            </div>
-          ))}
-        </div>
+      <div className="kpis" style={{ marginBottom: 12 }}>
+        {kpis.map((k, i) => <Kpi key={k.label} accent={i === 0} k={k.label} v={k.value} sub={k.hint} />)}
+      </div>
 
-        <Module title="Rede de contratação" className="min-h-[360px] lg:col-start-1 lg:row-start-2">
-          <div className="h-[58vh] lg:h-[calc(100%-1rem)]">
+      <div className="grid col-32" style={{ marginBottom: 12 }}>
+        <Panel title="Sinais de severidade alta" right={<span className="kbtn" onClick={() => navigate("/sinais")}>VER TODOS</span>} bodyStyle={{ padding: 0 }}>
+          {altos.map((s) => <SignalRow key={s.id} s={signalToRow(s)} onEntity={goExplore} />)}
+          {!loading && altos.length === 0 && <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem sinais de severidade alta.</div>}
+          {loading && <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>a analisar…</div>}
+        </Panel>
+        <Panel title="Distribuição por tipo de sinal" bodyStyle={{ padding: 12 }}>
+          {byType.length === 0
+            ? <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{loading ? "a analisar…" : "Sem sinais."}</div>
+            : byType.map((t) => <HBar key={t.type} lab={t.label} val={t.count} pct={t.count / maxType} fmt={num} />)}
+        </Panel>
+      </div>
+
+      <div className="grid col-23">
+        <Panel title="Rede de contratação" style={{ minHeight: 360 }} bodyStyle={{ padding: 0 }}>
+          <div style={{ position: "relative", height: "58vh" }}>
             {loading
-              ? <div className="grid h-full place-items-center text-sm text-muted">a montar a rede…</div>
+              ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 13, color: "var(--ink-3)" }}>a montar a rede…</div>
               : <NetworkGraph data={graph} onNodeClick={(id) => { const nif = nifOf(id); navigate(nif ? `/entidades/${nif}` : "/explorar"); }} />}
           </div>
-        </Module>
-
-        <Module title="Alertas de risco" className="overflow-hidden lg:col-start-2 lg:row-start-2">
-          <ul className="flex max-h-[58vh] flex-col gap-2 overflow-auto pr-1 lg:max-h-full">
-            {alerts.map((s) => {
-              const q = s.contractor ? `contractor=${encodeURIComponent(s.contractor)}` : s.authority ? `authority=${encodeURIComponent(s.authority)}` : "";
-              return (
-                <li key={s.id}>
-                  <Link to={`/explorar?${q}`} className="block rounded-md border border-line-soft bg-surface/40 p-2 transition hover:border-gold/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <SignalPill severity={s.severity} label={s.type} />
-                      <span className="font-mono text-[11px] tnum text-faint">{eur(s.totalValue)}</span>
-                    </div>
-                    <p className="mt-1 truncate text-xs text-muted">{s.title}</p>
-                  </Link>
-                </li>
-              );
-            })}
-            {!loading && alerts.length === 0 && <li className="text-xs text-faint">Sem sinais.</li>}
-          </ul>
-        </Module>
-
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface/30 px-4 py-2 lg:col-span-2 lg:row-start-3">
-          <StatusLED state="ok" label="API" />
-          <StatusLED state="ok" label="Cache" />
-          {ingest && <span className="font-mono text-[11px] text-muted">{num(ingest.coverage.total)} contratos · {num(ingest.entities.total)} entidades</span>}
-          <span className="ml-auto font-mono text-[10px] uppercase tracking-widest text-faint">Cobertura completa em breve</span>
-        </div>
+        </Panel>
+        <Panel title="Ingestões recentes" bodyStyle={{ padding: 0 }}>
+          {(ingest?.runs ?? []).slice(0, 8).map((r) => (
+            <div key={r.id} className="row-card" style={{ cursor: "default" }}>
+              <span className="tdot" style={{ background: runColor(r.status), width: 7, height: 7 }} />
+              <span style={{ flex: 1, fontSize: 11, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.source}</span>
+              <span className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)" }}>{num(r.records_upserted)}</span>
+            </div>
+          ))}
+          {!loading && !(ingest?.runs?.length) && <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem ingestões registadas.</div>}
+        </Panel>
       </div>
-    </div>
+    </div></div>
   );
 }
