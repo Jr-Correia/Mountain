@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 import { TimeScrubber } from "../components/TimeScrubber";
 import { PowerBar } from "../components/PowerBar";
 import type { PowerAtResponse } from "../components/PowerBar";
@@ -478,27 +478,9 @@ export function HistoricoPage() {
   );
 
   return (
-    <div className="min-h-screen">
-      <Header
-        right={
-          <span className="font-mono text-sm tnum text-gold">
-            {year}
-          </span>
-        }
-      />
-
-      <div className="mx-auto max-w-6xl px-6 py-8 lg:px-8">
-
-        {/* Cabeçalho */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Máquina do Tempo
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Seleciona um ano e vê quem governava, as catástrofes e as notícias —{" "}
-            <span className="text-gold">cruzados num só ecrã</span>. De 1755 a hoje.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <PageHead crumb="Análise / Histórico" title="Máquina do Tempo"
+        desc="Seleciona um ano e vê quem governava, as catástrofes e as notícias — cruzados num só ecrã. De 1755 a hoje." />
 
         {/* Seletor de ano */}
         <div className="mt-6">
@@ -553,7 +535,6 @@ export function HistoricoPage() {
           Indício, não veredicto — contexto histórico, não imputação de responsabilidade.
           Dados de fontes públicas; alguns registos históricos podem estar incompletos.
         </p>
-      </div>
-    </div>
+    </div></div>
   );
 }
