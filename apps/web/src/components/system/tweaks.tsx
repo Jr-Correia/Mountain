@@ -26,6 +26,7 @@ export function parseTweaks(raw: string | null): Tweaks {
 
 /** Aplica os tweaks ao <html> (efeito). */
 export function applyTweaks(t: Tweaks): void {
+  if (typeof document === "undefined") return;
   const el = document.documentElement;
   el.style.setProperty("--accent", t.accent);
   el.setAttribute("data-density", t.density);
