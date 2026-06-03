@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useState, useMemo } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 import {
   BarChart,
   Bar,
@@ -448,21 +448,10 @@ export function ComparadorPage() {
   const canCompare = govA && govB && govA.id !== govB.id && statsA && statsB;
 
   return (
-    <div className="min-h-screen">
-      <Header />
-
-      <div className="mx-auto max-w-5xl px-6 py-8 lg:px-8 space-y-6">
-
-        {/* Cabeçalho */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Comparador de Governos
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Escolhe dois mandatos e compara métricas de despesa pública, contratos e sinais de alerta —{" "}
-            <span className="text-gold">lado a lado</span>.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-6">
+        <PageHead crumb="Dossiers / Comparar" title="Comparador de Governos"
+          desc="Escolhe dois mandatos e compara despesa pública, contratos e sinais de alerta — lado a lado." />
 
         {/* ─── Estado loading ───────────────────────────────────────────────── */}
         {loading && (
@@ -598,6 +587,6 @@ export function ComparadorPage() {
           Mountain — plataforma cívica anti-corrupção PT.
         </p>
       </div>
-    </div>
+    </div></div>
   );
 }
