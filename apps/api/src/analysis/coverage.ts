@@ -1,4 +1,4 @@
-import { cached, cacheBackend } from "../cache";
+import { cached, cacheBackend, ANALYSIS_TTL } from "../cache";
 import { sql } from "../db/client";
 import { contractCoverage, recentRuns, entitySummary } from "../repo/ingestion";
 import { getSourcesHealth, type SourceHealth } from "./overview";
@@ -52,5 +52,54 @@ export async function getCoverage(): Promise<CoverageData> {
       status: deriveSystemStatus({ dbOk: true, cacheBackend: backend, freshnessHours: hours }),
       cacheBackend: backend,
     };
+  });
+}
+
+export interface DistrictCoverage {
+  district: string;
+  count: number;
+  spending: number;
+  ajusteShare: number; // 0..1 — quota de valor por ajuste direto (sinal de risco)
+}
+
+/** Normaliza o distrito (2º campo de execution_location) para as chaves dos centróides. */
+function normDistrict(raw: string): string | null {
+  const d = raw.replace(/\r/g, "").trim();
+  if (!d) return null;
+  if (/madeira/i.test(d)) return "Madeira";
+  if (/a[çc]ores/i.test(d)) return "Açores";
+  if (/^bragan[çc]a$/i.test(d)) return "Bragança";
+  return d; // os restantes já coincidem com DISTRICT_CENTROIDS
+}
+
+/**
+ * Cobertura geográfica real, derivada de execution_location ("Portugal, <Distrito>, <Município>").
+ * Caro (scan de ~2M linhas), por isso é cacheado com ANALYSIS_TTL e invalidado em cada ingestão.
+ */
+export async function getCoverageMap(): Promise<{ byDistrict: DistrictCoverage[] }> {
+  return cached("coverage:map", ANALYSIS_TTL, async () => {
+    const rows = (await sql`
+      SELECT btrim(split_part(execution_location, ',', 2)) AS distrito,
+             count(*)::int AS count,
+             coalesce(sum(value_eur), 0)::float AS spending,
+             coalesce(sum(value_eur) FILTER (WHERE procedure_type ILIKE '%ajuste%'), 0)::float AS ajuste_value
+      FROM contracts
+      WHERE execution_location LIKE 'Portugal,%'
+      GROUP BY 1`) as any[];
+
+    const acc = new Map<string, { count: number; spending: number; ajuste: number }>();
+    for (const r of rows) {
+      const key = normDistrict(r.distrito);
+      if (!key) continue;
+      const cur = acc.get(key) ?? { count: 0, spending: 0, ajuste: 0 };
+      cur.count += r.count;
+      cur.spending += r.spending;
+      cur.ajuste += r.ajuste_value;
+      acc.set(key, cur);
+    }
+    const byDistrict: DistrictCoverage[] = [...acc.entries()]
+      .map(([district, v]) => ({ district, count: v.count, spending: v.spending, ajusteShare: v.spending > 0 ? v.ajuste / v.spending : 0 }))
+      .sort((a, b) => b.spending - a.spending);
+    return { byDistrict };
   });
 }
