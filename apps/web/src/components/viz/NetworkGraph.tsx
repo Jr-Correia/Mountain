@@ -6,6 +6,8 @@ import type { ExploreGraph } from "../../api";
 export interface NetworkGraphProps {
   data: ExploreGraph;
   onNodeClick?: (id: string) => void;
+  /** "sector" (rede global) ou "type" entidade/empresa (vista ego). */
+  colorBy?: "sector" | "type";
   className?: string;
 }
 
@@ -16,7 +18,7 @@ const sizeOf = (value: number) => Math.max(6, (Math.log10(value + 1) - 2) * 7);
  * do cliente + render rico. Cor por setor (as minhas cores = legenda), tamanho por
  * valor, rótulos só nos maiores hubs, realce de vizinhos, clique faz drill-down.
  */
-export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraphProps) {
+export function NetworkGraph({ data, onNodeClick, colorBy = "sector", className = "" }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const onClickRef = useRef(onNodeClick);
@@ -40,7 +42,7 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
     const topIds = new Set([...data.nodes].sort((a, b) => b.value - a.value).slice(0, 45).map((n) => n.id));
     const nodes = data.nodes.map((n) => ({
       id: n.id,
-      data: { label: n.label, sector: n.sector, value: n.value, flagged: n.flagged },
+      data: { label: n.label, sector: n.sector, type: n.type, value: n.value, flagged: n.flagged, isCenter: (n as any).isCenter ?? false },
     }));
     const edges = data.links.map((l, i) => ({ id: `e${i}`, source: l.source, target: l.target }));
 
@@ -52,11 +54,16 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
         data: { nodes, edges },
         node: {
           style: {
-            size: (d: any) => sizeOf(d.data.value),
-            fill: (d: any) => (d.data.flagged ? FLAG_COLOR : colorOfSector(d.data.sector)),
+            size: (d: any) => (d.data.isCenter ? Math.max(30, sizeOf(d.data.value) * 1.7) : sizeOf(d.data.value)),
+            fill: (d: any) => {
+              if (d.data.isCenter) return "#f0c674"; // nó central da investigação
+              if (d.data.flagged) return FLAG_COLOR;
+              if (colorBy === "type") return d.data.type === "entidade" ? "#4ec5b8" : "#d8a64a";
+              return colorOfSector(d.data.sector);
+            },
             stroke: "#0a0c10",
             lineWidth: 0.5,
-            labelText: (d: any) => (topIds.has(d.id) ? d.data.label : undefined),
+            labelText: (d: any) => (d.data.isCenter || topIds.has(d.id) ? d.data.label : undefined),
             labelFill: "#d6dce8",
             labelFontSize: 10,
             labelFontFamily: "IBM Plex Mono, ui-monospace, monospace",
@@ -82,7 +89,7 @@ export function NetworkGraph({ data, onNodeClick, className = "" }: NetworkGraph
     }
 
     return () => { try { graph?.destroy(); } catch { /* já destruído */ } };
-  }, [ready, data]);
+  }, [ready, data, colorBy]);
 
   return <div ref={containerRef} className={`relative h-full w-full ${className}`} style={{ background: "#0a0c10" }} />;
 }
