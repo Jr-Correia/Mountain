@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Skeleton } from "../components/Skeleton";
 import { riskColor } from "../components/viz/colors";
+import { MunicipioMap } from "../components/viz/MunicipioMap";
 import { eur, num } from "../format";
 import { getIndicatorThemes, getIndicators, getIndicatorSeries, getMunicipalCross } from "../api";
 import type { Indicator, IndicatorSeries, IndicatorTheme, IndicatorValueRow, MunicipioCross } from "../types";
@@ -321,7 +322,12 @@ export function IndicadoresPage() {
           {loading ? (
             <div className="mt-3 space-y-1.5">{Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
           ) : (
-            <CrossPanel rows={cross} />
+            <>
+              <div className="mb-4 mt-3">
+                <MunicipioMap rows={cross} />
+              </div>
+              <CrossPanel rows={cross} />
+            </>
           )}
         </div>
     </div></div>
