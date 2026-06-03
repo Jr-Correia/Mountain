@@ -106,6 +106,22 @@ const TABLE_COUNTS: Record<string, string> = {
   parliament_initiatives: "parliament_initiatives",
 };
 
+/**
+ * As corridas em `ingestion_runs.source` usam IDs de ingestão reais
+ * (ex.: "dados.gov.pt/portal-base/contratos/2026", "base.gov.pt", "entidades"),
+ * não os nomes internos de KNOWN_SOURCES. Emparelhamos por palavra-chave.
+ */
+const SOURCE_RUN_KEYWORDS: Record<string, string[]> = {
+  base_contracts:         ["contratos", "base.gov", "modificacoes", "anuncios"],
+  impic_entities:         ["entidades", "impic"],
+  fogos_events:           ["fogos", "gdacs", "ipma", "sismos"],
+  cases_seed:             ["cases", "casos"],
+  governments_seed:       ["governments", "governos", "governo"],
+  jurisprudence:          ["jurisprud", "dgsi", "acord"],
+  audit_reports:          ["audit", "tcontas", "tribunal de contas"],
+  parliament_initiatives: ["parliament", "parlamento", "iniciativ"],
+};
+
 export interface SourceLastRun {
   startedAt: string | null;
   finishedAt: string | null;
@@ -266,8 +282,8 @@ export async function getOverview(): Promise<Overview> {
  */
 export async function getSourcesHealth(): Promise<SourceHealth[]> {
   return cached("overview:sources-health", ANALYSIS_TTL, async () => {
-    // Última corrida por fonte — DISTINCT ON (source) ORDER BY source, started_at DESC
-    let lastRunMap = new Map<string, SourceLastRun>();
+    // Última corrida por cada `source` cru de ingestion_runs.
+    const runs: (SourceLastRun & { source: string })[] = [];
     try {
       const rows = await sql`
         SELECT DISTINCT ON (source)
@@ -280,7 +296,8 @@ export async function getSourcesHealth(): Promise<SourceHealth[]> {
         ORDER BY source, started_at DESC`;
 
       for (const r of rows as any[]) {
-        lastRunMap.set(r.source, {
+        runs.push({
+          source:          r.source,
           startedAt:       r.started_at  ?? null,
           finishedAt:      r.finished_at ?? null,
           status:          r.status      ?? null,
@@ -291,14 +308,26 @@ export async function getSourcesHealth(): Promise<SourceHealth[]> {
       // ingestion_runs pode não existir em instâncias de bootstrap; produz null para todas
     }
 
-    // Constrói resultado para cada fonte conhecida em paralelo
+    // Emparelha as corridas (IDs reais) com cada fonte conhecida por palavra-chave,
+    // ficando com a mais recente.
+    const matchLastRun = (known: string): SourceLastRun | null => {
+      const kws = SOURCE_RUN_KEYWORDS[known] ?? [known];
+      const matches = runs.filter((r) => {
+        const s = r.source.toLowerCase();
+        return s === known || kws.some((kw) => s.includes(kw));
+      });
+      if (matches.length === 0) return null;
+      matches.sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
+      const { source: _omit, ...rest } = matches[0];
+      return rest;
+    };
+
     const results = await Promise.all(
       KNOWN_SOURCES.map(async (source): Promise<SourceHealth> => {
         const tableName = TABLE_COUNTS[source];
         const recordCount = tableName ? await tableCount(tableName) : 0;
-        const lastRun = lastRunMap.get(source) ?? null;
-        return { source, recordCount, lastRun };
-      })
+        return { source, recordCount, lastRun: matchLastRun(source) };
+      }),
     );
 
     return results;
