@@ -1,0 +1,151 @@
+export interface Contract {
+  id: string;
+  source?: string;
+  publicationDate: string | null;
+  signingDate?: string | null;
+  procedureType: string | null;
+  contractType?: string | null;
+  contractingAuthority: string | null;
+  contractingAuthorityNif?: string | null;
+  contractor: string | null;
+  contractorNif?: string | null;
+  objectDescription: string | null;
+  cpv?: string | null;
+  valueEur: number | null;
+  executionLocation?: string | null;
+  raw?: unknown;
+}
+export interface SearchResult { items: Contract[]; total: number; limit: number; offset: number; }
+export interface ProcedureStat { procedure_type: string; count: number; total_value: number; }
+
+export interface Entity {
+  id: string;
+  nif: string | null;
+  name: string;
+  countryCode: string | null;
+  country: string | null;
+  numContracts: number;
+  asContractorCount: number;
+  asContractorValue: number;
+  asAuthorityCount: number;
+  asAuthorityValue: number;
+  source?: string;
+}
+export interface EntityResult { items: Entity[]; total: number; limit: number; offset: number; }
+export interface EntityContracts { entity: Entity; contracts: Contract[]; }
+
+export interface Strategy {
+  type: string;
+  label: string;
+  hypothesis: string;
+  rule: string;
+  strength: "alto" | "medio" | "exploratorio";
+}
+export interface IngestStatus {
+  coverage: { byYear: { year: number; count: number; total_value: number }[]; total: number; withoutDate: number };
+  entities: { total: number; with_nif: number; authorities: number; contractors: number };
+  runs: { id: number; source: string; started_at: string; finished_at: string | null; records_seen: number; records_upserted: number; status: string; error: string | null }[];
+}
+
+export type SignalType = "fracionamento" | "concentracao" | "predominancia_ajuste" | "perto_limite";
+export type Severity = "alto" | "medio" | "baixo";
+export interface Signal {
+  id: string;
+  type: SignalType;
+  severity: Severity;
+  score: number;
+  title: string;
+  description: string;
+  authority: string | null;
+  contractor: string | null;
+  contractCount: number;
+  totalValue: number;
+  contractIds: string[];
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: "empresa" | "entidade";
+  value: number;
+  count: number;
+  flagged: boolean;
+  signalTypes?: string[];
+}
+export interface GraphLink { source: string; target: string; value: number; count: number; flagged: boolean; }
+export interface Graph { nodes: GraphNode[]; links: GraphLink[]; }
+
+export interface MunicipalityImpact {
+  name: string;
+  population: number;
+  unemployment: number;
+  purchasingPower: number;
+  region: string | null;
+  totalSpending: number;
+  perCapita: number;
+  contractCount: number;
+  ajusteShare: number;
+  signalCount: number;
+  tensionIndex: number;
+}
+export interface ForecastPoint { month: string; value: number; kind: "history" | "forecast"; }
+
+export interface Coalition {
+  id: string;
+  contractors: string[];
+  authorities: string[];
+  contractorCount: number;
+  authorityCount: number;
+  totalValue: number;
+  contractCount: number;
+  flaggedCount: number;
+  score: number;
+}
+
+export interface EventRecord {
+  id: string;
+  source: string;
+  type: string;
+  title: string;
+  description: string | null;
+  severity: string | null;
+  lat: number | null;
+  lng: number | null;
+  region: string | null;
+  occurredAt: string | null;
+  url: string | null;
+}
+export interface EventStat { type: string; count: number; latest: string | null; }
+
+export interface Indicator {
+  id: string;
+  source: string;
+  code: string;
+  name: string;
+  theme: string | null;
+  unit: string | null;
+  geoLevel: string | null;
+  periodicity: string | null;
+  sourceUrl: string | null;
+  lastPeriod: string | null;
+}
+export interface IndicatorValueRow {
+  region_code: string;
+  region: string | null;
+  period: string;
+  period_year: number | null;
+  category: string;
+  value: number | null;
+}
+export interface IndicatorSeries { indicator: Indicator; values: IndicatorValueRow[]; }
+export interface IndicatorTheme { theme: string; count: number; }
+export interface MunicipioCross {
+  concelho: string;
+  crimeRate: number | null;
+  crimeYear: number | null;
+  contractCount: number;
+  contractTotal: number;
+  ajustePct: number;
+  signalCount: number;
+  flag: boolean;
+}

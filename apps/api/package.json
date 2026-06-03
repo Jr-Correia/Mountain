@@ -1,0 +1,12 @@
+{
+  "name": "@mountain/api",
+  "type": "module",
+  "dependencies": {
+    "graphology": "^0.26.0",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "hono": "^4.6.0",
+    "postgres": "^3.4.4",
+    "xlsx": "^0.18.5",
+    "zod": "^4.4.3"
+  }
+}

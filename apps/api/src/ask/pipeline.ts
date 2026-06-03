@@ -1,0 +1,64 @@
+import type { LlmClient } from "./llm";
+import type { CapabilityRegistry } from "./registry";
+import type { AskResult } from "./types";
+import { planQuestion } from "./planner";
+import { executePlan } from "./executor";
+import { narrate } from "./narrator";
+
+/** AskResult de "não consigo responder" (sem dados, com razão e nota). */
+function unanswerable(
+  question: string,
+  capabilityId: string | null,
+  reason: string,
+  note: string,
+): AskResult {
+  return {
+    question, capabilityId, narrative: "",
+    summary: null, sources: [], viz: { kind: "kpi", data: null },
+    unanswerable: { reason }, notes: [note],
+  };
+}
+
+/** Orquestra planner → executor → narrador. É o "cérebro" (puro: recebe registry + llm). */
+export async function answerQuestion(
+  question: string,
+  registry: CapabilityRegistry,
+  llm: LlmClient,
+): Promise<AskResult> {
+  const plan = await planQuestion(question, registry, llm);
+
+  if (!plan.capabilityId) {
+    return unanswerable(
+      question, null,
+      plan.unanswerableReason ?? "Sem capacidade para esta pergunta.",
+      "Ainda não consigo responder a isto. Vê as capacidades em /ask/capabilities.",
+    );
+  }
+
+  let result;
+  try {
+    result = await executePlan(plan, registry);
+  } catch (err) {
+    // Params extraídos pelo LLM que não passam o schema da capacidade (ZodError):
+    // não é uma falha do sistema — é "não percebi os parâmetros". Degrada com elegância
+    // em vez de marcar o job como failed. Outros erros (DB, etc.) propagam para diagnóstico.
+    if (err && (err as { name?: string }).name === "ZodError") {
+      return unanswerable(
+        question, plan.capabilityId,
+        `Percebi a pergunta mas não consegui extrair os parâmetros certos para "${plan.capabilityId}". Tenta reformular (ex.: indica o ano, a data ou a entidade).`,
+        "Parâmetros insuficientes para esta análise.",
+      );
+    }
+    throw err;
+  }
+
+  const { narrative, revised } = await narrate({ question, summary: result.summary, llm });
+  const notes = [...(result.notes ?? [])];
+  if (revised) notes.push("Narrativa gerada de forma conservadora — confirma pelos dados e fontes.");
+
+  return {
+    question, capabilityId: plan.capabilityId,
+    summary: result.summary, sources: result.sources, viz: result.viz,
+    narrative, notes,
+  };
+}

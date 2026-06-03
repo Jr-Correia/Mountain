@@ -1,0 +1,43 @@
+import type { LlmClient } from "./llm";
+
+const SYSTEM = `És um analista de dados públicos portugueses. Escreve 2 a 4 frases
+factuais em PT-PT a responder à pergunta, a partir dos dados fornecidos.
+REGRAS RÍGIDAS:
+- Usa SOMENTE números que apareçam EXATAMENTE nos dados; copia-os tal como estão.
+- NÃO somes, NÃO calcules totais, médias nem percentagens. Se um número não está nos
+  dados, NÃO o escrevas — descreve qualitativamente em vez de inventar um valor.
+- Não emitas veredictos — isto são pistas, não provas.`;
+
+function extractNumbers(text: string): number[] {
+  return [...text.matchAll(/\d[\d.\s]*(?:,\d+)?/g)]
+    .map((m) => Number(m[0].replace(/[.\s]/g, "").replace(",", ".")))
+    .filter((n) => Number.isFinite(n));
+}
+function collectSummaryNumbers(v: unknown, acc = new Set<number>()): Set<number> {
+  if (typeof v === "number") acc.add(v);
+  else if (Array.isArray(v)) v.forEach((x) => collectSummaryNumbers(x, acc));
+  else if (v && typeof v === "object") Object.values(v).forEach((x) => collectSummaryNumbers(x, acc));
+  return acc;
+}
+/** Cada número "grande" da narrativa (≠ ano) tem de existir nos dados (tol. 1%). */
+function numbersConsistent(narrative: string, summary: unknown): boolean {
+  const allowed = [...collectSummaryNumbers(summary)];
+  const big = extractNumbers(narrative).filter(
+    (n) => n > 100 && !(Number.isInteger(n) && n >= 1900 && n <= 2100),
+  );
+  return big.every((n) => allowed.some((a) => Math.abs(a - n) <= Math.max(1, a * 0.01)));
+}
+function templateNarrative(): string {
+  return "Aqui estão os dados encontrados. Consulta as fontes abaixo para verificar.";
+}
+
+export async function narrate(opts: {
+  question: string; summary: unknown; llm: LlmClient;
+}): Promise<{ narrative: string; revised: boolean }> {
+  const user = `Pergunta: ${opts.question}\nDados (JSON): ${JSON.stringify(opts.summary)}\nResponde.`;
+  const text = (await opts.llm.narrate({ system: SYSTEM, user })).trim();
+  if (!text || !numbersConsistent(text, opts.summary)) {
+    return { narrative: templateNarrative(), revised: true };
+  }
+  return { narrative: text, revised: false };
+}

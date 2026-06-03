@@ -1,0 +1,10 @@
+import * as XLSX from "xlsx";
+const url = process.argv[2] ?? "https://dados.gov.pt/s/resources/contratos-publicos-portal-base-impic-contratos-de-2012-a-2026/20260601-125609/contratos2026.xlsx";
+const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+const wb = XLSX.read(buf, { type: "array" });
+console.log("sheets:", wb.SheetNames);
+const ws = wb.Sheets[wb.SheetNames[0]];
+const rows = XLSX.utils.sheet_to_json(ws, { defval: null, raw: false });
+console.log("nrows:", rows.length);
+console.log("COLUMNS:", JSON.stringify(Object.keys(rows[0] as object)));
+console.log("SAMPLE:", JSON.stringify(rows[0], null, 1));
