@@ -1,9 +1,23 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useCommandPalette } from "./system/command-palette-context";
-import { StatusLED } from "./system/StatusLED";
+import { StatusLED, type LedState } from "./system/StatusLED";
+import { getCoverage } from "../api";
 
 export function Header({ right }: { right?: ReactNode }) {
   const { setOpen } = useCommandPalette();
+  const [status, setStatus] = useState<{ api: LedState; cache: LedState; data: LedState }>({ api: "warn", cache: "warn", data: "warn" });
+
+  useEffect(() => {
+    let alive = true;
+    const tick = () =>
+      getCoverage()
+        .then((c) => { if (alive) setStatus(c.status); })
+        .catch(() => { if (alive) setStatus((s) => ({ ...s, api: "error" })); });
+    tick();
+    const id = setInterval(tick, 60_000); // /coverage é cacheado 60s no servidor
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-ink/80 backdrop-blur-md">
       <div className="flex items-center justify-between gap-4 px-6 py-3">
@@ -18,8 +32,9 @@ export function Header({ right }: { right?: ReactNode }) {
         <div className="flex items-center gap-4">
           {right}
           <div className="hidden items-center gap-3 md:flex">
-            <StatusLED state="ok" label="API" />
-            <StatusLED state="ok" label="Cache" />
+            <StatusLED state={status.api} label="API" />
+            <StatusLED state={status.cache} label="Cache" />
+            <StatusLED state={status.data} label="Dados" />
           </div>
         </div>
       </div>

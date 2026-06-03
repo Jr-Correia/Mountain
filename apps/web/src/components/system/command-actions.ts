@@ -17,6 +17,7 @@ export const DEFAULT_ACTIONS: CommandAction[] = [
   { id: "go-casos", label: "Ir para Casos", to: "/casos" },
   { id: "go-integridade", label: "Ir para Integridade", to: "/integridade" },
   { id: "go-comparar", label: "Ir para Comparar", to: "/comparar" },
+  { id: "go-cobertura", label: "Ir para Cobertura & Estado", to: "/cobertura", keywords: ["estado", "cobertura", "fontes", "saúde", "ingestão", "mapa"] },
   { id: "go-estrategias", label: "Ir para Estratégias", to: "/estrategias", keywords: ["ingestão", "cobertura"] },
   { id: "go-fontes", label: "Ir para Fontes", to: "/fontes", keywords: ["saúde", "dados"] },
 ];

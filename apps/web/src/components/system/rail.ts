@@ -60,6 +60,7 @@ export const RAIL_GROUPS: RailGroup[] = [
   {
     group: "Estado",
     items: [
+      { to: "/cobertura", label: "Cobertura", icon: Activity },
       { to: "/estrategias", label: "Estratégias", icon: ListChecks },
       { to: "/fontes", label: "Fontes", icon: Database },
     ],
