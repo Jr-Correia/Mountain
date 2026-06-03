@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { Header } from "../components/Header";
 import { ChartTooltip } from "../components/ChartTooltip";
 import { getEvents, getEventStats, getRiskRegions, type RiskRegion } from "../api";
 import type { EventRecord, EventStat } from "../types";
+import { PageHead } from "../components/system/Panel";
 
 const GEO_TYPES = ["sismo", "incêndio", "cheia", "tempestade", "seca", "tsunami"];
 
@@ -150,13 +150,9 @@ export function SituacaoPage() {
   const spiking = useMemo(() => trends.filter((t) => t.dir === "up" && t.cur >= 3 && t.pct >= 50), [trends]);
 
   return (
-    <div className="min-h-screen">
-      <Header right={<span className="font-mono text-xs tnum">{loading ? "…" : `${total} eventos`}</span>} />
-      <div className="mx-auto max-w-6xl px-6 py-8 lg:px-8">
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Painel de situação</h1>
-          <p className="mt-1 text-sm text-muted">Globo, tempo e eventos de fontes públicas — <span className="text-gold">tempo real + histórico</span>.</p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <PageHead crumb="Análise / Situação" title="Painel de situação"
+        desc="Globo, tempo e eventos de fontes públicas — tempo real + histórico." />
 
         <div className="mt-5 flex flex-wrap gap-2">
           <Chip label={`Todos (${total})`} active={type === ""} color="#9aa2b1" onClick={() => pick("")} />
@@ -277,7 +273,6 @@ export function SituacaoPage() {
             : events.length === 0 ? <p className="py-8 text-sm text-muted">Sem eventos.</p>
               : events.slice(0, 80).map((e) => <EventRow key={e.id} e={e} />)}
         </div>
-      </div>
-    </div>
+    </div></div>
   );
 }
