@@ -20,6 +20,16 @@ test("quem_governava devolve o governo ativo na data + fonte", async () => {
   expect(r.viz.kind).toBe("kpi");
 });
 
+test("quem_governava aceita ano (YYYY) e normaliza para data", async () => {
+  const r = await quemGovernava.run({ ano: "2015" });
+  expect((r.summary as any).governo).toBe("Governo de Teste");
+});
+
+test("quem_governava aceita o campo 'data' alternativo do LLM", async () => {
+  const r = await quemGovernava.run({ data: "2019-03-10" });
+  expect((r.summary as any).governo).toBe("Governo de Teste");
+});
+
 test("gasto_por_governo devolve gasto e contratos por mandato", async () => {
   const r = await gastoPorGoverno.run({});
   const s = r.summary as any;

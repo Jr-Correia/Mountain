@@ -223,6 +223,10 @@ export function mapBpstatSeries(dataset: BpstatDataset, meta: BpstatSeriesMeta):
 
     // period: chave da dimensão reference_date (formato "YYYY-MM-DD")
     const period = timeIdx >= 0 ? dimCodes[timeIdx] : "";
+    // Salta células sem data resolvida: o array `value` do BPstat traz por vezes 1
+    // elemento a mais do que o índice de reference_date — sem isto, criava-se uma
+    // observação fantasma com period="" (e valor duplicado) que poluía a série.
+    if (!period) continue;
 
     // category: juntar dimensões extra com size > 1
     const category = extraIdxs.map((i) => dimCodes[i]).filter(Boolean).join("|");

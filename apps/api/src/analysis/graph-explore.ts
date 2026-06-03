@@ -58,7 +58,7 @@ function sectorByName(name: string): string | null {
  * Grafo denso para exploração. `pairLimit` controla quantos pares (relações) por
  * valor são carregados — cada par gera ~2 nós (com partilha). Cacheado/aquecido.
  */
-export async function getExploreGraph(pairLimit = 30000): Promise<ExploreGraph> {
+export async function getExploreGraph(pairLimit = 8000): Promise<ExploreGraph> {
   await ensureMatViewsFresh();
   const topEdges = (await sql`
     SELECT authority, contractor, n, total
