@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { Header } from "../components/Header";
-import { Module } from "../components/system/Module";
-import { MetricReadout } from "../components/system/MetricReadout";
-import { SignalPill, type Severity } from "../components/system/SignalPill";
-import { DataTable, type Column } from "../components/system/DataTable";
+import { Panel, PageHead, Kpi } from "../components/system/Panel";
+import { SevChip } from "../components/system/rows";
 import { Timeline } from "../components/system/Timeline";
 import { NetworkGraph } from "../components/viz/NetworkGraph";
 import { egoToExploreGraph, bucketByYear, type EgoExploreGraph } from "../components/viz/ego";
@@ -13,13 +10,8 @@ import { eur, num, dateLabel, entityLabel, signalTypeLabel } from "../format";
 import type { Entity, Contract, Signal } from "../types";
 
 const nifOf = (s: string) => String(s).match(/\b(\d{9})\b/)?.[1] ?? null;
-const sevOf = (s: string): Severity => (s === "alto" || s === "medio" || s === "baixo" ? s : "baixo");
+const sevOf = (s: string): "alto" | "medio" | "baixo" => (s === "alto" || s === "medio" ? s : "baixo");
 
-/**
- * Workspace de Investigação (cockpit): dossier da entidade + rede de ligações
- * (ego-network em G6) + cronologia dos contratos + evidências. Tudo a partir de
- * /entidades/:id/contracts, /signals e /network/ego — sem endpoints novos.
- */
 export function EntityDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -38,15 +30,9 @@ export function EntityDetailPage() {
       .then((r) => {
         if (!r || (r as any).error || !r.entity) { setNotFound(true); return; }
         setEntity(r.entity);
-        // /entities/:id/contracts devolve snake_case → normaliza p/ os campos usados
         setContracts((r.contracts ?? []).map((c: any) => {
           const v = c.valueEur ?? c.value_eur;
-          return {
-            ...c,
-            publicationDate: c.publicationDate ?? c.publication_date ?? null,
-            objectDescription: c.objectDescription ?? c.object_description ?? null,
-            valueEur: v == null ? null : Number(v), // value_eur chega como string decimal
-          };
+          return { ...c, publicationDate: c.publicationDate ?? c.publication_date ?? null, objectDescription: c.objectDescription ?? c.object_description ?? null, valueEur: v == null ? null : Number(v) };
         }));
       })
       .catch(() => setNotFound(true))
@@ -54,7 +40,6 @@ export function EntityDetailPage() {
     getEntitySignals(id).then(setSignals).catch(() => {});
   }, [id]);
 
-  // ego-network real (vizinhança) — só depois de conhecer a entidade
   useEffect(() => {
     if (!entity) return;
     let alive = true;
@@ -68,7 +53,6 @@ export function EntityDetailPage() {
     return () => { alive = false; };
   }, [entity]);
 
-  // sinais agrupados por tipo (dossier)
   const signalGroups = useMemo(() => {
     const m = new Map<string, { type: string; count: number; maxScore: number; severity: string; sample: string }>();
     for (const s of signals) {
@@ -86,108 +70,80 @@ export function EntityDetailPage() {
     [contracts, yearFilter],
   );
 
-  const cols: Column<Contract>[] = [
-    { key: "objectDescription", label: "Objeto", render: (c) => (
-      <Link to={`/contratos/${c.id}`} className="text-text underline-offset-2 transition hover:text-gold hover:underline">
-        {(c.objectDescription ?? "(sem objeto)").slice(0, 52)}
-      </Link>
-    ) },
-    { key: "publicationDate", label: "Data", render: (c) => <span className="text-faint">{dateLabel(c.publicationDate)}</span> },
-    { key: "valueEur", label: "Valor", align: "right", render: (c) => eur(c.valueEur) },
-  ];
-
   if (notFound) {
     return (
-      <div className="flex h-dvh flex-col">
-        <Header />
-        <div className="grid flex-1 place-items-center px-6 text-center">
-          <div>
-            <p className="text-muted">Entidade não encontrada.</p>
-            <Link to="/entidades" className="mt-3 inline-block text-sm text-gold underline-offset-2 hover:underline">← voltar às entidades</Link>
-          </div>
-        </div>
-      </div>
+      <div className="work"><div className="work-pad">
+        <PageHead crumb={<Link to="/entidades" style={{ cursor: "pointer" }}>Investigar / Entidades ›</Link>} title="Entidade não encontrada" />
+        <Panel title="Sem dados" dot={false} bodyStyle={{ padding: 24 }}>
+          <p style={{ fontSize: 13, color: "var(--ink-3)" }}>Não foi possível abrir esta entidade. <Link to="/entidades" className="text-gold">← voltar às entidades</Link></p>
+        </Panel>
+      </div></div>
     );
   }
 
   return (
-    <div className="flex h-dvh flex-col">
-      <Header right={entity ? <span className="font-mono text-xs tnum text-faint">{num(entity.numContracts)} contratos · {num(signals.length)} sinais</span> : undefined} />
-      <div className="grid flex-1 grid-cols-1 gap-3 overflow-auto p-3 lg:grid-cols-[320px_1fr_340px] lg:grid-rows-[1fr_190px] lg:overflow-hidden">
+    <div className="work"><div className="work-pad">
+      <PageHead crumb={<Link to="/entidades" style={{ cursor: "pointer" }}>Investigar / Entidades ›</Link>}
+        title={entity ? entityLabel(entity.name) : "…"}
+        desc={entity ? `${entity.nif ? `NIF ${entity.nif} · ` : ""}${entity.asAuthorityValue > entity.asContractorValue ? "Adjudicante" : "Adjudicatário"}` : undefined}
+        right={entity ? <span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{num(entity.numContracts)} contratos · {num(signals.length)} sinais</span> : undefined} />
 
-        {/* DOSSIER (esquerda) */}
-        <div className="flex flex-col gap-3 overflow-auto lg:row-span-2">
-          <Module title="Dossier">
-            <Link to="/entidades" className="text-[11px] text-faint transition hover:text-gold">← entidades</Link>
-            <h1 className="mt-1 font-display text-xl font-semibold leading-tight text-text">{entity ? entityLabel(entity.name) : "…"}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {entity?.nif && <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-mono text-[10px] text-muted">NIF {entity.nif}</span>}
-              {entity && (entity.asAuthorityValue > entity.asContractorValue
-                ? <span className="rounded-full border border-teal/30 bg-teal/10 px-2 py-0.5 text-[10px] text-teal">Adjudicante</span>
-                : <span className="rounded-full border border-gold/40 bg-gold-soft px-2 py-0.5 text-[10px] text-gold">Adjudicatário</span>)}
-            </div>
-            {entity && (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <MetricReadout label="Contratos" value={num(entity.numContracts)} />
-                <MetricReadout label="Contrapartes" value={num(ego ? Math.max(0, ego.nodes.length - 1) : 0)} />
-                <MetricReadout label="€ adjudicatário" value={entity.asContractorValue ? eur(entity.asContractorValue) : "—"} />
-                <MetricReadout label="€ adjudicante" value={entity.asAuthorityValue ? eur(entity.asAuthorityValue) : "—"} />
-              </div>
-            )}
-          </Module>
+      <div className="kpis" style={{ marginBottom: 12 }}>
+        <Kpi accent k="Contratos" v={entity ? num(entity.numContracts) : "…"} />
+        <Kpi k="Contrapartes" v={ego ? num(Math.max(0, ego.nodes.length - 1)) : "…"} sub="vizinhança" />
+        <Kpi k="€ adjudicatário" v={entity?.asContractorValue ? eur(entity.asContractorValue) : "—"} />
+        <Kpi k="€ adjudicante" v={entity?.asAuthorityValue ? eur(entity.asAuthorityValue) : "—"} />
+      </div>
 
-          <Module title={`Sinais de risco (${signals.length})`} className="flex-1">
-            {signalGroups.length === 0 ? (
-              <p className="text-xs text-faint">Sem sinais nesta entidade.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {signalGroups.map((g) => (
-                  <div key={g.type} className="rounded-md border border-line-soft bg-surface/40 p-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <SignalPill severity={sevOf(g.severity)} label={signalTypeLabel[g.type] ?? g.type} />
-                      <span className="font-mono text-[10px] tnum text-faint">{g.count}×</span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted">{g.sample}</p>
+      <div className="grid col-23" style={{ marginBottom: 12 }}>
+        <Panel title={`Sinais de risco · ${signals.length}`} bodyStyle={{ padding: 12 }}>
+          {signalGroups.length === 0 ? <p style={{ fontSize: 12, color: "var(--ink-3)" }}>Sem sinais nesta entidade.</p>
+            : (<div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {signalGroups.map((g) => (
+                <div key={g.type} style={{ border: "1px solid var(--line-soft)", padding: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ display: "flex", alignItems: "center", gap: 8 }}><SevChip sev={sevOf(g.severity)} /><span style={{ fontSize: 12 }}>{signalTypeLabel[g.type] ?? g.type}</span></span>
+                    <span className="mono" style={{ fontSize: 10, color: "var(--ink-3)" }}>{g.count}×</span>
                   </div>
-                ))}
-                <p className="text-[10px] text-faint">Pistas geradas por regras — não são veredictos.</p>
-              </div>
-            )}
-          </Module>
-        </div>
-
-        {/* REDE DE LIGAÇÕES (centro, topo) */}
-        <Module title="Rede de ligações" className="min-h-[320px] lg:col-start-2 lg:row-start-1">
-          <div className="h-[55vh] lg:h-[58vh]">
-            {loading ? (
-              <div className="grid h-full place-items-center text-sm text-muted">a carregar…</div>
-            ) : ego && ego.nodes.length > 1 ? (
-              <NetworkGraph
-                data={ego as any}
-                colorBy="type"
-                onNodeClick={(nid) => { const nif = nifOf(nid); if (nif && nif !== entity?.nif) navigate(`/entidades/${nif}`); }}
-              />
-            ) : (
-              <div className="grid h-full place-items-center px-4 text-center text-xs text-faint">Sem vizinhança suficiente no dataset para desenhar a rede.</div>
-            )}
+                  <p style={{ marginTop: 4, fontSize: 11, lineHeight: 1.4, color: "var(--ink-3)" }}>{g.sample}</p>
+                </div>
+              ))}
+              <p className="mono" style={{ fontSize: 9.5, color: "var(--ink-4)" }}>Pistas geradas por regras — não são veredictos.</p>
+            </div>)}
+        </Panel>
+        <Panel title="Rede de ligações" style={{ minHeight: 340 }} bodyStyle={{ padding: 0 }}>
+          <div style={{ position: "relative", height: "58vh" }}>
+            {loading ? <div style={{ display: "grid", placeItems: "center", height: "100%", fontSize: 13, color: "var(--ink-3)" }}>a carregar…</div>
+              : ego && ego.nodes.length > 1
+                ? <NetworkGraph data={ego as any} colorBy="type" onNodeClick={(nid) => { const nif = nifOf(nid); if (nif && nif !== entity?.nif) navigate(`/entidades/${nif}`); }} />
+                : <div style={{ display: "grid", placeItems: "center", height: "100%", padding: 16, textAlign: "center", fontSize: 12, color: "var(--ink-4)" }}>Sem vizinhança suficiente no dataset para desenhar a rede.</div>}
           </div>
-        </Module>
+        </Panel>
+      </div>
 
-        {/* CRONOLOGIA (centro, fundo) */}
-        <Module title={`Cronologia${yearFilter ? ` · ${yearFilter}` : ""}`} className="lg:col-start-2 lg:row-start-2"
-          actions={yearFilter ? <button onClick={() => setYearFilter(null)} className="text-[10px] text-gold hover:underline">limpar</button> : undefined}>
-          <div className="h-[120px]">
+      <div className="grid col-32">
+        <Panel title={`Contratos${yearFilter ? ` · ${yearFilter}` : ""} · ${shownContracts.length}`} bodyStyle={{ padding: 0 }}
+          right={yearFilter ? <span className="kbtn" onClick={() => setYearFilter(null)}>LIMPAR</span> : undefined}>
+          {shownContracts.length === 0 ? <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem contratos.</div>
+            : (<table className="dt">
+              <thead><tr><th>OBJETO</th><th>DATA</th><th style={{ textAlign: "right" }}>VALOR</th></tr></thead>
+              <tbody>
+                {shownContracts.slice(0, 100).map((c) => (
+                  <tr key={c.id} onClick={() => navigate(`/contratos/${c.id}`)}>
+                    <td style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" }}>{(c.objectDescription ?? "(sem objeto)").slice(0, 80)}</td>
+                    <td className="muted">{dateLabel(c.publicationDate)}</td>
+                    <td className="m" style={{ textAlign: "right" }}>{eur(c.valueEur)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>)}
+        </Panel>
+        <Panel title={`Cronologia${yearFilter ? ` · ${yearFilter}` : ""}`} bodyStyle={{ padding: 12 }}>
+          <div style={{ height: 180 }}>
             <Timeline buckets={buckets} onSelectYear={(y) => setYearFilter((cur) => (cur === y ? null : y))} />
           </div>
-        </Module>
-
-        {/* EVIDÊNCIAS (direita) */}
-        <Module title={`Contratos${yearFilter ? ` · ${yearFilter}` : ""} (${shownContracts.length})`} className="overflow-hidden lg:col-start-3 lg:row-span-2 lg:row-start-1">
-          <div className="max-h-[60vh] overflow-auto lg:max-h-full">
-            {shownContracts.length === 0 ? <p className="text-xs text-faint">Sem contratos.</p> : <DataTable columns={cols} rows={shownContracts} keyField="id" />}
-          </div>
-        </Module>
+        </Panel>
       </div>
-    </div>
+    </div></div>
   );
 }
