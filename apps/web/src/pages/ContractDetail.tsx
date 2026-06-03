@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { PageHead } from "../components/system/Panel";
 import { getContract, getContractAmendments, getAnnouncementByNumber, type Amendment, type Announcement } from "../api";
-import { Header } from "../components/Header";
 import { eurFull, eur, dateLabel, procedureStyle, entityLabel } from "../format";
 import type { Contract } from "../types";
 
@@ -58,14 +58,12 @@ export function ContractDetail() {
   const shortWindow = minDeadline != null && Number.isFinite(minDeadline) && minDeadline <= 3;
 
   return (
-    <div className="min-h-screen">
-      <Header />
-      <div className="mx-auto max-w-3xl px-6 py-8 lg:px-8">
-        <Link to="/explorar" className="text-sm text-muted transition hover:text-gold">← voltar ao explorador</Link>
+    <div className="work"><div className="work-pad" style={{ maxWidth: 900, margin: "0 auto" }}>
+      <PageHead crumb={<Link to="/explorar" style={{ cursor: "pointer" }}>Investigar / Explorar ›</Link>} title="Detalhe do contrato" />
         {loading || !c ? (
           <div className="mt-8 text-sm text-muted">A carregar…</div>
         ) : (
-          <article className="rise mt-5 rounded-xl border border-line bg-surface/70 p-7">
+          <article className="rise card p-7">
             <div className="mb-4 flex items-center gap-3">
               <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] ${proc.cls}`}>{proc.label}</span>
               <span className="font-mono text-xs text-faint">#{c.id}</span>
@@ -166,7 +164,6 @@ export function ContractDetail() {
             )}
           </article>
         )}
-      </div>
-    </div>
+    </div></div>
   );
 }
