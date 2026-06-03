@@ -108,6 +108,42 @@ export async function getForecast(): Promise<ForecastPoint[]> {
   const r = await fetch(`${BASE}/society/forecast`);
   return r.json();
 }
+
+// ── Fase D: estado / cobertura ────────────────────────────────────────────
+export type Led = "ok" | "warn" | "error";
+export interface SourceHealthRow {
+  source: string;
+  recordCount: number;
+  lastRun: { startedAt: string | null; finishedAt: string | null; status: string | null; recordsUpserted: number | null } | null;
+}
+export interface IngestRunRow {
+  id: number;
+  source: string;
+  started_at: string | null;
+  finished_at: string | null;
+  records_seen: number | null;
+  records_upserted: number | null;
+  status: string | null;
+  error: string | null;
+}
+export interface CoverageData {
+  totals: { contracts: number; withoutDate: number; entities: number; withNif: number; authorities: number; contractors: number };
+  byYear: { year: number; count: number; totalValue: number }[];
+  sources: SourceHealthRow[];
+  runs: IngestRunRow[];
+  freshness: { lastIngest: string | null; hours: number | null };
+  status: { api: Led; cache: Led; data: Led };
+  cacheBackend: "redis" | "memory";
+}
+export async function getCoverage(): Promise<CoverageData> {
+  const r = await fetch(`${BASE}/coverage`);
+  return r.json();
+}
+export interface DistrictCoverage { district: string; count: number; spending: number; ajusteShare: number }
+export async function getCoverageMap(): Promise<{ byDistrict: DistrictCoverage[] }> {
+  const r = await fetch(`${BASE}/coverage/map`);
+  return r.json();
+}
 export async function getCoalitions(): Promise<Coalition[]> {
   const r = await fetch(`${BASE}/coalitions`);
   return r.json();
