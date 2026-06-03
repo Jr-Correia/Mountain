@@ -1,5 +1,7 @@
 # Garante que QUALQUER `bun test` (mesmo corrido a partir da raiz) usa a BD de
-# testes isolada (mountain_test), e nunca a base com dados reais. O preload
-# aponta para o setup do pacote api.
+# testes isolada (mountain_test), e nunca a base com dados reais. Inclui também o
+# preload do happy-dom para que os testes de componentes de apps/web tenham
+# `document` quando a suite corre a partir da raiz (os bunfig por-pacote já cobrem
+# o caso de cada suite corrida isoladamente).
 [test]
-preload = ["./apps/api/tests/setup.ts"]
+preload = ["./apps/api/tests/setup.ts", "./apps/web/happydom.ts"]
