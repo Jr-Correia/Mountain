@@ -46,6 +46,12 @@ export function NetworkGraph({ data, onNodeClick, colorBy = "sector", className 
     }));
     const edges = data.links.map((l, i) => ({ id: `e${i}`, source: l.source, target: l.target }));
 
+    // ego / redes pequenas precisam de muito mais folga; a rede grande (~6k) fica como está
+    const small = data.nodes.length < 60;
+    const force = small
+      ? { collide: { radius: 46 }, manyBody: { strength: -320 }, link: { distance: 170 } }
+      : { collide: { radius: 16 }, manyBody: { strength: -34 }, link: { distance: 44 } };
+
     let graph: Graph | null = null;
     try {
       graph = new Graph({
@@ -73,7 +79,7 @@ export function NetworkGraph({ data, onNodeClick, colorBy = "sector", className 
           },
         },
         edge: { style: { stroke: "rgba(120,170,210,0.18)", lineWidth: 0.5 } },
-        layout: { type: "d3-force", collide: { radius: 16 }, manyBody: { strength: -34 }, link: { distance: 44 } },
+        layout: { type: "d3-force", ...force },
         behaviors: ["zoom-canvas", "drag-canvas", "drag-element", { type: "hover-activate", degree: 1 }],
         autoFit: "view",
         animation: false,

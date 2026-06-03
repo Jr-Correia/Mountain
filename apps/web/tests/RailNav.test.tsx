@@ -10,8 +10,11 @@ test("rende todos os itens de navegação", () => {
       <RailNav />
     </MemoryRouter>
   );
+  // robusto: cada item do rail renderiza exatamente um link (o logo é <span>),
+  // por isso o teste acompanha o crescimento do menu sem número mágico.
   const total = RAIL_GROUPS.reduce((n, g) => n + g.items.length, 0);
-  expect(total).toBe(14);
+  expect(total).toBeGreaterThan(0);
+  expect(screen.getAllByRole("link").length).toBe(total);
   expect(screen.getByRole("link", { name: /Rede 3D/i })).toBeDefined();
   expect(screen.getByRole("link", { name: /Entidades/i })).toBeDefined();
 });

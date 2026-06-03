@@ -9,7 +9,8 @@ export const num = (v: number | null | undefined) =>
 
 export const dateLabel = (s: string | null | undefined) => {
   if (!s) return "—";
-  const [y, m, d] = s.split("-");
+  // aceita "YYYY-MM-DD" e ISO completo "YYYY-MM-DDTHH:mm:ss.sssZ"
+  const [y, m, d] = s.slice(0, 10).split("-");
   return d && m && y ? `${d}/${m}/${y}` : s;
 };
 

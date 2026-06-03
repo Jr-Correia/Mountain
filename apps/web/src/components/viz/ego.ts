@@ -9,7 +9,7 @@ export function bucketByYear(contracts: Contract[]): YearBucket[] {
     const y = c.publicationDate ? new Date(c.publicationDate).getFullYear() : NaN;
     if (!Number.isFinite(y)) continue;
     const b = m.get(y) ?? { year: y, count: 0, value: 0 };
-    b.count++; b.value += c.valueEur ?? 0;
+    b.count++; b.value += Number(c.valueEur) || 0; // value_eur pode chegar como string → coagir
     m.set(y, b);
   }
   if (m.size === 0) return [];
