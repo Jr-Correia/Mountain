@@ -1,26 +1,27 @@
 import type { AskResult } from "../api";
+import { Panel } from "./system/Panel";
 import { VizRenderer } from "./VizRenderer";
 import { SourceList } from "./SourceList";
 
 export function AnswerPanel({ result }: { result: AskResult }) {
   if (result.unanswerable) {
     return (
-      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-        <p className="font-medium text-amber-300">Ainda não consigo responder a isto.</p>
-        <p className="mt-1 text-muted">{result.unanswerable.reason}</p>
-      </div>
+      <Panel title="Sem resposta" dot={false} bodyStyle={{ padding: 14 }}>
+        <p style={{ fontSize: 13, fontWeight: 600, color: "var(--watch)" }}>Ainda não consigo responder a isto.</p>
+        <p style={{ marginTop: 4, fontSize: 12, color: "var(--ink-3)" }}>{result.unanswerable.reason}</p>
+      </Panel>
     );
   }
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-5">
-      <p className="text-[15px] leading-relaxed">{result.narrative}</p>
-      <div className="mt-4"><VizRenderer viz={result.viz} /></div>
+    <Panel title="Resposta" right={result.capabilityId ? <span className="mono" style={{ fontSize: 9.5 }}>{result.capabilityId}</span> : undefined} bodyStyle={{ padding: 14 }}>
+      <p style={{ fontSize: 14, lineHeight: 1.6, color: "var(--ink)" }}>{result.narrative}</p>
+      <div style={{ marginTop: 14 }}><VizRenderer viz={result.viz} /></div>
       {result.notes?.length ? (
-        <ul className="mt-3 space-y-0.5 text-xs text-muted">
-          {result.notes.map((n, i) => <li key={i}>⚠ {n}</li>)}
+        <ul style={{ marginTop: 12, paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 2 }}>
+          {result.notes.map((n, i) => <li key={i} className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)" }}>⚠ {n}</li>)}
         </ul>
       ) : null}
-      <SourceList sources={result.sources} />
-    </div>
+      <div style={{ marginTop: 12 }}><SourceList sources={result.sources} /></div>
+    </Panel>
   );
 }
