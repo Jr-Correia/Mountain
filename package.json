@@ -1,0 +1,19 @@
+{
+  "name": "mountain",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:migrate": "bun run apps/api/src/db/migrate.ts",
+    "api:dev": "bun run --watch apps/api/src/server.ts",
+    "ingest": "bun run apps/api/src/ingest.ts",
+    "ingest:entities": "bun run apps/api/src/ingest-entities.ts",
+    "ingest:contracts": "bun run apps/api/src/ingest-contracts.ts",
+    "ingest:amendments": "bun run apps/api/src/ingest-amendments.ts",
+    "ingest:announcements": "bun run apps/api/src/ingest-announcements.ts",
+    "ingest:indicators": "bun run apps/api/src/ingest-indicators.ts",
+    "web:dev": "bun run --cwd apps/web dev",
+    "scheduler": "bun run apps/api/src/realtime/scheduler.ts",
+    "test": "bun test apps/api"
+  }
+}

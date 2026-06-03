@@ -1,0 +1,68 @@
+import {
+  Activity,
+  Building2,
+  Share2,
+  Search,
+  AlertTriangle,
+  Users,
+  LayoutDashboard,
+  History,
+  Gavel,
+  ShieldCheck,
+  GitCompare,
+  ListChecks,
+  Database,
+  Siren,
+  TrendingUp,
+  MessageCircle,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface RailItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+export interface RailGroup {
+  group: string;
+  items: RailItem[];
+}
+
+export const RAIL_GROUPS: RailGroup[] = [
+  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }, { to: "/perguntar", label: "Perguntar", icon: MessageCircle }] },
+  {
+    group: "Investigar",
+    items: [
+      { to: "/entidades", label: "Entidades", icon: Building2 },
+      { to: "/rede", label: "Rede 3D", icon: Share2 },
+      { to: "/explorar", label: "Explorar", icon: Search },
+    ],
+  },
+  {
+    group: "Análise",
+    items: [
+      { to: "/situacao", label: "Situação", icon: AlertTriangle },
+      { to: "/sociedade", label: "Sociedade", icon: Users },
+      { to: "/panorama", label: "Panorama", icon: LayoutDashboard },
+      { to: "/historico", label: "Histórico", icon: History },
+      { to: "/indicadores", label: "Indicadores", icon: TrendingUp },
+    ],
+  },
+  {
+    group: "Dossiers",
+    items: [
+      { to: "/casos", label: "Casos", icon: Gavel },
+      { to: "/integridade", label: "Integridade", icon: ShieldCheck },
+      { to: "/comparar", label: "Comparar", icon: GitCompare },
+    ],
+  },
+  {
+    group: "Estado",
+    items: [
+      { to: "/cobertura", label: "Cobertura", icon: Activity },
+      { to: "/estrategias", label: "Estratégias", icon: ListChecks },
+      { to: "/fontes", label: "Fontes", icon: Database },
+    ],
+  },
+];

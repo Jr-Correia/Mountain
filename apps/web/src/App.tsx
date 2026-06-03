@@ -1,0 +1,61 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AppShell } from "./components/system/AppShell";
+import { CommandCenterPage } from "./pages/CommandCenterPage";
+import { InsightsPage } from "./pages/InsightsPage";
+import { SearchPage } from "./pages/SearchPage";
+import { EntitiesPage } from "./pages/EntitiesPage";
+import { EntityDetailPage } from "./pages/EntityDetailPage";
+import { EstrategiasPage } from "./pages/EstrategiasPage";
+import { SocietyPage } from "./pages/SocietyPage";
+import { SituacaoPage } from "./pages/SituacaoPage";
+import { ContractDetail } from "./pages/ContractDetail";
+import { HistoricoPage } from "./pages/HistoricoPage";
+import { CasosPage } from "./pages/CasosPage";
+import { IntegridadePage } from "./pages/IntegridadePage";
+import { PanoramaPage } from "./pages/PanoramaPage";
+import { ComparadorPage } from "./pages/ComparadorPage";
+import { FontesPage } from "./pages/FontesPage";
+import { IndicadoresPage } from "./pages/IndicadoresPage";
+import { PerguntarPage } from "./pages/PerguntarPage";
+import { CoberturaPage } from "./pages/CoberturaPage";
+
+// A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
+const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
+
+function Loading() {
+  return <div className="flex h-dvh items-center justify-center text-sm text-muted">A carregar…</div>;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AppShell>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/" element={<CommandCenterPage />} />
+            <Route path="/sinais" element={<InsightsPage />} />
+            <Route path="/situacao" element={<SituacaoPage />} />
+            <Route path="/sociedade" element={<SocietyPage />} />
+            <Route path="/rede" element={<GraphPage />} />
+            <Route path="/explorar" element={<SearchPage />} />
+            <Route path="/entidades" element={<EntitiesPage />} />
+            <Route path="/entidades/:id" element={<EntityDetailPage />} />
+            <Route path="/investigar/:id" element={<EntityDetailPage />} />
+            <Route path="/estrategias" element={<EstrategiasPage />} />
+            <Route path="/cobertura" element={<CoberturaPage />} />
+            <Route path="/contratos/:id" element={<ContractDetail />} />
+            <Route path="/panorama" element={<PanoramaPage />} />
+            <Route path="/historico" element={<HistoricoPage />} />
+            <Route path="/casos" element={<CasosPage />} />
+            <Route path="/integridade" element={<IntegridadePage />} />
+            <Route path="/comparar" element={<ComparadorPage />} />
+            <Route path="/fontes" element={<FontesPage />} />
+            <Route path="/indicadores" element={<IndicadoresPage />} />
+            <Route path="/perguntar" element={<PerguntarPage />} />
+          </Routes>
+        </Suspense>
+      </AppShell>
+    </BrowserRouter>
+  );
+}
