@@ -32,3 +32,9 @@ export async function resetMunicipalities() {
 export async function resetAskJobs() {
   await sql`TRUNCATE ask_jobs`;
 }
+
+export async function seedTestGovernment() {
+  await sql`TRUNCATE governments`;
+  await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
+    VALUES ('gov-test', 99, 'Governo de Teste', '1900-01-01', '2100-01-01', 'PM Teste', ARRAY['XX'])`;
+}
