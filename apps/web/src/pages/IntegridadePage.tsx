@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 
 const BASE = "/api";
 
@@ -475,21 +475,10 @@ function PreElectionSection() {
 
 export function IntegridadePage() {
   return (
-    <div className="min-h-screen">
-      <Header />
-
-      <div className="mx-auto max-w-4xl px-6 py-8 lg:px-8 space-y-6">
-
-        {/* Cabeçalho */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Integridade
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Cruzamentos finos de risco —{" "}
-            <span className="text-gold">hubs de poder, porta giratória, offshore e picos eleitorais</span>.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-6">
+        <PageHead crumb="Dossiers / Integridade" title="Integridade"
+          desc="Cruzamentos finos de risco — hubs de poder, porta giratória, offshore e picos eleitorais." />
 
         {/* Disclaimer geral */}
         <div className="rounded-xl border border-line bg-surface/50 px-5 py-4">
@@ -514,6 +503,6 @@ export function IntegridadePage() {
           investigação cívica; não constitui acusação formal nem assessoria jurídica.
         </p>
       </div>
-    </div>
+    </div></div>
   );
 }
