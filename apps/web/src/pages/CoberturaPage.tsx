@@ -9,7 +9,7 @@ import type { MunicipalityImpact } from "../types";
 import { num, dateLabel } from "../format";
 
 const runState = (s: string | null | undefined): "ok" | "warn" | "error" =>
-  s === "ok" ? "ok" : s === "error" ? "error" : "warn";
+  s === "ok" || s === "done" ? "ok" : s === "error" ? "error" : "warn";
 
 /** Estado / Cobertura: cobertura por ano, saúde do sistema e das fontes, ingestões,
  *  e o mapa de risco por distrito (deck.gl). */
@@ -79,7 +79,7 @@ export function CoberturaPage() {
               <tr key={s.source}>
                 <td>{s.source}</td>
                 <td className="m" style={{ textAlign: "right" }}>{num(s.recordCount)}</td>
-                <td><StatusLED state={runState(s.lastRun?.status)} label={s.lastRun?.status ?? "sem dados"} /></td>
+                <td><StatusLED state={runState(s.lastRun?.status)} label={s.lastRun?.status ?? (s.recordCount > 0 ? "sem corrida" : "vazio")} /></td>
                 <td className="muted">{dateLabel(s.lastRun?.finishedAt ?? s.lastRun?.startedAt ?? null)}</td>
               </tr>
             ))}

@@ -16,9 +16,12 @@ export function Boot({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let i = 0;
     const id = setInterval(() => {
-      setLines((l) => [...l, SEQ[i]]);
-      setW(((i + 1) / SEQ.length) * 100);
+      const line = SEQ[i]; // captura ANTES de incrementar (o updater corre diferido)
       i++;
+      if (line !== undefined) {
+        setLines((l) => [...l, line]);
+        setW((i / SEQ.length) * 100);
+      }
       if (i >= SEQ.length) { clearInterval(id); setTimeout(onDone, 480); }
     }, 220);
     return () => clearInterval(id);
@@ -29,7 +32,7 @@ export function Boot({ onDone }: { onDone: () => void }) {
       <div className="bname">MOUNTAIN<span style={{ color: "var(--accent)" }}> OS</span></div>
       <div className="mono" style={{ fontSize: 10, letterSpacing: "0.26em", color: "var(--ink-3)", marginTop: -6 }}>INTELIGÊNCIA PARA A INTEGRIDADE DO ESTADO</div>
       <div className="bbar"><i style={{ width: `${w}%`, transition: "width 0.2s" }} /></div>
-      <div className="blog mono">{lines.map((l, i) => <div key={i} className={l.includes("[OK]") || l.includes("pronta") ? "ok" : ""}>{`> ${l}`}</div>)}</div>
+      <div className="blog mono">{lines.map((l, i) => <div key={i} className={l?.includes("[OK]") || l?.includes("pronta") ? "ok" : ""}>{`> ${l}`}</div>)}</div>
     </div>
   );
 }
