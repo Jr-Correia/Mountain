@@ -9,6 +9,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@antv/g6": "^5.1.1",
     "@cosmograph/react": "^2.3.2",
     "@deck.gl/core": "^9.3.2",
     "@deck.gl/layers": "^9.3.2",

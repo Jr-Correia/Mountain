@@ -18,6 +18,7 @@ import { ComparadorPage } from "./pages/ComparadorPage";
 import { FontesPage } from "./pages/FontesPage";
 import { IndicadoresPage } from "./pages/IndicadoresPage";
 import { PerguntarPage } from "./pages/PerguntarPage";
+import { CoberturaPage } from "./pages/CoberturaPage";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
 const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
@@ -40,7 +41,9 @@ export function App() {
             <Route path="/explorar" element={<SearchPage />} />
             <Route path="/entidades" element={<EntitiesPage />} />
             <Route path="/entidades/:id" element={<EntityDetailPage />} />
+            <Route path="/investigar/:id" element={<EntityDetailPage />} />
             <Route path="/estrategias" element={<EstrategiasPage />} />
+            <Route path="/cobertura" element={<CoberturaPage />} />
             <Route path="/contratos/:id" element={<ContractDetail />} />
             <Route path="/panorama" element={<PanoramaPage />} />
             <Route path="/historico" element={<HistoricoPage />} />
