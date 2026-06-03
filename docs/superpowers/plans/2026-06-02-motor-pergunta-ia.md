@@ -31,7 +31,7 @@
 - `routes/ask.ts` — `POST /ask`, `GET /ask/:id`, `GET /ask/capabilities`.
 - `analysis/coalitions.ts` — **modificar**: `detectCoalitions(opts?: {from?, to?})`.
 - `app.ts` — **modificar**: montar `/ask`. `server.ts` — **modificar**: arrancar o worker.
-- `migrations/018_ask_jobs.sql` — tabela `ask_jobs`.
+- `migrations/019_ask_jobs.sql` — tabela `ask_jobs`.
 
 **Frontend (`apps/web/src/`):**
 - `api.ts` — **modificar**: `askQuestion()`, `getAsk()`, tipos.
@@ -761,7 +761,7 @@ git commit -m "feat(ask): pipeline answerQuestion (e2e com FakeLlm)"
 ### Task 3.1: Migration `ask_jobs` + repo
 
 **Files:**
-- Create: `apps/api/migrations/018_ask_jobs.sql`
+- Create: `apps/api/migrations/019_ask_jobs.sql`
 - Create: `apps/api/src/repo/ask-jobs.ts`
 - Modify: `apps/api/tests/helpers/db.ts` (acrescentar `resetAskJobs`)
 - Test: `apps/api/tests/ask/ask-jobs.test.ts`
@@ -769,7 +769,7 @@ git commit -m "feat(ask): pipeline answerQuestion (e2e com FakeLlm)"
 - [ ] **Step 1: Escrever a migration**
 
 ```sql
--- apps/api/migrations/018_ask_jobs.sql
+-- apps/api/migrations/019_ask_jobs.sql
 CREATE TABLE IF NOT EXISTS ask_jobs (
   id            text PRIMARY KEY,
   question      text NOT NULL,
@@ -784,10 +784,10 @@ CREATE TABLE IF NOT EXISTS ask_jobs (
 CREATE INDEX IF NOT EXISTS ask_jobs_norm_idx ON ask_jobs (question_norm, created_at DESC);
 ```
 
-- [ ] **Step 2: Aplicar a migration (dev + test DB)**
+- [ ] **Step 2: Aplicar a migration ao DEV DB**
 
 Run: `bun run db:migrate`
-Expected: `018_ask_jobs` aplicada. (Se os testes usam um DATABASE_URL próprio, corre `db:migrate` também com esse env para a tabela existir no test DB.)
+Expected: `019_ask_jobs` aplicada ao DB de desenvolvimento. **Nota:** o test DB (`mountain_test`) NÃO precisa deste passo — `apps/api/tests/setup.ts` aplica todas as migrations automaticamente antes de cada `bun test`.
 
 - [ ] **Step 3: Acrescentar `resetAskJobs` ao helper**
 
@@ -922,7 +922,7 @@ Expected: PASS (4 testes).
 - [ ] **Step 8: Commit**
 
 ```bash
-git add apps/api/migrations/018_ask_jobs.sql apps/api/src/repo/ask-jobs.ts apps/api/tests/helpers/db.ts apps/api/tests/ask/ask-jobs.test.ts
+git add apps/api/migrations/019_ask_jobs.sql apps/api/src/repo/ask-jobs.ts apps/api/tests/helpers/db.ts apps/api/tests/ask/ask-jobs.test.ts
 git commit -m "feat(ask): tabela ask_jobs + repo (createJob/getJob/finishJob/cache)"
 ```
 
