@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useState, useMemo } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 
 const BASE = "/api";
 
@@ -455,21 +455,10 @@ export function CasosPage() {
   }, [cases]);
 
   return (
-    <div className="min-h-screen">
-      <Header />
-
-      <div className="mx-auto max-w-4xl px-6 py-8 lg:px-8 space-y-6">
-
-        {/* Cabeçalho */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Casos
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Catálogo de alegados casos de corrupção e má gestão pública em Portugal —{" "}
-            <span className="text-gold">cruzados com o contexto político</span>.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-6">
+        <PageHead crumb="Dossiers / Casos" title="Casos"
+          desc="Catálogo de alegados casos de corrupção e má gestão pública — cruzados com o contexto político." />
 
         {/* ─── DISCLAIMER DE PRESUNÇÃO DE INOCÊNCIA ─────────────────────── */}
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-5 py-4">
@@ -585,6 +574,6 @@ export function CasosPage() {
           assessoria jurídica nem meio de acusação. Estado processual sujeito a atualização.
         </p>
       </div>
-    </div>
+    </div></div>
   );
 }
