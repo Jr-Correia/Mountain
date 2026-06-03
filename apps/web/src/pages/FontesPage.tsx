@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Header } from "../components/Header";
+import { PageHead } from "../components/system/Panel";
 
 const BASE = "/api";
 
@@ -437,23 +437,10 @@ export function FontesPage() {
   const fontesErro = health.filter((h) => h.lastRun?.status === "error").length;
 
   return (
-    <div className="min-h-screen">
-      <Header />
-
-      <div className="mx-auto max-w-4xl px-6 py-8 lg:px-8 space-y-8">
-
-        {/* ─── Cabeçalho ─────────────────────────────────────────────────── */}
-        <div className="rise">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text">
-            Fontes &amp; Saúde
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Toda a informação vem de{" "}
-            <span className="text-gold">fontes públicas abertas</span>. Aqui vês
-            o estado de cada uma — quantos registos existem e quando foram
-            atualizados pela última vez.
-          </p>
-        </div>
+    <div className="work"><div className="work-pad">
+      <div className="space-y-8">
+        <PageHead crumb="Estado / Fontes" title="Fontes & Saúde"
+          desc="Toda a informação vem de fontes públicas abertas — estado de cada uma: quantos registos existem e quando foram atualizados." />
 
         {/* ─── Princípio editorial ───────────────────────────────────────── */}
         <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-5 py-4">
@@ -687,6 +674,6 @@ export function FontesPage() {
           identificar padrões. Metodologia e código disponíveis no repositório.
         </p>
       </div>
-    </div>
+    </div></div>
   );
 }
