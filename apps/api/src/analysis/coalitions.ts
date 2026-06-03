@@ -27,15 +27,24 @@ const label = (s: string) => {
  * (set-based, com corte de "hubs"), e só o agrupamento (union-find) corre em JS.
  * Isto substitui a comparação O(n²) de todos os pares, que não escalava.
  */
-export async function detectCoalitions(minShared = 2): Promise<Coalition[]> {
+export async function detectCoalitions(
+  minShared = 2,
+  opts: { from?: string; to?: string } = {},
+): Promise<Coalition[]> {
   // Autoridades com muitos fornecedores são o mercado normal (toda a gente lhes
   // vende), não conluio — excluímo-las do cruzamento de partilha.
   const HUB_MAX = 60;
+  const dateFilter =
+    opts.from && opts.to
+      ? sql`AND coalesce(signing_date, publication_date) >= ${opts.from}::date
+             AND coalesce(signing_date, publication_date) < ${opts.to}::date`
+      : sql``;
   const pairs = await sql`
     WITH ca AS (
       SELECT contractor, contracting_authority AS auth
       FROM contracts
       WHERE contractor IS NOT NULL AND contracting_authority IS NOT NULL AND value_eur IS NOT NULL
+        ${dateFilter}
       GROUP BY 1, 2
     ), auth_size AS (
       SELECT auth, count(*)::int AS n FROM ca GROUP BY 1
@@ -81,6 +90,7 @@ export async function detectCoalitions(minShared = 2): Promise<Coalition[]> {
     SELECT contractor, count(*)::int AS n, coalesce(sum(value_eur), 0)::float AS total,
       array_agg(DISTINCT contracting_authority) AS auths
     FROM contracts WHERE contractor IN ${sql(allMembers)} AND value_eur IS NOT NULL
+      ${dateFilter}
     GROUP BY contractor`;
   const byMember = new Map<string, { n: number; total: number; auths: string[] }>();
   for (const r of memberRows as any[]) byMember.set(r.contractor, { n: r.n, total: r.total, auths: r.auths ?? [] });
