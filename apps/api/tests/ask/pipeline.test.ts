@@ -1,0 +1,26 @@
+import { test, expect } from "bun:test";
+import { CapabilityRegistry } from "../../src/ask/registry";
+import { FakeLlm } from "../../src/ask/llm";
+import { answerQuestion } from "../../src/ask/pipeline";
+import { fakeCap } from "./_helpers";
+
+test("answerQuestion produz um AskResult completo", async () => {
+  const reg = new CapabilityRegistry(); reg.register(fakeCap);
+  const llm = new FakeLlm({
+    complete: { capabilityId: "teste", params: { ano: 2017 } },
+    narrate: "Houve um total de 1500 em 2017.",
+  });
+  const res = await answerQuestion("o que houve em 2017?", reg, llm);
+  expect(res.capabilityId).toBe("teste");
+  expect(res.narrative).toContain("1500");
+  expect(res.sources.length).toBe(1);
+  expect(res.unanswerable).toBeUndefined();
+});
+
+test("answerQuestion devolve unanswerable quando nada cobre", async () => {
+  const reg = new CapabilityRegistry();
+  const llm = new FakeLlm({ complete: { capabilityId: null, params: {}, unanswerableReason: "fora do catálogo" } });
+  const res = await answerQuestion("xpto?", reg, llm);
+  expect(res.capabilityId).toBeNull();
+  expect(res.unanswerable?.reason).toBe("fora do catálogo");
+});
