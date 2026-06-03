@@ -31,6 +31,9 @@ export class OllamaClient implements LlmClient {
       body: JSON.stringify({
         model: this.cfg.model,
         messages,
+        // Temperatura baixa: planner e narrador devem ser determinísticos e copiar os
+        // valores exatos dos dados (reduz alucinação e disparos da verificação).
+        temperature: 0.2,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         stream: false,
       }),

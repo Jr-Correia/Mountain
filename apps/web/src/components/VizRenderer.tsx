@@ -1,8 +1,13 @@
 import type { AskViz } from "../api";
 
 function Bars({ data }: { data: any[] }) {
-  const keys = data.length ? Object.keys(data[0]) : [];
-  const labelKey = keys[0], valueKey = keys[1] ?? keys[0];
+  if (!data?.length) return <p className="text-sm text-muted">Sem dados.</p>;
+  const sample = data[0];
+  const keys = Object.keys(sample);
+  // A ordem das chaves NÃO é fiável (o jsonb do Postgres reordena alfabeticamente).
+  // Identifica a coluna de valor pelo TIPO (numérica) e o rótulo pela outra chave.
+  const valueKey = keys.find((k) => typeof sample[k] === "number") ?? keys[keys.length - 1];
+  const labelKey = keys.find((k) => k !== valueKey) ?? keys[0];
   const max = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
   return (
     <div className="space-y-1">
