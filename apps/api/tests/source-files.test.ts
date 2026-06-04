@@ -1,5 +1,9 @@
-import { describe, expect, it } from "bun:test";
-import { sourceFilePath } from "../src/repo/source-files";
+import { describe, expect, it, test, beforeEach } from "bun:test";
+import { sourceFilePath, recordSourceFile, listSourceFiles, archiveRaw } from "../src/repo/source-files";
+import { resetSourceFiles } from "./helpers/db";
+import { readFile, rm } from "node:fs/promises";
+
+beforeEach(async () => { await resetSourceFiles(); });
 
 describe("sourceFilePath", () => {
   const now = new Date("2026-06-04T10:00:00Z");
@@ -12,4 +16,16 @@ describe("sourceFilePath", () => {
   it("sanitiza o nome do ficheiro removendo separadores de caminho", () => {
     expect(sourceFilePath("DRE", "../../etc/passwd", now)).toBe("data/raw/dre/2026-06-04/etcpasswd");
   });
+});
+
+test("recordSourceFile insere e listSourceFiles devolve por fonte", async () => {
+  await recordSourceFile({
+    source: "DRE", kind: "dump-sqlite", url: "https://dre.tretas.org/dump.sqlite",
+    path: "data/raw/dre/2026-06-04/dump.sqlite", sha256: "abc123", bytes: 1234, meta: { note: "teste" },
+  });
+  const rows = await listSourceFiles("DRE");
+  expect(rows.length).toBe(1);
+  expect(rows[0].path).toBe("data/raw/dre/2026-06-04/dump.sqlite");
+  expect(rows[0].sha256).toBe("abc123");
+  expect(Number(rows[0].bytes)).toBe(1234);
 });

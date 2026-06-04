@@ -33,6 +33,10 @@ export async function resetAskJobs() {
   await sql`TRUNCATE ask_jobs`;
 }
 
+export async function resetSourceFiles() {
+  await sql`TRUNCATE source_files RESTART IDENTITY`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
