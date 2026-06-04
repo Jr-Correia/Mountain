@@ -134,6 +134,14 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
           ? String(p["dim_2_t"])
           : "";
 
+      // Recolher TODAS as dimensões (dim_1, dim_1_t, dim_2, dim_2_t, …) — preservação máxima.
+      const dims: Record<string, string> = {};
+      for (const key of Object.keys(p)) {
+        if (key.startsWith("dim")) {
+          dims[key] = String(p[key]);
+        }
+      }
+
       const value = parseNum(p["valor"]);
 
       if (geoLevelSample === null && geocod) {
@@ -148,6 +156,7 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
         periodYear,
         category,
         value,
+        dims: Object.keys(dims).length > 0 ? dims : null,
       });
     }
   }
