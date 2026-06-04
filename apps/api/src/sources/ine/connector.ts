@@ -69,6 +69,19 @@ export const INE_INDICATORS: IneEntry[] = [
 
   // Educação (complementar)
   { varcd: "0001452", theme: "educação", unit: "%" },           // Taxa de abandono precoce de educação e formação por sexo
+
+  // Finanças autárquicas — câmaras municipais (validado ao vivo 2026-06-04)
+  { varcd: "0013901", theme: "finanças públicas", unit: "%" },  // Relação receitas/despesas correntes operações não financeiras das câmaras municipais
+  { varcd: "0013899", theme: "finanças públicas", unit: "€/hab." }, // Receitas das operações não financeiras das câmaras municipais por habitante
+  { varcd: "0009156", theme: "finanças públicas", unit: "€/hab." }, // Dívida das câmaras municipais por habitante
+  { varcd: "0009482", theme: "finanças públicas", unit: "€" },  // Dívida (€) das câmaras municipais por natureza da dívida
+  { varcd: "0013903", theme: "finanças públicas", unit: "%" },  // Proporção dos impostos nas receitas das operações não financeiras das câmaras municipais
+
+  // Proteção social — RSI e desemprego (validado ao vivo 2026-06-04)
+  { varcd: "0013418", theme: "proteção social", unit: "N.º" },  // Beneficiários do rendimento social de inserção (N.º) por sexo
+  { varcd: "0008339", theme: "proteção social", unit: "‰" },    // Beneficiários do RSI por 1000 habitantes em idade ativa
+  { varcd: "0013421", theme: "proteção social", unit: "€" },    // Valor processado do rendimento social de inserção da seg. social
+  { varcd: "0013383", theme: "proteção social", unit: "N.º" },  // Beneficiários de subsídios de desemprego da seg. social (N.º) por sexo
 ];
 
 // ── inferência de geoLevel pelo comprimento do geocod ────────────────────────
