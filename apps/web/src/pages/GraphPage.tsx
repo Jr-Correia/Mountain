@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { NetworkGraph } from "../components/viz/NetworkGraph";
 import { Net2D } from "../components/viz/Net2D";
+import { SigmaGraph } from "../components/viz/SigmaGraph";
 import { SegControl } from "../components/system/charts";
 import { getExploreGraph, getNetworkEgo, getEntityContracts } from "../api";
 import type { ExploreGraph, ExploreNode } from "../api";
@@ -15,13 +16,13 @@ const SECTOR_COLOR: Record<string, string> = {
 };
 const colorOfSector = (s: string) => SECTOR_COLOR[s] ?? "#6a7180";
 const nifOf = (s: string) => s.match(/\b(\d{9})\b/)?.[1] ?? null;
-const GRAPH_MODES: [string, string][] = [["g6", "Detalhada"], ["canvas", "Teia"]];
+const GRAPH_MODES: [string, string][] = [["webgl", "WebGL"], ["g6", "Detalhada"], ["canvas", "Teia"]];
 
 type View = { nodes: ExploreNode[]; links: { source: string; target: string }[]; label: string };
 
 export function GraphPage() {
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState("g6");
+  const [mode, setMode] = useState("webgl");
   const [base, setBase] = useState<ExploreGraph>({ nodes: [], links: [], sectors: [] });
   const [stack, setStack] = useState<View[]>([]);
   const [sectorFilter, setSectorFilter] = useState<string | null>(null);
@@ -125,6 +126,11 @@ export function GraphPage() {
           focusId={sel?.id ?? null}
           onPick={(id) => { const n = id ? data.nodes.find((x) => x.id === id) : null; setSel(n ?? null); if (n) drillInto(n); }}
         />
+      ) : mode === "webgl" ? (
+        <SigmaGraph
+          data={{ nodes: data.nodes, links: data.links, sectors: base.sectors }}
+          onNodeClick={(id) => { const n = data.nodes.find((x) => x.id === id); if (n) { setSel(n); drillInto(n); } }}
+        />
       ) : (
         <NetworkGraph
           data={{ nodes: data.nodes, links: data.links, sectors: base.sectors }}
@@ -132,8 +138,8 @@ export function GraphPage() {
         />
       )}
 
-      {/* Legenda de setores (só G6 + vista base) */}
-      {!loading && mode === "g6" && (
+      {/* Legenda de setores (G6/WebGL + vista base) */}
+      {!loading && (mode === "g6" || mode === "webgl") && (
         <div className="pointer-events-auto absolute bottom-4 left-4 z-20 max-w-[220px] border border-line bg-ink/75 p-3 text-xs backdrop-blur">
           <div className="mb-1.5 flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-wider text-faint">Setor (cor)</span>
