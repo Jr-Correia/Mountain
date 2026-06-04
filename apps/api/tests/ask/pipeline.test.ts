@@ -36,6 +36,18 @@ test("answerQuestion degrada para unanswerable quando os params são inválidos 
   expect(res.summary).toBeNull();
 });
 
+test("beco de lacuna de dados traz sugestões e regista a lacuna", async () => {
+  await sql`TRUNCATE ask_gaps RESTART IDENTITY`;
+  const reg = new CapabilityRegistry();
+  reg.register(fakeCap); // examples: ["o que houve em 2017?"]
+  const llm = new FakeLlm({ complete: { capabilityId: null, mode: "generic", sql: null, dataGap: "greves" } });
+  const r = await answerQuestion("quantas greves?", reg, llm);
+  expect(r.unanswerable?.reason).toContain("greves");
+  expect(r.suggestions).toContain("o que houve em 2017?");
+  const [gap] = await sql`SELECT topic FROM ask_gaps`;
+  expect(gap.topic).toBe("greves");
+});
+
 test("mode=generic corre a consulta livre e devolve resultado com fonte query", async () => {
   await sql`TRUNCATE contracts`;
   await sql`INSERT INTO contracts (id, source, raw, value_eur) VALUES ('c1','t','{}',10),('c2','t','{}',20)`;

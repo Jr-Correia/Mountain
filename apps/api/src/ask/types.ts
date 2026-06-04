@@ -32,6 +32,7 @@ export interface AskResult extends CapabilityResult {
   narrative: string;
   capabilityId: string | null;
   unanswerable?: { reason: string };
+  suggestions?: string[];
 }
 
 export type AskJobStatus = "pending" | "running" | "done" | "failed";
