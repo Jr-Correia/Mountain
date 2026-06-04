@@ -3,7 +3,7 @@
  * Requer ligação à base de dados de teste.
  */
 
-import { afterAll, beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { sql } from "../src/db/client";
 import {
   markCatalogIngested,
@@ -54,10 +54,6 @@ const ENTRIES = [
     raw: { varcd: "TEST003" },
   },
 ];
-
-afterAll(async () => {
-  await sql.end();
-});
 
 beforeEach(async () => {
   await resetIneCatalog();
