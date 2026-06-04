@@ -65,8 +65,8 @@ export async function ingestTransparencia(): Promise<{ indicators: number; value
         if (cell == null || cell === "") return "";
         if (colIdx === 0 || colIdx === 1) {
           // Tentar converter data: "MM/DD/YYYY" → "YYYY-QN"
-          const formatted = formatDateToQuarter(String(cell));
-          return formatted ?? String(cell);
+          const qPeriod = formatDateToQuarter(String(cell));
+          return qPeriod ?? String(cell);
         }
         return String(cell);
       });

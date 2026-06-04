@@ -43,7 +43,7 @@ export async function runIndicatorsIngest() {
 }
 
 if (import.meta.main) {
-  console.log("a ingerir indicadores (INE + Eurostat + BPstat)…");
+  console.log("a ingerir indicadores (INE + Eurostat + BPstat + Transparência)…");
   const res = await runIndicatorsIngest();
   console.log("indicadores concluídos", res);
   await sql.end();
