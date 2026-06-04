@@ -1,5 +1,6 @@
 import { sql } from "../db/client";
 import { getSignals } from "./signals";
+import { ensureMatViewsFresh } from "../matviews";
 
 export interface MunicipalityImpact {
   name: string;
@@ -22,21 +23,30 @@ export interface MunicipalityImpact {
  * é AGREGADO e EXPERIMENTAL — uma pista, não um veredicto.
  */
 export async function impactByMunicipality(): Promise<MunicipalityImpact[]> {
-  const munis = await sql`SELECT * FROM municipalities`;
   const signals = await getSignals();
   const out: MunicipalityImpact[] = [];
 
-  for (const m of munis as any[]) {
-    const [agg] = await sql`
-      SELECT coalesce(sum(value_eur), 0)::float AS total,
-        count(*)::int AS n,
-        coalesce(sum(value_eur) FILTER (WHERE procedure_type ILIKE '%ajuste%'), 0)::float AS ajuste
+  // Uma só query (era N+1: um full scan por município). O `contracting_authority
+  // ILIKE '%nome%'` é agora indexável via trigram (idx_contracts_authority_trgm,
+  // migração 021), por isso o LATERAL faz um index scan por município em vez de
+  // varrer os ~2M contratos N vezes.
+  const munis = (await sql`
+    SELECT m.name, m.population, m.unemployment_rate, m.purchasing_power, m.region,
+      coalesce(agg.total, 0)::float AS total,
+      coalesce(agg.n, 0)::int        AS n,
+      coalesce(agg.ajuste, 0)::float AS ajuste
+    FROM municipalities m
+    LEFT JOIN LATERAL (
+      SELECT sum(value_eur)::float AS total, count(*)::int AS n,
+        sum(value_eur) FILTER (WHERE procedure_type ILIKE '%ajuste%')::float AS ajuste
       FROM contracts
-      WHERE contracting_authority ILIKE ${"%" + m.name + "%"} AND value_eur IS NOT NULL`;
+      WHERE contracting_authority ILIKE '%' || m.name || '%' AND value_eur IS NOT NULL
+    ) agg ON true`) as any[];
 
-    const total = agg.total as number;
+  for (const m of munis) {
+    const total = m.total as number;
     const perCapita = m.population ? total / m.population : 0;
-    const ajusteShare = total ? (agg.ajuste as number) / total : 0;
+    const ajusteShare = total ? (m.ajuste as number) / total : 0;
     const signalCount = signals.filter(
       (s) => s.authority && s.authority.toLowerCase().includes(String(m.name).toLowerCase())
     ).length;
@@ -54,7 +64,7 @@ export async function impactByMunicipality(): Promise<MunicipalityImpact[]> {
     out.push({
       name: m.name, population: m.population, unemployment: unemp,
       purchasingPower: pp, region: m.region ?? null,
-      totalSpending: total, perCapita, contractCount: agg.n, ajusteShare,
+      totalSpending: total, perCapita, contractCount: m.n, ajusteShare,
       signalCount, tensionIndex,
       breakdown: { socioeconomic, opacity, signals: signalsPts },
     });
@@ -111,37 +121,20 @@ export interface ZoneRisk {
  * um mapa de calor. O riskScore é uma PISTA agregada, não um veredicto.
  */
 export async function riskByGeography(level: "district" | "municipality" = "district"): Promise<ZoneRisk[]> {
-  // Alguns contratos têm várias localizações separadas por newline; usamos só a
-  // primeira ("Portugal, Distrito, Concelho") para o mapa.
-  const rows = await sql`
-    WITH first_loc AS (
-      -- multi-localização vem separada por newline OU por tags <BR/>; normaliza
-      -- todas as tags para newline e fica só com a primeira localização.
-      SELECT split_part(regexp_replace(execution_location, '<[^>]*>', chr(10), 'g'), chr(10), 1) AS part,
-        value_eur, procedure_type
-      FROM contracts
-      WHERE execution_location IS NOT NULL AND value_eur IS NOT NULL
-    ), loc AS (
-      SELECT
-        regexp_replace(btrim(split_part(part, ',', 2)), '\\s+', ' ', 'g') AS district,
-        regexp_replace(btrim(split_part(part, ',', 3)), '\\s+', ' ', 'g') AS municipality,
-        value_eur, procedure_type
-      FROM first_loc
-    )
-    SELECT
-      district,
-      ${level === "municipality" ? sql`municipality` : sql`NULL`} AS municipality,
-      count(*)::int AS n,
-      coalesce(sum(value_eur), 0)::float AS total,
-      count(*) FILTER (WHERE procedure_type ILIKE '%ajuste%')::int AS ajuste_n,
-      coalesce(sum(value_eur) FILTER (WHERE procedure_type ILIKE '%ajuste%'), 0)::float AS ajuste_total,
-      count(*) FILTER (WHERE procedure_type ILIKE '%ajuste%' AND (
-        (value_eur >= 19000 AND value_eur < 20000) OR
-        (value_eur >= 28500 AND value_eur < 30000) OR
-        (value_eur >= 71250 AND value_eur < 75000)))::int AS near_n
-    FROM loc
-    WHERE district <> '' AND district <> 'Portugal'
-    GROUP BY 1 ${level === "municipality" ? sql`, 2` : sql``}`;
+  await ensureMatViewsFresh();
+  // Lê a MV mv_geo_risk (execution_location já parseado em distrito/concelho na
+  // ingestão — migração 021) e reagrega. Antes esta query varria ~2M contratos e
+  // fazia regexp_replace+split_part por linha, em CADA warm e para cada nível.
+  const rows = level === "municipality"
+    ? await sql`
+        SELECT district, municipality, n, total, ajuste_n, ajuste_total, near_n
+        FROM mv_geo_risk`
+    : await sql`
+        SELECT district, NULL::text AS municipality,
+          sum(n)::int AS n, sum(total)::float AS total,
+          sum(ajuste_n)::int AS ajuste_n, sum(ajuste_total)::float AS ajuste_total,
+          sum(near_n)::int AS near_n
+        FROM mv_geo_risk GROUP BY district`;
 
   return (rows as any[])
     .filter((r) => r.n >= 5)

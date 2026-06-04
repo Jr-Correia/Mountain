@@ -1,5 +1,6 @@
 import { sql } from "../db/client";
 import type { Entity } from "../domain/entity";
+import { CONTRACT_LIST_COLS } from "./contracts";
 
 export interface EntityFilters {
   q?: string;
@@ -98,9 +99,10 @@ export async function topEntitiesByValue(role: "contractor" | "authority", limit
   return rows.map((r: any) => ({ name: r.name as string, value: Number(r.value) }));
 }
 
-/** Contratos ligados a uma entidade (por NIF, em qualquer dos papéis). */
+/** Contratos ligados a uma entidade (por NIF, em qualquer dos papéis). Lista —
+ * exclui o jsonb `raw` (só servido no detalhe /contracts/:id). */
 export async function entityContracts(nif: string, limit = 50) {
-  return sql`SELECT * FROM contracts
+  return sql`SELECT ${CONTRACT_LIST_COLS} FROM contracts
     WHERE contracting_authority_nif = ${nif} OR contractor_nif = ${nif}
     ORDER BY publication_date DESC NULLS LAST LIMIT ${Math.min(limit, 500)}`;
 }

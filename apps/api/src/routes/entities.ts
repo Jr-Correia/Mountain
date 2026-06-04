@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { searchEntities, countEntities, getEntity, entityContracts, topEntitiesByValue, type EntityFilters } from "../repo/entities";
-import { getSignals } from "../analysis/signals";
+import { getSignals, toSignalListItem } from "../analysis/signals";
 import { cached, zsetTop, ANALYSIS_TTL } from "../cache";
 
 export const entities = new Hono();
@@ -52,7 +52,7 @@ entities.get("/:id/signals", async (c) => {
     const a = String(s.authority ?? ""), co = String(s.contractor ?? "");
     return ent.nif ? a.startsWith(ent.nif) || co.startsWith(ent.nif) : a.includes(ent.name) || co.includes(ent.name);
   });
-  return c.json(matches);
+  return c.json(matches.map(toSignalListItem));
 });
 
 entities.get("/:id", async (c) => {
