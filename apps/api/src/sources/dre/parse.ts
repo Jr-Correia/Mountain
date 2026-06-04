@@ -21,8 +21,9 @@
  *   text          text           texto integral (de dreapp_documenttext; null se não disponível)
  *
  * Tipos relevantes (foco do plano D):
- *   Despacho, Portaria, Resolução — decisões executivas (nomeações/exonerações/concursos)
- *   Aviso — concursos públicos, abertura de vagas
+ *   Despacho, Portaria — decisões executivas (nomeações/exonerações/concursos) — sempre relevantes
+ *   Resolução — relevante apenas com keyword no sumário (não está em ALWAYS_RELEVANT_TYPES)
+ *   Aviso — concursos públicos, abertura de vagas — relevante apenas com keyword
  *   Decreto-Lei, Lei — legislação (relevante só se conter keyword)
  */
 
