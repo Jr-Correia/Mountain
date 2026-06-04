@@ -1,7 +1,8 @@
 import { test, expect, beforeAll } from "bun:test";
 import { sql } from "../../../src/db/client";
 import { FakeLlm } from "../../../src/ask/llm";
-import { answerFreeQuery } from "../../../src/ask/sql/free-query";
+import { ScriptedLlm } from "../_helpers";
+import { answerFreeQuery, AskDataGapError, AskLowConfidenceError } from "../../../src/ask/sql/free-query";
 
 beforeAll(async () => {
   await sql`TRUNCATE contracts`;
@@ -11,7 +12,7 @@ beforeAll(async () => {
 const catalog = "contracts(id text, source text, value_eur numeric)";
 
 test("gera, guarda, executa e molda resultado com a SQL como fonte", async () => {
-  const llm = new FakeLlm({ complete: { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null } });
+  const llm = new FakeLlm({ complete: { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null, ok: true, problems: [] } });
   const r = await answerFreeQuery({ question: "quantos contratos?", llm, sql, catalogText: catalog });
   expect(r.summary).toEqual({ rows: [{ n: 3 }] });
   expect(r.sources.some((s) => s.kind === "query")).toBe(true);
@@ -19,11 +20,29 @@ test("gera, guarda, executa e molda resultado com a SQL como fonte", async () =>
 });
 
 test("SQL maliciosa é bloqueada pela guarda (lança)", async () => {
-  const llm = new FakeLlm({ complete: { sql: "DELETE FROM contracts", dataGap: null } });
+  const llm = new FakeLlm({ complete: { sql: "DELETE FROM contracts", dataGap: null, ok: true, problems: [] } });
   await expect(answerFreeQuery({ question: "apaga tudo", llm, sql, catalogText: catalog })).rejects.toThrow();
 });
 
 test("lacuna de dados lança AskDataGapError com o tópico", async () => {
   const llm = new FakeLlm({ complete: { sql: null, dataGap: "greves" } });
   await expect(answerFreeQuery({ question: "quantas greves?", llm, sql, catalogText: catalog })).rejects.toMatchObject({ topic: "greves" });
+});
+
+test("verificação rejeita, corrige e re-verifica com sucesso", async () => {
+  const llm = new ScriptedLlm([
+    { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null },
+    { ok: false, problems: ["x"], correctedSql: "SELECT count(*)::int AS n FROM contracts" },
+    { ok: true, problems: [], correctedSql: null },
+  ]);
+  const r = await answerFreeQuery({ question: "quantos?", llm, sql, catalogText: catalog });
+  expect(r.summary).toEqual({ rows: [{ n: 3 }] });
+});
+
+test("verificação sem confiança lança AskLowConfidenceError", async () => {
+  const llm = new ScriptedLlm([
+    { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null },
+    { ok: false, problems: ["join errado"], correctedSql: null },
+  ]);
+  await expect(answerFreeQuery({ question: "quantos?", llm, sql, catalogText: catalog })).rejects.toBeInstanceOf(AskLowConfidenceError);
 });

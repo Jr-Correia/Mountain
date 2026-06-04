@@ -4,7 +4,7 @@ import type { AskResult } from "./types";
 import { planQuestion } from "./planner";
 import { executePlan } from "./executor";
 import { narrate } from "./narrator";
-import { answerFreeQuery, AskDataGapError } from "./sql/free-query";
+import { answerFreeQuery, AskDataGapError, AskLowConfidenceError } from "./sql/free-query";
 import { buildSchemaCatalog } from "./sql/schema-catalog";
 import { getSqlRo } from "./runtime";
 
@@ -38,6 +38,9 @@ export async function answerQuestion(
       const { narrative } = await narrate({ question, summary: result.summary, llm });
       return { question, capabilityId: "consulta_livre", summary: result.summary, sources: result.sources, viz: result.viz, narrative, notes: result.notes ?? [] };
     } catch (err) {
+      if (err instanceof AskLowConfidenceError) {
+        return unanswerable(question, null, "Percebi a pergunta mas não tenho confiança suficiente numa consulta correta — reformula (indica ano, entidade ou região).", "Verificação interna não validou a query gerada.");
+      }
       if (err instanceof AskDataGapError) {
         return unanswerable(question, null, `Não temos dados sobre ${err.topic}.`, "Sem fonte para este tópico — candidato a nova fonte de dados.");
       }

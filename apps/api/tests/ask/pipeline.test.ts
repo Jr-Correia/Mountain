@@ -39,7 +39,7 @@ test("answerQuestion degrada para unanswerable quando os params são inválidos 
 test("mode=generic corre a consulta livre e devolve resultado com fonte query", async () => {
   await sql`TRUNCATE contracts`;
   await sql`INSERT INTO contracts (id, source, raw, value_eur) VALUES ('c1','t','{}',10),('c2','t','{}',20)`;
-  const llm = new FakeLlm({ complete: { capabilityId: null, mode: "generic", sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null } });
+  const llm = new FakeLlm({ complete: { capabilityId: null, mode: "generic", sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null, ok: true, problems: [] } });
   const reg = new CapabilityRegistry();
   const r = await answerQuestion("quantos contratos?", reg, llm);
   expect(r.capabilityId).toBe("consulta_livre");
