@@ -120,4 +120,9 @@ describe("mapIneIndicator", () => {
   it("indicatorId referencia o indicator.id em todos os values", () => {
     expect(values.every((r) => r.indicatorId === "ine:0008074")).toBe(true);
   });
+
+  it("dims preserva todos os pares dim_N / dim_N_t do ponto", () => {
+    const v = values.find((r) => r.regionCode === "1111603" && r.period === "2021")!;
+    expect(v.dims).toMatchObject({ dim_3: "28211_2840", dim_3_t: "Furto" });
+  });
 });
