@@ -19,8 +19,14 @@ import { ingestOneIne } from "./connector";
 
 // ── constantes ────────────────────────────────────────────────────────────────
 
-const CATALOG_URL =
-  "https://www.ine.pt/ine/xml_indic.jsp?opc=2&lang=PT";
+/**
+ * opc=3 → ~330 indicadores principais (resposta ~0.5 MB, completa em <1s — fiável).
+ * opc=2 → catálogo completo (~10k). O servidor do INE gera-o tão lentamente que o
+ *   corpo da resposta NÃO completa em 300s (TimeoutError) — é best-effort/opcional.
+ */
+function catalogUrl(opc: 2 | 3): string {
+  return `https://www.ine.pt/ine/xml_indic.jsp?opc=${opc}&lang=PT`;
+}
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -34,12 +40,21 @@ const UA =
  * Tolerante: não lança exceção se o parse devolver entradas parciais.
  * Devolve { catalogued: number } com a contagem de linhas upserted.
  */
-export async function harvestIneCatalog(): Promise<{ catalogued: number }> {
-  console.log("[INE-catálogo] a fazer fetch do catálogo XML…");
+export interface HarvestOpts {
+  /** 3 = ~330 principais (rápido/fiável — default); 2 = completo ~10k (best-effort, lento). */
+  opc?: 2 | 3;
+  timeoutMs?: number;
+}
 
-  const res = await fetch(CATALOG_URL, {
+export async function harvestIneCatalog(opts: HarvestOpts = {}): Promise<{ catalogued: number }> {
+  const opc = opts.opc ?? 3;
+  const timeoutMs = opts.timeoutMs ?? (opc === 2 ? 600_000 : 120_000);
+  const url = catalogUrl(opc);
+  console.log(`[INE-catálogo] a fazer fetch do catálogo XML (opc=${opc}, timeout=${timeoutMs / 1000}s)…`);
+
+  const res = await fetch(url, {
     headers: { "User-Agent": UA },
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!res.ok) {
@@ -52,7 +67,7 @@ export async function harvestIneCatalog(): Promise<{ catalogued: number }> {
   // Arquivar raw
   try {
     await archiveRaw(
-      { source: "INE-catálogo", kind: "xml", fileName: "catalogo.xml", url: CATALOG_URL },
+      { source: "INE-catálogo", kind: "xml", fileName: `catalogo-opc${opc}.xml`, url },
       Buffer.from(xml, "utf-8"),
     );
   } catch (archiveErr) {

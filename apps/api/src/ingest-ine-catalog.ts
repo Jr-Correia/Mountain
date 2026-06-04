@@ -28,12 +28,15 @@ function parseFlag(flag: string): string | undefined {
 // ── modo: harvest ─────────────────────────────────────────────────────────────
 
 async function runHarvest() {
-  const result = await withLock("ine:catalog:harvest", 900, async () => {
+  // opc=3 (default, ~330 principais, fiável) | "full"/--opc=2 → catálogo completo (best-effort, lento)
+  const full = rest.includes("full") || parseFlag("opc") === "2";
+  const opc: 2 | 3 = full ? 2 : 3;
+  const result = await withLock("ine:catalog:harvest", full ? 1800 : 900, async () => {
     const [run] = await sql`
-      INSERT INTO ingestion_runs (source) VALUES ('INE-catálogo:harvest') RETURNING id
+      INSERT INTO ingestion_runs (source) VALUES (${`INE-catálogo:harvest:opc${opc}`}) RETURNING id
     `;
     try {
-      const { catalogued } = await harvestIneCatalog();
+      const { catalogued } = await harvestIneCatalog({ opc });
 
       await sql`
         UPDATE ingestion_runs
