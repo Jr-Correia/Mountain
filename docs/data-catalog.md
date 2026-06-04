@@ -170,6 +170,64 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - **Nota — entidade↔NIF (fast-follow):** os datasets DGAEP por subsetor/área governativa (`distribuicao-dos-trabalhadores-nas-administracoes-publicas-por-subsetor-e-area-governativa`) incluem o código de subsetor (AC/AL/FSS/RAA/RAM) e a área governativa. Numa fase seguinte, importar esses dados com `region_code = <código_subsetor>` e ligar a `entities` por nome de área governativa → permite cruzar evolução de pessoal com contratos da mesma entidade.
 - **Arquivo cru:** `source_files` com `source="Transparência"`, `kind="xlsx"`, ficheiro em `data/raw/transparncia/YYYY-MM-DD/transparencia-emprego-ap-YYYY-MM-DD.xlsx` (slug sem acento de "Transparência").
 
+### `eu_grants` — Beneficiários/Operações Fundos Europeus (PRR)
+
+- **Linhagem:** Estrutura de Missão PRR / dados.gov.pt → `sources/fundos-eu/connector` (`ingestFundosEu`) → `archiveRaw` + `upsertEuGrants` → tabela.
+- **Dataset slug:** `dataset-estrutura-de-missao-prr-entidades-1`
+- **Recurso:** XLSX (~40 MB, ~760k linhas), atualizado regularmente.
+- **Migração:** `025_eu_grants.sql`.
+- **Grão:** uma relação entidade × projecto (beneficiário ou fornecedor de um projecto PRR).
+- **Script de ingestão:** `ingest:eu-grants` (`ingest-eu-grants.ts`, `withLock("ingest:eu-grants", 3600)` + `ingestion_runs` + `cacheInvalidateAll`).
+- **Colunas nativas mapeadas:**
+
+| Coluna nativa | Coluna DB | Nota |
+|---|---|---|
+| `nif_entidade` | `beneficiary_nif` | 9 dígitos; `cd_entidade = nif_entidade` (redundante) |
+| `ds_entidade` | `beneficiary_name` | nome em MAIÚSCULAS |
+| `cd_projeto` | `operation_title` | código único do projecto PRR (ex: `14/C16-i02/2023.P7482`) |
+| `valor_contratado` | `approved_amount` | montante aprovado/contratado (€) |
+| `valor_pago` | `paid_amount` | montante pago até à data de referência |
+| `localizacao_sede` | `municipality` | município (texto) |
+| `papel_entidade` | `raw.papel_entidade` | "Beneficiário Final", "Beneficiário Intermediário", "Fornecedor" |
+
+- **Campos derivados/fixos:**
+  - `programme = "PRR"`, `fund = "RRF"` (fixo para esta fonte).
+  - `region`, `start_date`, `end_date`, `status`: `null` — disponíveis no dataset "Projetos" (join por `cd_projeto`; fast-follow).
+  - `id` = `prr:<cd_projeto>:<nif>:<município>` (estável, determinístico).
+
+- **Normalização NIF:** dígitos extraídos com regex; `null` se resultado ≠ 9 dígitos. Suporta prefixos "PT", espaços, separadores.
+
+- **Chaves de ligação:**
+  - `beneficiary_nif` ↔ `entities.nif`, `contracts.contractor_nif`, `contracts.contracting_authority_nif` → **empresa que recebe subsídio E tem contratos públicos = lead forte**
+  - `municipality` ↔ `municipalities.name`, `contracts.execution_location` (campo 3), `mandates.municipality` → eixo territorial
+  - `operation_title` (cd_projeto) ↔ dataset "Projetos" PRR (join para datas e sumário)
+  - `programme` / `fund` → filtro por fonte de financiamento
+
+- **Casos de uso anti-corrupção:**
+  - `SELECT * FROM eu_grants g JOIN contracts c ON c.contractor_nif = g.beneficiary_nif` → empresa recebe subsídio PRR E tem contratos adjudicados por entidades públicas
+  - `SELECT * FROM eu_grants g JOIN entities e ON e.nif = g.beneficiary_nif WHERE e.num_contracts > N` → beneficiários PRR com histórico de contratação pública elevado
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `prr:14/C16-i02/2023.P7482:501373357:Braga` |
+| `programme` | text | `"PRR"` |
+| `fund` | text | `"RRF"` |
+| `beneficiary_name` | text | `"IAPMEI - AGÊNCIA PARA A COMPETITIVIDADE E INOVAÇÃO, I.P."` |
+| `beneficiary_nif` | text | `"501373357"` (9 dígitos) → **chave NIF** |
+| `operation_title` | text | código do projecto PRR |
+| `approved_amount` | numeric | valor contratado (€) |
+| `paid_amount` | numeric | valor pago (€) |
+| `municipality` | text | `"Braga"` → **chave Município** |
+| `region` | text | `null` (fast-follow: dataset Projetos) |
+| `start_date` | date | `null` (fast-follow) |
+| `end_date` | date | `null` (fast-follow) |
+| `status` | text | `null` (fast-follow) |
+| `url` | text | `null` |
+| `raw` | jsonb | linha original completa (todas as colunas nativas) |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `beneficiary_nif`, `municipality`, `programme`.
+
 ### Tabelas de referência / poder
 - `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
 - `parties` — `id` (sigla), `name`, `founded`, `spectrum`, `color`.
@@ -250,7 +308,7 @@ Recriadas na ingestão; os detetores leem destes em vez de varrer milhões de co
 - ~~`legal_acts`~~ — **implementada** (migração 024, ver secção 2).
 - **Transparência** (emprego/remunerações setor público) → entra em `indicators`/`indicator_values` (region_code = entidade) na Fase 1.
 - **Portais municipais** (orçamento/fornecedores) → entra em `indicators` na Fase 1; fornecedores ligam-se por NIF/Nome a `entities`.
-- `eu_grants` (nova, Fundos EU/PRR) — subsídios/operações financiadas: `id`, `programme` (PRR/PT2020/PT2030), `fund`, `beneficiary_name`, `beneficiary_nif` (→ chave NIF), `operation_title`, `approved_amount`, `paid_amount`, `municipality` (→ chave Município), `region`, `start_date`, `end_date`, `status`, `url`, `raw`. **Cruza com `contracts` por NIF (contrato + subsídio = lead).**
+- ~~`eu_grants`~~ — **implementada** (migração 025, ver secção 2).
 - `company_officers` (nova, Atos Societários — substituto legal do RCBE) — quem **gere** a empresa (não UBO): `id`, `company_nif` (→ chave NIF), `company_name`, `person_name` (→ chave Pessoa), `role` (gerente/administrador), `act_type`, `start_date`, `end_date`, `publication_id`, `url`, `raw`. **Rede "quem gere quem"; liga a `entities`/`contracts`/`office_holders`.**
 
 ---
@@ -297,6 +355,7 @@ que estes dão *quem gere*, não o *dono último*.
 - **2026-06-04** — **Plano D — DRE (Diário da República).** Tabela `legal_acts` implementada (migração 024). Fonte: dump open-source dre.tretas.org (mirror de dre.pt). Dump JSON (~90 MB comprimido) e SQLite (~1.4 GB comprimido, inclui texto integral). Schema: `dreapp_document` (id, dre_key, doc_type, number, emiting_body, source, date, series, dr_number, part, notes, dre_pdf, in_force, conditional, timestamp) + `dreapp_documenttext` (text). Mapper puro `mapDreAct`: id via `dre_key` (fallback djb2 hash), issuer normalizado de array/string, fullText do campo `text`. Classificação `isRelevantAct`: tipos sempre relevantes (Despacho, Portaria) + keywords de nomeação/exoneração/concurso/designação no sumário. Loader `ingestDre`: incremental (MAX(date)), filtro year >= 2015, archiveRaw para dumps < 500 MB, batches 500. Script `ingest:legal-acts` com `withLock("ingest:legal-acts", 3600)` + `ingestion_runs` + `cacheInvalidateAll`. Fixture de 5 registos reais (3 Despachos nomeação/exoneração, 1 Aviso concurso, 1 Lei). 20 testes verdes (4 repo + 16 mapper/classificação). Nota: uploads.tretas.org usa Cloudflare → dump deve ser descarregado manualmente; usar `DRE_DUMP_PATH` env var.
 - **2026-06-04** — **Plano E — Tribunal de Contas (funcional).** Tabela `audit_reports` tornou-se funcional. O site tcontas.pt foi reestruturado (URL antiga 404); novo fluxo: `Anos.aspx` → lista de anos → `detalhe.aspx?dset=YYYY` (divs `tc-item` com h4 + p + tc-date + tc-info). `parseReports` atualizado: estratégia 1 (tc-item divs, novo); fallback para tabela SharePoint (fixtures legacy) e divs genéricos. `fetchReports` agora itera anos via `extractAvailableYears`. `ingestTC` em `connector.ts`: fetchReports → archiveRaw (HTML de Anos.aspx) → upsertAuditReports; tolerante a falhas. Alias `upsertAuditReports` exposto em `repo/audits.ts`. Script `ingest:audits` (`ingest-audits.ts`, `withLock("ingest:audits", 1800)` + `ingestion_runs` + `cacheInvalidateAll`). 6 novos testes DB round-trip (`audits-ingest.test.ts`). 523 testes verdes. `audit_reports.entity` → chave Nome; `audit_reports.date` → chave Período.
 - **2026-06-04** — **Plano F — Portais Municipais (CKAN/ODS).** Adaptador `sources/municipios-open/` implementado (client + parse + connector). Dois datasets Porto Digital confirmados ao vivo: `porto/atd-presencial-por-area` (procura de atendimento presencial por área × ano, 2017-2022) e `porto/bde-registos-por-assunto` (registos Balcão do Empreendedor por assunto × ano, 2015-2022). Protocolo CKAN via CSV download directo (datastore_search retorna 404 neste portal). Cliente ODS implementado (v2 + v1 fallback) e testado com fixture ODS v1 real; nenhum portal municipal PT ODS estava acessível em 2026-06-04 (placeholder tolerante em `MUNI_DATASETS`). `mapMunicipioDataset` puro (sem IO): id = `municipio:<muni>:<dataset>`, source = `Município:<nome>`, regionCode = município, period + value + category de colunas configuráveis, dims = colunas restantes. `ingestMunicipios` wired em `ingest-indicators.ts` (allSettled + label "Municípios"). 28 testes verdes (fixtures reais); suite total: 551.
+- **2026-06-04** — **Plano G — Fundos Europeus (PRR).** Tabela `eu_grants` implementada (migração 025). Fonte: Dataset "Estrutura de Missão PRR — Entidades" (dados.gov.pt, slug `dataset-estrutura-de-missao-prr-entidades-1`), XLSX ~40 MB, ~760k linhas, colunas: `nif_entidade`, `ds_entidade`, `cd_projeto`, `valor_contratado`, `valor_pago`, `localizacao_sede`, `papel_entidade`. NIF normalizado para 9 dígitos (strip não-dígitos, null se ≠ 9). Id estável: `prr:<cd_projeto>:<nif>:<município>`. `programme="PRR"`, `fund="RRF"` fixos; `region`/`start_date`/`end_date` null (fast-follow: dataset Projetos via join `cd_projeto`). Conector `ingestFundosEu`: resolve URL via `dados-gov/client`, fetch XLSX, `archiveRaw`, `xlsx.utils.sheet_to_json`, `mapEuGrant` por linha, `upsertEuGrants` (bulk 1000, ON CONFLICT DO UPDATE). Script `ingest:eu-grants` (`ingest-eu-grants.ts`, `withLock("ingest:eu-grants", 3600)` + `ingestion_runs` + `cacheInvalidateAll`). 24 testes verdes (6 repo round-trip + 18 mapper puro). **Chave anti-corrupção principal:** `eu_grants.beneficiary_nif` ↔ `contracts.contractor_nif` (empresa recebe subsídio PRR E tem contratos públicos = lead forte).
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru

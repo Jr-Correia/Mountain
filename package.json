@@ -14,6 +14,7 @@
     "ingest:indicators": "bun run apps/api/src/ingest-indicators.ts",
     "ingest:legal-acts": "bun run apps/api/src/ingest-legal-acts.ts",
     "ingest:audits": "bun run apps/api/src/ingest-audits.ts",
+    "ingest:eu-grants": "bun run apps/api/src/ingest-eu-grants.ts",
     "web:dev": "bun run --cwd apps/web dev",
     "scheduler": "bun run apps/api/src/realtime/scheduler.ts",
     "test": "bun test apps/api"
