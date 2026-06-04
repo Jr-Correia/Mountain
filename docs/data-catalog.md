@@ -292,6 +292,53 @@ ORDER BY total_contratos DESC;
 - `elections` — `id`, `type`, `date`, `results jsonb`, `turnout`, `winner`, `source`.
 - `cases` — catálogo de casos (corrupção/política): `id`, `name`, `summary`, `start_date`, `end_date`, `status`, `tags[]`, `entities[]`, `politicians[]`, `parties[]`, `amount_eur`, `sources jsonb`, `raw`. (Ligações curadas a entidades/pessoas/partidos.)
 
+### `ine_catalog` — Catálogo de indicadores INE (espelho automático)
+
+- **Linhagem:** INE `xml_indic.jsp?opc=2&lang=PT` (~10k indicadores) → `sources/ine/catalog-parse` → `repo/ine-catalog` → tabela. Harvest via `ine:catalog:harvest`; ingestão de valores via `ine:catalog:wave`.
+- **Migração:** `027_ine_catalog.sql`.
+- **Propósito:** espelhar a amplitude do catálogo INE sem curação manual. Alimenta o ingestor por vagas (`ingestIneCatalogWave`) que prioriza indicadores pendentes.
+- **Pipeline:** `harvestIneCatalog()` → `parseIneCatalog(xml)` → `upsertIneCatalog(entries)` → `ine_catalog`. Depois: `ingestIneCatalogWave({ limit, themes })` → para cada entrada pendente `ingestOneIne({varcd, theme})` → `markCatalogIngested(varcd, valueCount)`.
+- **Grão:** um indicador INE (uma linha por `varcd`).
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `varcd` | text PK | código do indicador INE (`"0001461"`) |
+| `theme` | text | tema principal (`"Agricultura, floresta e pescas"`) |
+| `subtheme` | text | subtema (`"Produção vegetal"`) |
+| `title` | text | título completo com unidade (`"Árvores de fruto e oliveiras vendidas (N.º) pelos viveiros"`) |
+| `geo_level` | text | nível geográfico máximo (`"NUTS II"`, `"Portugal"`, `"NUTS III"`) |
+| `periodicity` | text | periodicidade (`"Anual"`, `"Mensal"`) |
+| `last_period` | text | último período disponível (`"S7A2025"`) |
+| `updated_date` | date | data da última actualização da série (ISO) |
+| `json_dataset_url` | text | URL da API pindica para este indicador |
+| `raw` | jsonb | metadados extraídos do XML (todos os campos mapeados) |
+| `harvested_at` | timestamptz | quando o catálogo foi colhido |
+| `values_ingested_at` | timestamptz | quando os valores foram ingeridos para `indicator_values` (NULL = pendente) |
+| `value_count` | int | número de linhas inseridas/actualizadas na última ingestão de valores |
+
+**Índices:** `theme` (B-tree), `values_ingested_at` (B-tree — consulta rápida de pendentes).
+
+**Scripts:**
+- `bun run ine:catalog:harvest` — colhe catálogo XML completo, arquiva em `source_files`, faz upsert em `ine_catalog`. `withLock("ine:catalog:harvest", 900)`.
+- `bun run ine:catalog:wave [--limit=N] [--themes=a,b]` — ingere valores dos indicadores pendentes (vagas de N, pausa 150 ms entre pedidos). `withLock("ine:catalog:wave", 3600)`.
+
+**Chaves de ligação:**
+- `varcd` → `json_dataset_url` → `ingestOneIne` → `indicators.id` (`ine:<varcd>`) → `indicator_values`
+- `theme` / `subtheme` → filtragem por vaga temática (ex: `--themes=Saúde`)
+- `values_ingested_at IS NULL` → pendentes para o próximo wave
+
+**Casos de uso:**
+```sql
+-- Quantos indicadores por tema ainda por ingerir
+SELECT theme, count(*) AS pendentes
+FROM ine_catalog WHERE values_ingested_at IS NULL
+GROUP BY theme ORDER BY pendentes DESC;
+
+-- Indicadores recentemente actualizados pela fonte (atualização ≥ 2026)
+SELECT varcd, title, updated_date FROM ine_catalog
+WHERE updated_date >= '2026-01-01' ORDER BY updated_date DESC;
+```
+
 ### `source_files` — Arquivo cru de artefactos descarregados
 - **Linhagem:** qualquer conector/fonte → helper `archiveRaw` (em `apps/api/src/repo/source-files.ts`) → insert. `archiveRaw` escreve o ficheiro em `data/raw/<source>/<YYYY-MM-DD>/<fileName>`, calcula o SHA-256, e regista a linha nesta tabela num passo atómico.
 - **Propósito:** independência de terceiros — garante que podemos re-processar qualquer artefacto localmente sem voltar à fonte original (dump SQLite, CSV, JSON, HTML, etc.).
@@ -411,6 +458,7 @@ que estes dão *quem gere*, não o *dono último*.
 - **2026-06-04** — **Plano F — Portais Municipais (CKAN/ODS).** Adaptador `sources/municipios-open/` implementado (client + parse + connector). Dois datasets Porto Digital confirmados ao vivo: `porto/atd-presencial-por-area` (procura de atendimento presencial por área × ano, 2017-2022) e `porto/bde-registos-por-assunto` (registos Balcão do Empreendedor por assunto × ano, 2015-2022). Protocolo CKAN via CSV download directo (datastore_search retorna 404 neste portal). Cliente ODS implementado (v2 + v1 fallback) e testado com fixture ODS v1 real; nenhum portal municipal PT ODS estava acessível em 2026-06-04 (placeholder tolerante em `MUNI_DATASETS`). `mapMunicipioDataset` puro (sem IO): id = `municipio:<muni>:<dataset>`, source = `Município:<nome>`, regionCode = município, period + value + category de colunas configuráveis, dims = colunas restantes. `ingestMunicipios` wired em `ingest-indicators.ts` (allSettled + label "Municípios"). 28 testes verdes (fixtures reais); suite total: 551.
 - **2026-06-04** — **Plano G — Fundos Europeus (PRR).** Tabela `eu_grants` implementada (migração 025). Fonte: Dataset "Estrutura de Missão PRR — Entidades" (dados.gov.pt, slug `dataset-estrutura-de-missao-prr-entidades-1`), XLSX ~40 MB, ~760k linhas, colunas: `nif_entidade`, `ds_entidade`, `cd_projeto`, `valor_contratado`, `valor_pago`, `localizacao_sede`, `papel_entidade`. NIF normalizado para 9 dígitos (strip não-dígitos, null se ≠ 9). Id estável: `prr:<cd_projeto>:<nif>:<município>`. `programme="PRR"`, `fund="RRF"` fixos; `region`/`start_date`/`end_date` null (fast-follow: dataset Projetos via join `cd_projeto`). Conector `ingestFundosEu`: resolve URL via `dados-gov/client`, fetch XLSX, `archiveRaw`, `xlsx.utils.sheet_to_json`, `mapEuGrant` por linha, `upsertEuGrants` (bulk 1000, ON CONFLICT DO UPDATE). Script `ingest:eu-grants` (`ingest-eu-grants.ts`, `withLock("ingest:eu-grants", 3600)` + `ingestion_runs` + `cacheInvalidateAll`). 24 testes verdes (6 repo round-trip + 18 mapper puro). **Chave anti-corrupção principal:** `eu_grants.beneficiary_nif` ↔ `contracts.contractor_nif` (empresa recebe subsídio PRR E tem contratos públicos = lead forte).
 - **2026-06-04** — **Plano H — Atos Societários (company_officers).** Tabela `company_officers` implementada (migração 026). Fonte: publicacoes.mj.pt (IRN/MJ) — atos de registo comercial por NIF/NIPC. Parser puro `parseAtos` extrai person_name, role (gerente/administrador/…), actType (Nomeação/Cessação/Alteração…), startDate da expressão "Data do ato: DD/MM/YYYY" no texto do ato; id estável = `atos:<sha256_32hex>(nif|person|actType|startDate)`. `upsertCompanyOfficers` (bulk 500, ON CONFLICT DO UPDATE). Índice GIN pg_trgm em `person_name` para fuzzy join a `office_holders`/`politicians`. Script `ingest:company-officers` (`withLock("ingest:company-officers",3600)` + `ingestion_runs`). 22 testes parser + 7 testes repo (29 novos), 604 total verdes. **Limitação de acesso documentada:** publicacoes.mj.pt protege /Pesquisa.aspx com Google reCAPTCHA v3 + ASP.NET NoBot; sem token o conector reporta 0 results (tolerante); solver NoBot usa parser aritmético seguro (sem eval). Requer `MJAS_RECAPTCHA_TOKEN` env var ou proxy headless. Chave anti-corrupção principal: `company_nif` ↔ `entities.nif`/`contracts.contractor_nif`; `person_name` ↔ `office_holders.holder` (pg_trgm).
+- **2026-06-04** — **Plano I — Auto-catálogo INE (Fase 2).** Tabela `ine_catalog` implementada (migração 027). Espelha o catálogo completo INE (~10k indicadores) sem curação manual. Parser puro `parseIneCatalog` (regex tolerante sobre XML do `xml_indic.jsp`): extrai `varcd`, `theme`, `subtheme`, `title`, `geo_level` (`geo_lastlevel`), `periodicity`, `last_period` (`last_period_available`), `updated_date` (converte `DD-MM-YYYY` → ISO), `json_dataset_url` (`json_dataset`); desembrulha CDATA e decodifica entidades XML. `upsertIneCatalog` (bulk 500, ON CONFLICT preserva `values_ingested_at`/`value_count`). `selectCatalogForIngest({ themes?, limit })` + `markCatalogIngested`. `ingestOneIne` refactorizado como exportação reutilizável (fetch + validate + map + upsert para um varcd). `harvestIneCatalog()` — fetch `opc=2` (120s timeout), `archiveRaw`, parse, upsert. `ingestIneCatalogWave({ themes?, limit, delayMs })` — selecciona pendentes, ingere um a um com pausa de 150 ms, tolerante por indicador, marca cada sucesso; falhas deixam `values_ingested_at` NULL (retry automático no próximo wave). Scripts `ine:catalog:harvest` e `ine:catalog:wave [--limit=N] [--themes=a,b]` com `withLock` + `ingestion_runs` + `cacheInvalidateAll`. 46 testes novos verdes (16 parser + 7 repo + 20 connector + 3 catalog). Estrutura XML real: elemento `<indicator id="varcd">`, tags filho `<theme>`, `<subtheme>`, `<title>`, `<varcd>`, `<geo_lastlevel>`, `<periodicity>`, `<dates><last_period_available>`, `<dates><last_update>` (DD-MM-YYYY), `<json><json_dataset>` — todos com CDATA.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru

@@ -16,6 +16,8 @@
     "ingest:audits": "bun run apps/api/src/ingest-audits.ts",
     "ingest:eu-grants": "bun run apps/api/src/ingest-eu-grants.ts",
     "ingest:company-officers": "bun run apps/api/src/ingest-company-officers.ts",
+    "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
+    "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",
     "scheduler": "bun run apps/api/src/realtime/scheduler.ts",
     "test": "bun test apps/api"
