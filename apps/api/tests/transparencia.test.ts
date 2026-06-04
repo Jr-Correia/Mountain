@@ -82,8 +82,8 @@ describe("mapTransparencia", () => {
   it("dims observacoes é null/vazio para linhas sem observação", () => {
     const ind = results.find((r) => r.indicator.id === "transparencia:trabalhadores-ap");
     const v = ind!.values.find((v) => v.period === "2025-Q3");
-    // row sem observação — dims.observacoes deve ser ausente ou string vazia
-    expect(!v!.dims!["observacoes"] || v!.dims!["observacoes"] === "").toBe(true);
+    // row sem observação — dims.observacoes deve estar ausente
+    expect(v!.dims!["observacoes"]).toBeUndefined();
   });
 
   it("tolera separador ; e lida com BOM UTF-8", () => {

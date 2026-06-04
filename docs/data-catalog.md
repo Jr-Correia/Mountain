@@ -134,7 +134,7 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
   - `period` / `period_year` → cruzamento com contratos, eventos, governos, mandatos (eixo temporal).
   - `region_code = "PT"` → nível país; não liga directamente ao eixo município. Para cruzamento territorial, usar indicadores INE (geocod por município).
 - **Nota — entidade↔NIF (fast-follow):** os datasets DGAEP por subsetor/área governativa (`distribuicao-dos-trabalhadores-nas-administracoes-publicas-por-subsetor-e-area-governativa`) incluem o código de subsetor (AC/AL/FSS/RAA/RAM) e a área governativa. Numa fase seguinte, importar esses dados com `region_code = <código_subsetor>` e ligar a `entities` por nome de área governativa → permite cruzar evolução de pessoal com contratos da mesma entidade.
-- **Arquivo cru:** `source_files` com `source="Transparência"`, `kind="xlsx"`, ficheiro em `data/raw/transparncia/YYYY-MM-DD/transparencia-emprego-ap-YYYY-MM-DD.xlsx`.
+- **Arquivo cru:** `source_files` com `source="Transparência"`, `kind="xlsx"`, ficheiro em `data/raw/transparncia/YYYY-MM-DD/transparencia-emprego-ap-YYYY-MM-DD.xlsx` (slug sem acento de "Transparência").
 
 ### Tabelas de referência / poder
 - `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
