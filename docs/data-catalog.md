@@ -120,6 +120,34 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - **`dims jsonb` (migração 022):** preserva TODAS as dimensões do ponto INE (dim_1/dim_1_t, dim_2/dim_2_t, dim_3/dim_3_t, …). Antes o mapper colapsava só a mais granular em `category` e perdia o resto. `category` mantém-se para retrocompatibilidade e como chave de conflito.
 - **Cobertura INE (2026-06-04):** ~34 indicadores curados e validados ao vivo (5 temas): justiça/segurança (2), finanças públicas autárquicas (7, sendo 5 novos: relação receitas/despesas, receitas/hab, dívida/hab, dívida por natureza, proporção impostos), habitação (4), saúde (4), proteção social (4 novos: RSI N.º, RSI ‰, RSI €, desemprego N.º), população (2), trabalho (2), ambiente (3), economia (3), educação (2), ciência (1).
 
+### `indicators` / `indicator_values` — Portais Municipais Abertos (CKAN/ODS)
+
+- **Linhagem:** portais municipais open-data (CKAN CSV download, Opendatasoft v1/v2) → `sources/municipios-open/{client,parse,connector}` → `archiveRaw` + upsert em `indicators` + `indicator_values`. Orquestrado por `ingestMunicipios` em `ingest-indicators.ts`.
+- **Protocolo CKAN:** download directo do URL de recurso CSV (vários portais PT têm `datastore_active=true` mas retornam 404 em `datastore_search`; o download directo funciona). Parsing com `parseCsvRecords` (tolerante, suporta `'` e `"`, delimitador `,`/`;`).
+- **Protocolo ODS:** `odsRecords()` tenta primeiro ODS v2 (`/api/explore/v2.1/catalog/datasets/{id}/records`) e faz fallback para ODS v1 (`/api/records/1.0/search/`). Normaliza ambos para array plano de objectos.
+- **Configuração por dataset:** `MuniDatasetCfg` especifica `valueCol`, `periodCol`, `categoryCol`; `MuniDatasetEntry` adiciona `platform`/`baseUrl`/`ckanDownloadUrl`/`odsDatasetId`.
+- **`indicator.id`:** `municipio:<muni-slug>:<dataset-slug>` (ex: `municipio:porto:atd-presencial-por-area`).
+- **`indicator.source`:** `Município:<nome>` (ex: `Município:Porto`).
+- **`region_code` / `region`:** nome do município (ex: `"Porto"`).
+- **`category`:** coluna `categoryCol` (rubrica, área de atendimento, assunto, …).
+- **`dims jsonb`:** todas as colunas restantes não mapeadas em `value`/`period`/`category`.
+- **`geoLevel`:** fixo `"município"`.
+- **Arquivo cru:** `source_files` com `source="municipios:<muni-slug>"`, `kind="csv"|"json"`.
+
+**Datasets curados (validados ao vivo 2026-06-04):**
+
+| `indicator.id` | Município | Fonte / Protocolo | Colunas | Período | Tema |
+|---|---|---|---|---|---|
+| `municipio:porto:atd-presencial-por-area` | Porto | Porto Digital CKAN CSV | `Área de Atendimento`, `Ano`, `Proc. ATD Presencial` | 2017–2022 | administração municipal |
+| `municipio:porto:bde-registos-por-assunto` | Porto | Porto Digital CKAN CSV | `Assunto`, `Ano`, `BdE Total` | 2015–2022 | economia local |
+
+**Chaves de ligação:**
+- `region_code` = nome município → liga a `municipalities.name` (eixo territorial) e a `mandates.municipality` (quem presidia quando).
+- `period_year` → cruza com `contracts.publication_date`, `indicator_values` INE (mesmo município + ano), `events`, `governments`.
+- `indicator.theme` = `"economia local"` (BdE) → liga a `contracts.cpv` (licenciamento) e `entities` (adjudicatários).
+
+**Nota ODS:** em 2026-06-04 não foi encontrado nenhum portal municipal PT com ODS API activa nas tentativas (Cascais, Lisboa, Sintra, Funchal, Setúbal — todos ECONNREFUSED ou 404 nos endpoints ODS). O cliente `odsRecords()` e o mapper estão implementados e testados com fixture ODS v1 real; a entrada ODS em `MUNI_DATASETS` está ativa mas tolerante (skip silencioso se 0 registos).
+
 ### `indicators` / `indicator_values` — Transparência (emprego público DGAEP)
 
 - **Linhagem:** Portal Transparência / DGAEP → dados.gov.pt (CKAN/uData) → `sources/transparencia/connector` (`ingestTransparencia`) → `archiveRaw` + upsert em `indicators` + `indicator_values`.
@@ -268,6 +296,7 @@ que estes dão *quem gere*, não o *dono último*.
 - **2026-06-04** — **Plano C — Portal da Transparência (emprego público).** Adicionada fonte DGAEP via dados.gov.pt CKAN. Dataset `evolucao-do-numero-de-trabalhadores-na-administracao-publica` (XLSX trimestral). Conector `ingestTransparencia` (C3): resolve URL via `dados-gov/client`, faz fetch XLSX com `xlsx` lib, converte datas para `YYYY-QN`, `archiveRaw` bytes, `mapTransparencia` (parser puro) → 2 indicadores (`transparencia:pop-empregada-nacional` + `transparencia:trabalhadores-ap`), upsert em `indicators` + `indicator_values`. Wired em `ingest-indicators.ts` (C4). 11 testes verdes (fixture CSV real, cobertura de BOM, separador, dims, valores concretos). `region_code = "PT"` (nacional); fast-follow: importar subsetor por área governativa para cruzar pessoal↔contratos.
 - **2026-06-04** — **Plano D — DRE (Diário da República).** Tabela `legal_acts` implementada (migração 024). Fonte: dump open-source dre.tretas.org (mirror de dre.pt). Dump JSON (~90 MB comprimido) e SQLite (~1.4 GB comprimido, inclui texto integral). Schema: `dreapp_document` (id, dre_key, doc_type, number, emiting_body, source, date, series, dr_number, part, notes, dre_pdf, in_force, conditional, timestamp) + `dreapp_documenttext` (text). Mapper puro `mapDreAct`: id via `dre_key` (fallback djb2 hash), issuer normalizado de array/string, fullText do campo `text`. Classificação `isRelevantAct`: tipos sempre relevantes (Despacho, Portaria) + keywords de nomeação/exoneração/concurso/designação no sumário. Loader `ingestDre`: incremental (MAX(date)), filtro year >= 2015, archiveRaw para dumps < 500 MB, batches 500. Script `ingest:legal-acts` com `withLock("ingest:legal-acts", 3600)` + `ingestion_runs` + `cacheInvalidateAll`. Fixture de 5 registos reais (3 Despachos nomeação/exoneração, 1 Aviso concurso, 1 Lei). 20 testes verdes (4 repo + 16 mapper/classificação). Nota: uploads.tretas.org usa Cloudflare → dump deve ser descarregado manualmente; usar `DRE_DUMP_PATH` env var.
 - **2026-06-04** — **Plano E — Tribunal de Contas (funcional).** Tabela `audit_reports` tornou-se funcional. O site tcontas.pt foi reestruturado (URL antiga 404); novo fluxo: `Anos.aspx` → lista de anos → `detalhe.aspx?dset=YYYY` (divs `tc-item` com h4 + p + tc-date + tc-info). `parseReports` atualizado: estratégia 1 (tc-item divs, novo); fallback para tabela SharePoint (fixtures legacy) e divs genéricos. `fetchReports` agora itera anos via `extractAvailableYears`. `ingestTC` em `connector.ts`: fetchReports → archiveRaw (HTML de Anos.aspx) → upsertAuditReports; tolerante a falhas. Alias `upsertAuditReports` exposto em `repo/audits.ts`. Script `ingest:audits` (`ingest-audits.ts`, `withLock("ingest:audits", 1800)` + `ingestion_runs` + `cacheInvalidateAll`). 6 novos testes DB round-trip (`audits-ingest.test.ts`). 523 testes verdes. `audit_reports.entity` → chave Nome; `audit_reports.date` → chave Período.
+- **2026-06-04** — **Plano F — Portais Municipais (CKAN/ODS).** Adaptador `sources/municipios-open/` implementado (client + parse + connector). Dois datasets Porto Digital confirmados ao vivo: `porto/atd-presencial-por-area` (procura de atendimento presencial por área × ano, 2017-2022) e `porto/bde-registos-por-assunto` (registos Balcão do Empreendedor por assunto × ano, 2015-2022). Protocolo CKAN via CSV download directo (datastore_search retorna 404 neste portal). Cliente ODS implementado (v2 + v1 fallback) e testado com fixture ODS v1 real; nenhum portal municipal PT ODS estava acessível em 2026-06-04 (placeholder tolerante em `MUNI_DATASETS`). `mapMunicipioDataset` puro (sem IO): id = `municipio:<muni>:<dataset>`, source = `Município:<nome>`, regionCode = município, period + value + category de colunas configuráveis, dims = colunas restantes. `ingestMunicipios` wired em `ingest-indicators.ts` (allSettled + label "Municípios"). 28 testes verdes (fixtures reais); suite total: 551.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
