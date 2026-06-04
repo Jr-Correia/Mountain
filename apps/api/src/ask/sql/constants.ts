@@ -1,0 +1,3 @@
+export const ROW_CAP = Number(process.env.ASK_SQL_ROW_CAP ?? 200);
+export const STATEMENT_TIMEOUT_MS = Number(process.env.ASK_SQL_TIMEOUT_MS ?? 5000);
+export const MAX_PLAN_COST = Number(process.env.ASK_SQL_MAX_COST ?? 5_000_000);
