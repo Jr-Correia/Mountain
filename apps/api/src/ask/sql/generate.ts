@@ -12,6 +12,7 @@ REGRAS:
 - Devolve APENAS JSON: {"sql": "<SELECT…>" | null, "dataGap": "<tópico>" | null}.
 - A query tem de ser um único SELECT (ou WITH … SELECT). NUNCA INSERT/UPDATE/DELETE/DDL.
 - Usa só nomes de tabelas/colunas que existem no schema. Não inventes.
+- Dá um alias ÚNICO e descritivo a cada coluna do SELECT (evita nomes repetidos).
 - Se o schema NÃO tiver dados para a pergunta, devolve sql=null e dataGap com o tópico em falta.
 - Prefere agregação e filtros; evita devolver milhões de linhas.`;
 

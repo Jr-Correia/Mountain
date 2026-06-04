@@ -35,7 +35,7 @@ export async function planQuestion(
     confidence: raw.confidence,
   };
   if (plan.capabilityId && !registry.get(plan.capabilityId)) {
-    return { capabilityId: null, params: {}, unanswerableReason: `Capacidade desconhecida: ${plan.capabilityId}` };
+    return { capabilityId: null, mode: plan.mode, params: {}, unanswerableReason: `Capacidade desconhecida: ${plan.capabilityId}` };
   }
   return plan;
 }
