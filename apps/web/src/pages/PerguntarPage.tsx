@@ -30,11 +30,13 @@ export function PerguntarPage() {
       if (job.status === "done" && job.result) { setResult(job.result); setState("done"); return; }
       let tries = 0;
       const poll = async () => {
-        const j = await getAsk(job.jobId);
-        if (j.status === "done" && j.result) { setResult(j.result); setState("done"); }
-        else if (j.status === "failed") { setErrMsg(j.error ?? "falhou"); setState("error"); }
-        else if (++tries < 60) setTimeout(poll, 1000);
-        else { setErrMsg("demorou demasiado"); setState("error"); }
+        try {
+          const j = await getAsk(job.jobId);
+          if (j.status === "done" && j.result) { setResult(j.result); setState("done"); }
+          else if (j.status === "failed") { setErrMsg(j.error ?? "falhou"); setState("error"); }
+          else if (++tries < 60) setTimeout(poll, 1000);
+          else { setErrMsg("demorou demasiado"); setState("error"); }
+        } catch (e) { setErrMsg(String(e)); setState("error"); }
       };
       setTimeout(poll, 1000);
     } catch (e) { setErrMsg(String(e)); setState("error"); }
