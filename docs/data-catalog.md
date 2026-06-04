@@ -123,6 +123,24 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - `elections` — `id`, `type`, `date`, `results jsonb`, `turnout`, `winner`, `source`.
 - `cases` — catálogo de casos (corrupção/política): `id`, `name`, `summary`, `start_date`, `end_date`, `status`, `tags[]`, `entities[]`, `politicians[]`, `parties[]`, `amount_eur`, `sources jsonb`, `raw`. (Ligações curadas a entidades/pessoas/partidos.)
 
+### `source_files` — Arquivo cru de artefactos descarregados
+- **Linhagem:** qualquer conector/fonte → helper `archiveRaw` (em `apps/api/src/repo/source-files.ts`) → insert. `archiveRaw` escreve o ficheiro em `data/raw/<source>/<YYYY-MM-DD>/<fileName>`, calcula o SHA-256, e regista a linha nesta tabela num passo atómico.
+- **Propósito:** independência de terceiros — garante que podemos re-processar qualquer artefacto localmente sem voltar à fonte original (dump SQLite, CSV, JSON, HTML, etc.).
+- **Migração:** `021_source_files.sql`.
+- **Grão:** um artefacto descarregado (ficheiro).
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | bigserial PK | id sequencial |
+| `source` | text | nome da fonte ("DRE", "dados.gov", "tcontas") |
+| `kind` | text | tipo de artefacto ("dump-sqlite", "csv", "json-api", "html") |
+| `url` | text | URL de onde foi descarregado (nullable) |
+| `fetched_at` | timestamptz | momento do download (default `now()`) |
+| `path` | text | caminho relativo em disco (`data/raw/dre/2026-06-04/dump.sqlite`) |
+| `sha256` | text | hash SHA-256 do conteúdo (deteta duplicados/corrupção) |
+| `bytes` | bigint | tamanho em bytes |
+| `meta` | jsonb | metadados extras (versão, parâmetros, etc.) |
+
 ### Tabelas operacionais (não são dados de domínio)
 - `ingestion_runs` — registo de cada execução de ingestão (`source`, tempos, contagens, `status`, `error`).
 - `ask_jobs` — fila do motor de Pergunta IA (`question`, `question_norm`, `status`, `plan jsonb`, `result jsonb`).
@@ -143,7 +161,6 @@ Recriadas na ingestão; os detetores leem destes em vez de varrer milhões de co
 
 ## 4. Tabelas planeadas (Fase 1 — ver spec de 2026-06-04)
 
-- `source_files` (nova, transversal) — arquivo dos artefactos crus descarregados: `id`, `source`, `kind`, `url`, `fetched_at`, `path`, `sha256`, `bytes`, `meta jsonb`. Garante independência de terceiros.
 - `legal_acts` (nova, DRE) — atos do Diário da República: `id`, `eli` (→ chave ELI), `type`, `number`, `date`, `series`, `issuer` (→ chave Nome/Pessoa em nomeações), `summary`, `full_text`, `url`, `raw`.
 - **Transparência** (emprego/remunerações setor público) → entra em `indicators`/`indicator_values` (region_code = entidade) na Fase 1.
 - **Portais municipais** (orçamento/fornecedores) → entra em `indicators` na Fase 1; fornecedores ligam-se por NIF/Nome a `entities`.
@@ -188,6 +205,7 @@ que estes dão *quem gere*, não o *dono último*.
   poder (partidos/governos/políticos/titulares/mandatos/eleições); casos; parlamento;
   jurisprudência; auditorias TC; indicadores (INE/Eurostat/BPstat); matviews de agregação.
   Definido o Registo de Chaves de Ligação e o backlog de fontes.
+- **2026-06-04** — `source_files` implementada (migração 021) + helper `archiveRaw`: infraestrutura transversal de arquivo cru. Fonte movida da secção "Planeadas" para "Tabelas de ingestão" (secção 2). Diretório `data/raw/` adicionado ao `.gitignore`.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
