@@ -60,7 +60,7 @@ export interface Signal {
   contractor: string | null;
   contractCount: number;
   totalValue: number;
-  contractIds: string[];
+  contractIds?: string[]; // omitido nas listas; carregado on-demand via /signals/contracts
 }
 
 export interface GraphNode {

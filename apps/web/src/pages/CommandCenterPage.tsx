@@ -4,9 +4,9 @@ import { Panel, PageHead, Kpi } from "../components/system/Panel";
 import { HBar } from "../components/system/charts";
 import { SignalRow } from "../components/system/rows";
 import { NetworkGraph } from "../components/viz/NetworkGraph";
-import { buildKpis, topSignals } from "../components/viz/kpis";
-import { signalToRow, signalsByType } from "./centro/signal-vm";
-import { getIngestStatus, getSignals, getSignalSummary, getExploreGraph } from "../api";
+import { buildKpis } from "../components/viz/kpis";
+import { signalToRow, signalsByTypeFromSummary } from "./centro/signal-vm";
+import { getIngestStatus, getSignalSummary, getExploreGraph } from "../api";
 import type { ExploreGraph } from "../api";
 import type { IngestStatus, Signal } from "../types";
 import { num } from "../format";
@@ -24,15 +24,23 @@ export function CommandCenterPage() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getIngestStatus(), getSignals(), getSignalSummary(), getExploreGraph()])
+    // Só os top-7 de severidade alta (filtrados+limitados no servidor) — a
+    // distribuição por tipo e a contagem total vêm do /signals/summary, por isso
+    // o Centro NÃO precisa de carregar os milhares de sinais todos.
+    Promise.all([
+      getIngestStatus(),
+      fetch("/api/signals?severity=alto&limit=7").then((r) => r.json() as Promise<Signal[]>),
+      getSignalSummary(),
+      getExploreGraph(),
+    ])
       .then(([i, s, sm, g]) => { if (!alive) return; setIngest(i); setSignals(s); setSummary(sm); setGraph(g); setLoading(false); })
       .catch(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
 
-  const kpis = ingest ? buildKpis(ingest, signals, summary) : [];
-  const altos = topSignals(signals.filter((s) => s.severity === "alto"), 7);
-  const byType = signalsByType(signals);
+  const kpis = ingest ? buildKpis(ingest, summary) : [];
+  const altos = signals; // já vem filtrado (severidade alta) e limitado (7) do servidor
+  const byType = signalsByTypeFromSummary(summary);
   const maxType = byType[0]?.count ?? 1;
   const goExplore = (qs?: string) => navigate(qs ? `/explorar?${qs}` : "/explorar");
 
