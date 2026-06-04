@@ -86,7 +86,7 @@ export function PerguntarPage() {
         <div style={{ marginTop: 16 }} className="panel"><div className="panel-b" style={{ padding: 14, fontSize: 13, color: "var(--hostile)" }}>Erro: {errMsg}</div></div>
       )}
 
-      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} /></div>}
+      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} onAsk={ask} /></div>}
     </div></div>
   );
 }
