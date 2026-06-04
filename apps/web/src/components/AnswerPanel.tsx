@@ -3,12 +3,23 @@ import { Panel } from "./system/Panel";
 import { VizRenderer } from "./VizRenderer";
 import { SourceList } from "./SourceList";
 
-export function AnswerPanel({ result }: { result: AskResult }) {
+export function AnswerPanel({ result, onAsk }: { result: AskResult; onAsk?: (q: string) => void }) {
+  const sqlSource = result.sources?.find((s) => s.kind === "query");
+  const suggestions = result.suggestions ?? [];
+
   if (result.unanswerable) {
     return (
       <Panel title="Sem resposta" dot={false} bodyStyle={{ padding: 14 }}>
         <p style={{ fontSize: 13, fontWeight: 600, color: "var(--watch)" }}>Ainda não consigo responder a isto.</p>
         <p style={{ marginTop: 4, fontSize: 12, color: "var(--ink-3)" }}>{result.unanswerable.reason}</p>
+        {suggestions.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <p className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)", marginBottom: 6 }}>EXPERIMENTA ANTES:</p>
+            <div className="sugg">
+              {suggestions.map((s) => <button key={s} onClick={() => onAsk?.(s)}>{s}</button>)}
+            </div>
+          </div>
+        )}
       </Panel>
     );
   }
@@ -20,6 +31,12 @@ export function AnswerPanel({ result }: { result: AskResult }) {
         <ul style={{ marginTop: 12, paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 2 }}>
           {result.notes.map((n, i) => <li key={i} className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)" }}>⚠ {n}</li>)}
         </ul>
+      ) : null}
+      {sqlSource?.meta?.sql ? (
+        <details style={{ marginTop: 12 }}>
+          <summary className="mono" style={{ fontSize: 10.5, color: "var(--ink-3)", cursor: "pointer" }}>VER SQL EXECUTADA</summary>
+          <pre className="mono" style={{ marginTop: 6, fontSize: 11, whiteSpace: "pre-wrap", color: "var(--ink-3)", background: "rgba(255,255,255,0.05)", padding: 10, borderRadius: 4 }}>{String(sqlSource.meta.sql)}</pre>
+        </details>
       ) : null}
       <div style={{ marginTop: 12 }}><SourceList sources={result.sources} /></div>
     </Panel>
