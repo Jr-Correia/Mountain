@@ -5,7 +5,7 @@ import { ROW_CAP } from "../../../src/ask/sql/constants";
 test("aceita SELECT e envolve com LIMIT", () => {
   const r = guardSql("SELECT count(*) FROM contracts");
   expect(r.ok).toBe(true);
-  if (r.ok) expect(r.sql).toBe(`SELECT * FROM (SELECT count(*) FROM contracts) _mq LIMIT ${ROW_CAP}`);
+  if (r.ok) expect(r.sql).toBe(`SELECT * FROM (\nSELECT count(*) FROM contracts\n) _mq LIMIT ${ROW_CAP}`);
 });
 
 test("aceita WITH (CTE)", () => {
@@ -30,4 +30,10 @@ test("rejeita palavras proibidas (DML/DDL)", () => {
 
 test("tira ; final e mantém SELECT válido", () => {
   expect(guardSql("SELECT 1 ;").ok).toBe(true);
+});
+
+test("comentário final não engole o LIMIT (wrapper em nova linha)", () => {
+  const r = guardSql("SELECT 1 AS n -- explicação");
+  expect(r.ok).toBe(true);
+  if (r.ok) expect(r.sql.endsWith(`) _mq LIMIT ${ROW_CAP}`)).toBe(true);
 });

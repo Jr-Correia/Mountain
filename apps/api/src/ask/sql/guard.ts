@@ -10,5 +10,5 @@ export function guardSql(raw: string): { ok: true; sql: string } | { ok: false; 
   if (trimmed.includes(";")) return { ok: false, reason: "múltiplos statements não permitidos" };
   if (!/^(select|with)\b/i.test(trimmed)) return { ok: false, reason: "só SELECT/WITH" };
   if (FORBIDDEN.test(trimmed)) return { ok: false, reason: "palavra-chave proibida" };
-  return { ok: true, sql: `SELECT * FROM (${trimmed}) _mq LIMIT ${ROW_CAP}` };
+  return { ok: true, sql: `SELECT * FROM (\n${trimmed}\n) _mq LIMIT ${ROW_CAP}` };
 }
