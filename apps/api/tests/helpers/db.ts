@@ -37,6 +37,10 @@ export async function resetSourceFiles() {
   await sql`TRUNCATE source_files RESTART IDENTITY`;
 }
 
+export async function resetLegalActs() {
+  await sql`TRUNCATE legal_acts`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
