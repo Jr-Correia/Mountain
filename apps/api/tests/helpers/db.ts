@@ -49,6 +49,10 @@ export async function resetEuGrants() {
   await sql`TRUNCATE eu_grants`;
 }
 
+export async function resetCompanyOfficers() {
+  await sql`TRUNCATE company_officers`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
