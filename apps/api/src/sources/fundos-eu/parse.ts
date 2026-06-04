@@ -10,7 +10,7 @@
  * 100% puro — sem rede, sem BD.
  */
 
-import { parseNum } from "../../repo/indicators";
+import { parseNum } from "../../utils/parse-num";
 import type { EuGrant } from "../../repo/eu-grants";
 
 /** Configuração que mapeia nomes de colunas e metadados de programa/fundo. */
