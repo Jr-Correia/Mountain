@@ -50,6 +50,8 @@ signals.get("/", async (c) => {
   const severity = c.req.query("severity");
   const limit = Number(c.req.query("limit") ?? 0);
   let list = severity ? all.filter((s) => s.severity === severity) : all;
+  // ?count=1 → só a contagem (ex.: badge do nav), sem transferir os sinais todos.
+  if (c.req.query("count") === "1") return c.json({ count: list.length });
   if (limit > 0) list = list.slice(0, limit);
   return c.json(list.map(toSignalListItem));
 });

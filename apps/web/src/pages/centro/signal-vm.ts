@@ -30,3 +30,13 @@ export function signalsByType(signals: Signal[]): { type: string; label: string;
     .map(([type, count]) => ({ type, label: signalTypeLabel[type] ?? type, count }))
     .sort((a, b) => b.count - a.count);
 }
+
+/** Distribuição por tipo a partir do /signals/summary (já agregado pelo servidor)
+ *  — evita ter de carregar todos os sinais só para os contar por tipo. */
+export function signalsByTypeFromSummary(
+  summary: { type: string; count: number }[],
+): { type: string; label: string; count: number }[] {
+  return summary
+    .map((r) => ({ type: r.type, label: signalTypeLabel[r.type] ?? r.type, count: r.count }))
+    .sort((a, b) => b.count - a.count);
+}
