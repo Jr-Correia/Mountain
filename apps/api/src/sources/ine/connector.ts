@@ -186,6 +186,80 @@ const INE_BASE =
   "https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&lang=PT&varcd=";
 
 /**
+ * Deriva unidade a partir do título do indicador quando não está no entry.
+ * Procura parênteses no fim do título: "(N.º)", "(%)", "(€)", "(‰)", etc.
+ * Devolve null se não conseguir derivar.
+ */
+export function deriveUnit(title: string): string | null {
+  // Procura o último grupo entre parênteses no título
+  const m = /\(([^)]+)\)\s*$/.exec(title.trim());
+  if (!m) return null;
+  const candidate = m[1].trim();
+  // Aceita apenas unidades razoáveis (curtas, sem espaços internos salvo "/ ")
+  if (candidate.length > 20) return null;
+  return candidate || null;
+}
+
+export interface IngestOneEntry {
+  varcd: string;
+  theme?: string;
+  unit?: string;
+}
+
+/**
+ * Faz fetch, valida, mapeia e faz upsert de UM indicador INE.
+ * Devolve { values: number } com o número de linhas inseridas/actualizadas.
+ * Lança exceção em caso de erro (o caller decide se ignora ou não).
+ */
+export async function ingestOneIne(
+  entry: IngestOneEntry,
+): Promise<{ values: number }> {
+  const url = `${INE_BASE}${entry.varcd}`;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0" },
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} para varcd ${entry.varcd}`);
+  }
+
+  const json = (await res.json()) as unknown[];
+
+  // Validação mínima: array não-vazio com Dados
+  if (
+    !Array.isArray(json) ||
+    json.length === 0 ||
+    typeof json[0] !== "object" ||
+    json[0] == null ||
+    !("Dados" in (json[0] as object))
+  ) {
+    throw new Error(`Resposta inesperada para varcd ${entry.varcd}`);
+  }
+
+  // Se unit não foi fornecida, tentar derivar do título da resposta da API
+  let unit = entry.unit;
+  if (!unit) {
+    const raw0 = json[0] as Record<string, unknown>;
+    const apiTitle = raw0["IndicadorDsg"] != null ? String(raw0["IndicadorDsg"]) : "";
+    unit = deriveUnit(apiTitle) ?? undefined;
+  }
+
+  const ineEntry: IneEntry = {
+    varcd: entry.varcd,
+    theme: entry.theme ?? "geral",
+    unit: unit ?? "",
+  };
+
+  const { indicator, values } = mapIneIndicator(json, ineEntry);
+
+  await upsertIndicator(indicator);
+  const n = await upsertIndicatorValues(values);
+
+  return { values: n };
+}
+
+/**
  * Itera INE_INDICATORS, faz fetch à API INE, valida, mapeia e faz upsert.
  * Erros num indicador individual são logged mas não interrompem os restantes.
  * Devolve { indicators, values } com as contagens totais inseridas/actualizadas.
@@ -196,38 +270,10 @@ export async function ingestINE(): Promise<{ indicators: number; values: number 
 
   for (const entry of INE_INDICATORS) {
     try {
-      const url = `${INE_BASE}${entry.varcd}`;
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0" },
-      });
-
-      if (!res.ok) {
-        console.warn(`[INE] ${entry.varcd} HTTP ${res.status} — ignorado`);
-        continue;
-      }
-
-      const json = (await res.json()) as unknown[];
-
-      // Validação mínima: array não-vazio com Dados
-      if (
-        !Array.isArray(json) ||
-        json.length === 0 ||
-        typeof json[0] !== "object" ||
-        json[0] == null ||
-        !("Dados" in (json[0] as object))
-      ) {
-        console.warn(`[INE] ${entry.varcd} resposta inesperada — ignorado`);
-        continue;
-      }
-
-      const { indicator, values } = mapIneIndicator(json, entry);
-
-      await upsertIndicator(indicator);
-      const n = await upsertIndicatorValues(values);
-
+      const { values } = await ingestOneIne(entry);
       totalIndicators++;
-      totalValues += n;
-      console.log(`[INE] ${entry.varcd} OK — ${n} valores (${indicator.name.slice(0, 60)})`);
+      totalValues += values;
+      console.log(`[INE] ${entry.varcd} OK — ${values} valores`);
     } catch (err) {
       console.warn(`[INE] ${entry.varcd} erro:`, err);
     }

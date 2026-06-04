@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "bun:test";
-import { mapIneIndicator } from "../src/sources/ine/connector";
+import { mapIneIndicator, deriveUnit } from "../src/sources/ine/connector";
 
 // ── fixture mínimo (estrutura real da API INE) ────────────────────────────────
 
@@ -124,5 +124,36 @@ describe("mapIneIndicator", () => {
   it("dims preserva todos os pares dim_N / dim_N_t do ponto", () => {
     const v = values.find((r) => r.regionCode === "1111603" && r.period === "2021")!;
     expect(v.dims).toMatchObject({ dim_3: "28211_2840", dim_3_t: "Furto" });
+  });
+});
+
+describe("deriveUnit", () => {
+  it("extrai N.º de parênteses no fim do título", () => {
+    expect(deriveUnit("Crimes registados (N.º)")).toBe("N.º");
+  });
+
+  it("extrai % de título com percentagem", () => {
+    expect(deriveUnit("Taxa de emprego (%)")).toBe("%");
+  });
+
+  it("extrai € de título com euro", () => {
+    expect(deriveUnit("Despesas das câmaras municipais (€)")).toBe("€");
+  });
+
+  it("extrai ‰ de título com permilagem", () => {
+    expect(deriveUnit("Taxa de criminalidade (‰)")).toBe("‰");
+  });
+
+  it("extrai kg/ hab. de unidade composta", () => {
+    expect(deriveUnit("Consumo humano de carne per capita (kg/ hab.)")).toBe("kg/ hab.");
+  });
+
+  it("devolve null quando não há parênteses", () => {
+    expect(deriveUnit("Indicador sem unidade")).toBeNull();
+  });
+
+  it("devolve null para parênteses no meio do título", () => {
+    // sem parêntese no fim, só no meio
+    expect(deriveUnit("Indicador (meio) sem unidade final")).toBeNull();
   });
 });
