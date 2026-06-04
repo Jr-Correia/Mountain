@@ -51,6 +51,7 @@ export async function upsertIndicatorValues(rows: IndicatorValue[]): Promise<num
     indicator_id: r.indicatorId, region_code: r.regionCode ?? "", region: r.region ?? null,
     period: r.period, period_year: r.periodYear ?? yearOf(r.period), category: r.category ?? "",
     value: r.value,
+    dims: r.dims != null ? sql.json(r.dims as any) : null,
   }));
 
   // Em pedaços para não exceder o limite de parâmetros do Postgres.
@@ -61,7 +62,8 @@ export async function upsertIndicatorValues(rows: IndicatorValue[]): Promise<num
     await sql`
       INSERT INTO indicator_values ${sql(slice)}
       ON CONFLICT (indicator_id, region_code, period, category) DO UPDATE SET
-        region = EXCLUDED.region, period_year = EXCLUDED.period_year, value = EXCLUDED.value`;
+        region = EXCLUDED.region, period_year = EXCLUDED.period_year, value = EXCLUDED.value,
+        dims = EXCLUDED.dims`;
     n += slice.length;
   }
   return n;
