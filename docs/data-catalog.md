@@ -11,7 +11,7 @@
 > no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
 > Convém manter o nível: uma linha por coluna relevante + exemplos reais.
 
-**Última atualização:** 2026-06-04
+**Última atualização:** 2026-06-04 (rev. Plano H)
 **Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
 **Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
 original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
@@ -26,13 +26,13 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 
 | Chave | Onde vive (tabela.coluna) | Formato / normalização | Força |
 |---|---|---|---|
-| **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif` | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
+| **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif`, `company_officers.company_nif` | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
 | **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]` | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
 | **Município** | `municipalities.name` (canónico), `contracts.execution_location` (campo 3), `events.municipality`, `mandates.municipality`, `indicator_values.region` | nome PT; INE usa **geocod** numérico → precisa de crosswalk nome↔geocod | ⭐⭐⭐ (eixo territorial) |
 | **Distrito** | `contracts.execution_location` (campo 2), `events.district` | `execution_location` = "Portugal, <Distrito>, <Município>" | ⭐⭐ |
 | **Código geográfico (geocod)** | `indicator_values.region_code` | INE: país=`PT`, nuts2=1-2 díg., nuts3=3-4, município=≥5 díg. | ⭐⭐ (liga ao município via crosswalk) |
 | **Período / ano** | `indicator_values.period`/`period_year`; datas em `contracts`, `events`, `cases`, `governments`, `mandates`, etc. | ano isolado em `period_year`; datas ISO | ⭐⭐⭐ (eixo temporal — cruza com "quem governava") |
-| **Pessoa (nome)** | `politicians.name`+`aliases[]`, `office_holders.holder`, `mandates.holder`, `cases.politicians[]` | nome PT; `politicians.wikidata_id` é âncora forte | ⭐⭐ (fuzzy + aliases) |
+| **Pessoa (nome)** | `politicians.name`+`aliases[]`, `office_holders.holder`, `mandates.holder`, `cases.politicians[]`, `company_officers.person_name` | nome PT; `politicians.wikidata_id` é âncora forte | ⭐⭐ (fuzzy + aliases) |
 | **Partido (sigla)** | `parties.id`, `governments.parties[]`, `office_holders.party`, `mandates.party`, `elections.results` (chaves), `cases.parties[]`, `parliament_initiatives.author_party` | sigla normalizada (`PS`, `PSD`, `CDS-PP`, `AD`) | ⭐⭐ |
 | **Governo / mandato (poder no tempo)** | `governments.id` ← `office_holders.government_id`; `mandates` (município + intervalo) | intervalo `start_date`..`end_date` (NULL=em funções) | ⭐⭐⭐ ("quem governava quando X aconteceu") |
 | **Contrato** | `contracts.id` ← `contract_amendments.contract_id` | id estável da fonte | ⭐⭐⭐ |
@@ -228,6 +228,60 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 
 **Índices:** `beneficiary_nif`, `municipality`, `programme`.
 
+### `company_officers` — Administradores/Gerentes (substituto legal do RCBE)
+
+- **Linhagem:** publicacoes.mj.pt (IRN/MJ) → POST /Pesquisa.aspx por NIF/NIPC → GET /DetalhePublicacao.aspx → `archiveRaw` (HTML) → `parseAtos` (parser puro) → `upsertCompanyOfficers` → tabela.
+- **Migração:** `026_company_officers.sql`.
+- **Grão:** uma pessoa num cargo de gerência/administração numa empresa, em associação com uma publicação de ato societário.
+- **⚠️ NÃO é o RCBE:** estes são atos societários PÚBLICOS (gerentes/administradores nomeados/cessados). O RCBE (beneficiário efetivo último) foi tornado de acesso restrito por acórdão TJUE 22/11/2022 e eliminado como open data em 10/2025.
+- **Acesso live:** protegido por reCAPTCHA v3 + ASP.NET NoBot. Requer `MJAS_RECAPTCHA_TOKEN` env var (token v3 válido < 2 min) ou proxy Playwright headless. Sem token, conector reporta 0 resultados (tolerante). Schema + parser + conector completos e funcionais.
+- **Script de ingestão:** `ingest:company-officers` (`ingest-company-officers.ts`, `withLock("ingest:company-officers", 3600)` + `ingestion_runs` + `cacheInvalidateAll`). Env var opcional: `LIMIT` (número máximo de NIFs, default 200).
+- **Empresas cobertas:** top-N adjudicatários com NIF em `entities` ordenados por `as_contractor_value` (as empresas com mais contratos públicos).
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `atos:<sha256_32hex>` — hash(nif\|person\|actType\|startDate) |
+| `company_nif` | text | NIPC/NIF da empresa (9 dígitos) → **chave NIF** |
+| `company_name` | text | designação social ("TECH SOLUTIONS UNIPESSOAL LDA") |
+| `person_name` | text | nome da pessoa ("MARIA FERNANDA COSTA RODRIGUES") → **chave Pessoa** |
+| `role` | text | cargo: `"gerente"` \| `"administrador"` \| `"presidente"` \| `"vogal"` \| … |
+| `act_type` | text | tipo de ato: `"Nomeação"` \| `"Cessação"` \| `"Alteração de gerência"` \| … |
+| `start_date` | date | data do ato (extraída do texto ou fallback: data de publicação) |
+| `end_date` | date | data de cessação (quando aplicável; normalmente `null` em nomeações) |
+| `publication_id` | text | `lngIdPublicacao` na fonte (ex: `"7234501"`) |
+| `url` | text | URL direta da publicação |
+| `raw` | jsonb | payload original cru (texto completo do ato + metadados) |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `company_nif` (B-tree), `person_name` GIN pg_trgm, `role` (B-tree).
+
+**Chaves de ligação:**
+- `company_nif` ↔ `entities.nif`, `contracts.contractor_nif`, `contracts.contracting_authority_nif`, `eu_grants.beneficiary_nif` → **empresa com contratos + gerente = rede de poder empresarial**
+- `person_name` ↔ `office_holders.holder`, `politicians.name`, `mandates.holder` — fuzzy pg_trgm (`%`) → **político que também é gerente = conflito de interesse**
+- `start_date` / `end_date` ↔ datas de contratos/mandatos/governos → **quem geriu a empresa quando o contrato foi assinado**
+
+**Casos de uso anti-corrupção:**
+```sql
+-- Gerentes de empresas adjudicatárias que também são titulares de cargo público
+SELECT co.person_name, co.company_name, co.company_nif, oh.office, oh.organization
+FROM company_officers co
+JOIN office_holders oh ON oh.holder % co.person_name  -- pg_trgm fuzzy
+WHERE co.role IN ('gerente','administrador');
+
+-- Empresas com subsídio PRR cujos gerentes têm cargos públicos
+SELECT g.beneficiary_name, g.approved_amount, co.person_name, oh.office
+FROM eu_grants g
+JOIN company_officers co ON co.company_nif = g.beneficiary_nif
+JOIN office_holders oh ON oh.holder % co.person_name;
+
+-- Rede gerente: pessoa que gere múltiplas empresas adjudicatárias
+SELECT person_name, count(*) AS n_empresas, sum(e.as_contractor_value) AS total_contratos
+FROM company_officers co
+JOIN entities e ON e.nif = co.company_nif
+GROUP BY person_name HAVING count(*) > 1
+ORDER BY total_contratos DESC;
+```
+
 ### Tabelas de referência / poder
 - `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
 - `parties` — `id` (sigla), `name`, `founded`, `spectrum`, `color`.
@@ -309,7 +363,7 @@ Recriadas na ingestão; os detetores leem destes em vez de varrer milhões de co
 - **Transparência** (emprego/remunerações setor público) → entra em `indicators`/`indicator_values` (region_code = entidade) na Fase 1.
 - **Portais municipais** (orçamento/fornecedores) → entra em `indicators` na Fase 1; fornecedores ligam-se por NIF/Nome a `entities`.
 - ~~`eu_grants`~~ — **implementada** (migração 025, ver secção 2).
-- `company_officers` (nova, Atos Societários — substituto legal do RCBE) — quem **gere** a empresa (não UBO): `id`, `company_nif` (→ chave NIF), `company_name`, `person_name` (→ chave Pessoa), `role` (gerente/administrador), `act_type`, `start_date`, `end_date`, `publication_id`, `url`, `raw`. **Rede "quem gere quem"; liga a `entities`/`contracts`/`office_holders`.**
+- ~~`company_officers`~~ — **implementada** (migração 026, ver secção 2). Atos Societários públicos (gerentes/administradores); schema + parser + conector funcionais; acesso live requer `MJAS_RECAPTCHA_TOKEN` (reCAPTCHA v3 protege a pesquisa).
 
 ---
 
@@ -356,6 +410,7 @@ que estes dão *quem gere*, não o *dono último*.
 - **2026-06-04** — **Plano E — Tribunal de Contas (funcional).** Tabela `audit_reports` tornou-se funcional. O site tcontas.pt foi reestruturado (URL antiga 404); novo fluxo: `Anos.aspx` → lista de anos → `detalhe.aspx?dset=YYYY` (divs `tc-item` com h4 + p + tc-date + tc-info). `parseReports` atualizado: estratégia 1 (tc-item divs, novo); fallback para tabela SharePoint (fixtures legacy) e divs genéricos. `fetchReports` agora itera anos via `extractAvailableYears`. `ingestTC` em `connector.ts`: fetchReports → archiveRaw (HTML de Anos.aspx) → upsertAuditReports; tolerante a falhas. Alias `upsertAuditReports` exposto em `repo/audits.ts`. Script `ingest:audits` (`ingest-audits.ts`, `withLock("ingest:audits", 1800)` + `ingestion_runs` + `cacheInvalidateAll`). 6 novos testes DB round-trip (`audits-ingest.test.ts`). 523 testes verdes. `audit_reports.entity` → chave Nome; `audit_reports.date` → chave Período.
 - **2026-06-04** — **Plano F — Portais Municipais (CKAN/ODS).** Adaptador `sources/municipios-open/` implementado (client + parse + connector). Dois datasets Porto Digital confirmados ao vivo: `porto/atd-presencial-por-area` (procura de atendimento presencial por área × ano, 2017-2022) e `porto/bde-registos-por-assunto` (registos Balcão do Empreendedor por assunto × ano, 2015-2022). Protocolo CKAN via CSV download directo (datastore_search retorna 404 neste portal). Cliente ODS implementado (v2 + v1 fallback) e testado com fixture ODS v1 real; nenhum portal municipal PT ODS estava acessível em 2026-06-04 (placeholder tolerante em `MUNI_DATASETS`). `mapMunicipioDataset` puro (sem IO): id = `municipio:<muni>:<dataset>`, source = `Município:<nome>`, regionCode = município, period + value + category de colunas configuráveis, dims = colunas restantes. `ingestMunicipios` wired em `ingest-indicators.ts` (allSettled + label "Municípios"). 28 testes verdes (fixtures reais); suite total: 551.
 - **2026-06-04** — **Plano G — Fundos Europeus (PRR).** Tabela `eu_grants` implementada (migração 025). Fonte: Dataset "Estrutura de Missão PRR — Entidades" (dados.gov.pt, slug `dataset-estrutura-de-missao-prr-entidades-1`), XLSX ~40 MB, ~760k linhas, colunas: `nif_entidade`, `ds_entidade`, `cd_projeto`, `valor_contratado`, `valor_pago`, `localizacao_sede`, `papel_entidade`. NIF normalizado para 9 dígitos (strip não-dígitos, null se ≠ 9). Id estável: `prr:<cd_projeto>:<nif>:<município>`. `programme="PRR"`, `fund="RRF"` fixos; `region`/`start_date`/`end_date` null (fast-follow: dataset Projetos via join `cd_projeto`). Conector `ingestFundosEu`: resolve URL via `dados-gov/client`, fetch XLSX, `archiveRaw`, `xlsx.utils.sheet_to_json`, `mapEuGrant` por linha, `upsertEuGrants` (bulk 1000, ON CONFLICT DO UPDATE). Script `ingest:eu-grants` (`ingest-eu-grants.ts`, `withLock("ingest:eu-grants", 3600)` + `ingestion_runs` + `cacheInvalidateAll`). 24 testes verdes (6 repo round-trip + 18 mapper puro). **Chave anti-corrupção principal:** `eu_grants.beneficiary_nif` ↔ `contracts.contractor_nif` (empresa recebe subsídio PRR E tem contratos públicos = lead forte).
+- **2026-06-04** — **Plano H — Atos Societários (company_officers).** Tabela `company_officers` implementada (migração 026). Fonte: publicacoes.mj.pt (IRN/MJ) — atos de registo comercial por NIF/NIPC. Parser puro `parseAtos` extrai person_name, role (gerente/administrador/…), actType (Nomeação/Cessação/Alteração…), startDate da expressão "Data do ato: DD/MM/YYYY" no texto do ato; id estável = `atos:<sha256_32hex>(nif|person|actType|startDate)`. `upsertCompanyOfficers` (bulk 500, ON CONFLICT DO UPDATE). Índice GIN pg_trgm em `person_name` para fuzzy join a `office_holders`/`politicians`. Script `ingest:company-officers` (`withLock("ingest:company-officers",3600)` + `ingestion_runs`). 22 testes parser + 7 testes repo (29 novos), 604 total verdes. **Limitação de acesso documentada:** publicacoes.mj.pt protege /Pesquisa.aspx com Google reCAPTCHA v3 + ASP.NET NoBot; sem token o conector reporta 0 results (tolerante); solver NoBot usa parser aritmético seguro (sem eval). Requer `MJAS_RECAPTCHA_TOKEN` env var ou proxy headless. Chave anti-corrupção principal: `company_nif` ↔ `entities.nif`/`contracts.contractor_nif`; `person_name` ↔ `office_holders.holder` (pg_trgm).
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
