@@ -164,6 +164,35 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 | `bytes` | bigint | tamanho em bytes |
 | `meta` | jsonb | metadados extras (versão, parâmetros, etc.) |
 
+### `legal_acts` — Atos do Diário da República (DRE)
+- **Linhagem:** dre.tretas.org (mirror open-source do DRE oficial) → dump JSON/SQLite comprimido em bzip2 → `archiveRaw` → `mapDreAct` → `upsertLegalActs` → tabela.
+- **Nota de proveniência:** terceiro (Helder Guerreiro / José Lopes, gitlab.com/hgg/dre). O dump é arquivado localmente em `data/raw/dre-tretas/` para independência de terceiros. O site oficial (dre.pt / diariodarepublica.pt) não disponibiliza dump open-data equivalente.
+- **Migração:** `024_legal_acts.sql`.
+- **Grão:** um ato publicado no Diário da República.
+- **Filtro de ingestão:** tipos relevantes (Despacho, Portaria) ou sumário contendo nomeação/exoneração/concurso/designação; date.year >= 2015.
+- **Chaves de ligação:**
+  - `eli` ↔ URL ELI da norma (ligação cruzada entre atos)
+  - `issuer` ↔ `entities.name`, `office_holders.holder` (quem emitiu o ato → liga a pessoa/organismo)
+  - `date` ↔ `mandates.start_date/end_date`, `contracts.publication_date` (período)
+  - `raw.emiting_body[]` → nome do ministério/organismo → liga a `contracts.contracting_authority`
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `dre_key` nativo ("20240102@s1") ou hash djb2 de type+number+date |
+| `eli` | text | URI ELI da norma (quando disponível) |
+| `type` | text | tipo do ato ("Despacho", "Portaria", "Aviso", "Lei", …) |
+| `number` | text | número do ato ("15/2024") |
+| `date` | date | data de publicação → chave Período |
+| `series` | text | série do DR ("1", "2", "3") |
+| `issuer` | text | corpo emitente ("Ministério da Saúde; Gabinete do Ministro") → chave Nome/Pessoa |
+| `summary` | text | sumário (`notes`) do ato — contém nomes de nomeados/exonerados |
+| `full_text` | text | texto integral (quando presente no dump SQLite) |
+| `url` | text | URL do PDF oficial |
+| `raw` | jsonb | payload original cru do dump |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `date`, `type`, `eli`, GIN `to_tsvector('portuguese', summary||issuer)`.
+
 ### Tabelas operacionais (não são dados de domínio)
 - `ingestion_runs` — registo de cada execução de ingestão (`source`, tempos, contagens, `status`, `error`).
 - `ask_jobs` — fila do motor de Pergunta IA (`question`, `question_norm`, `status`, `plan jsonb`, `result jsonb`).
@@ -184,7 +213,7 @@ Recriadas na ingestão; os detetores leem destes em vez de varrer milhões de co
 
 ## 4. Tabelas planeadas (Fase 1 — ver spec de 2026-06-04)
 
-- `legal_acts` (nova, DRE) — atos do Diário da República: `id`, `eli` (→ chave ELI), `type`, `number`, `date`, `series`, `issuer` (→ chave Nome/Pessoa em nomeações), `summary`, `full_text`, `url`, `raw`.
+- ~~`legal_acts`~~ — **implementada** (migração 024, ver secção 2).
 - **Transparência** (emprego/remunerações setor público) → entra em `indicators`/`indicator_values` (region_code = entidade) na Fase 1.
 - **Portais municipais** (orçamento/fornecedores) → entra em `indicators` na Fase 1; fornecedores ligam-se por NIF/Nome a `entities`.
 - `eu_grants` (nova, Fundos EU/PRR) — subsídios/operações financiadas: `id`, `programme` (PRR/PT2020/PT2030), `fund`, `beneficiary_name`, `beneficiary_nif` (→ chave NIF), `operation_title`, `approved_amount`, `paid_amount`, `municipality` (→ chave Município), `region`, `start_date`, `end_date`, `status`, `url`, `raw`. **Cruza com `contracts` por NIF (contrato + subsídio = lead).**
@@ -231,6 +260,7 @@ que estes dão *quem gere*, não o *dono último*.
 - **2026-06-04** — `source_files` implementada (migração 021) + helper `archiveRaw`: infraestrutura transversal de arquivo cru. Fonte movida da secção "Planeadas" para "Tabelas de ingestão" (secção 2). Diretório `data/raw/` adicionado ao `.gitignore`.
 - **2026-06-04** — **dims jsonb + expansão INE finanças/social.** Migração 022 adiciona coluna `indicator_values.dims jsonb`: o mapper INE (`mapIneIndicator`) passa a recolher TODAS as chaves `dim*` de cada ponto (dim_1/dim_1_t, dim_2/dim_2_t, …) em vez de colapsar apenas a mais granular em `category`. `upsertIndicatorValues` persiste `dims` via `sql.json`. `INE_INDICATORS` expandido de 25 para 34 indicadores validados ao vivo: 5 de finanças autárquicas (relação receitas/despesas correntes %, receitas op. não financeiras/hab, dívida/hab, dívida por natureza, proporção impostos nas receitas) + 4 de proteção social (beneficiários RSI N.º, RSI ‰/1000 hab, valor RSI €, beneficiários subsídio desemprego N.º). Nota: pessoal ao serviço das autarquias não foi encontrado via `pindica.jsp` — DGAEP publica estes dados em PDF/SIEP, não como série aberta INE.
 - **2026-06-04** — **Plano C — Portal da Transparência (emprego público).** Adicionada fonte DGAEP via dados.gov.pt CKAN. Dataset `evolucao-do-numero-de-trabalhadores-na-administracao-publica` (XLSX trimestral). Conector `ingestTransparencia` (C3): resolve URL via `dados-gov/client`, faz fetch XLSX com `xlsx` lib, converte datas para `YYYY-QN`, `archiveRaw` bytes, `mapTransparencia` (parser puro) → 2 indicadores (`transparencia:pop-empregada-nacional` + `transparencia:trabalhadores-ap`), upsert em `indicators` + `indicator_values`. Wired em `ingest-indicators.ts` (C4). 11 testes verdes (fixture CSV real, cobertura de BOM, separador, dims, valores concretos). `region_code = "PT"` (nacional); fast-follow: importar subsetor por área governativa para cruzar pessoal↔contratos.
+- **2026-06-04** — **Plano D — DRE (Diário da República).** Tabela `legal_acts` implementada (migração 024). Fonte: dump open-source dre.tretas.org (mirror de dre.pt). Dump JSON (~90 MB comprimido) e SQLite (~1.4 GB comprimido, inclui texto integral). Schema: `dreapp_document` (id, dre_key, doc_type, number, emiting_body, source, date, series, dr_number, part, notes, dre_pdf, in_force, conditional, timestamp) + `dreapp_documenttext` (text). Mapper puro `mapDreAct`: id via `dre_key` (fallback djb2 hash), issuer normalizado de array/string, fullText do campo `text`. Classificação `isRelevantAct`: tipos sempre relevantes (Despacho, Portaria) + keywords de nomeação/exoneração/concurso/designação no sumário. Loader `ingestDre`: incremental (MAX(date)), filtro year >= 2015, archiveRaw para dumps < 500 MB, batches 500. Script `ingest:legal-acts` com `withLock("ingest:legal-acts", 3600)` + `ingestion_runs` + `cacheInvalidateAll`. Fixture de 5 registos reais (3 Despachos nomeação/exoneração, 1 Aviso concurso, 1 Lei). 20 testes verdes (4 repo + 16 mapper/classificação). Nota: uploads.tretas.org usa Cloudflare → dump deve ser descarregado manualmente; usar `DRE_DUMP_PATH` env var.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru

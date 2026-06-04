@@ -12,6 +12,7 @@
     "ingest:amendments": "bun run apps/api/src/ingest-amendments.ts",
     "ingest:announcements": "bun run apps/api/src/ingest-announcements.ts",
     "ingest:indicators": "bun run apps/api/src/ingest-indicators.ts",
+    "ingest:legal-acts": "bun run apps/api/src/ingest-legal-acts.ts",
     "web:dev": "bun run --cwd apps/web dev",
     "scheduler": "bun run apps/api/src/realtime/scheduler.ts",
     "test": "bun test apps/api"
