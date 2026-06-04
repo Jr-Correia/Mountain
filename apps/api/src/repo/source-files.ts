@@ -10,7 +10,11 @@ function slug(s: string): string {
 }
 
 function safeName(name: string): string {
-  return name.replace(/[\/\\]/g, "").replace(/\.\.+/g, "");
+  return name
+    .replace(/[\/\\]/g, "")     // remove separadores de caminho
+    .replace(/\.\.+/g, "")       // colapsa '..'
+    .replace(/[^\w.\-]/g, "_")  // só [A-Za-z0-9_], ponto e hífen; resto → '_'
+    .slice(0, 200);              // limite de comprimento
 }
 
 /** Caminho relativo determinístico onde um artefacto cru é gravado. Puro. */
@@ -44,10 +48,15 @@ export async function recordSourceFile(r: SourceFileRow): Promise<number> {
   return Number(row.id);
 }
 
-export async function listSourceFiles(source: string) {
+export interface SourceFileRecord extends SourceFileRow {
+  id: number;
+  fetched_at: string;
+}
+
+export async function listSourceFiles(source: string): Promise<SourceFileRecord[]> {
   return sql`
     SELECT id, source, kind, url, fetched_at, path, sha256, bytes, meta
-    FROM source_files WHERE source = ${source} ORDER BY fetched_at DESC, id DESC`;
+    FROM source_files WHERE source = ${source} ORDER BY fetched_at DESC, id DESC` as unknown as Promise<SourceFileRecord[]>;
 }
 
 export interface ArchiveInput {
@@ -66,8 +75,7 @@ export async function archiveRaw(
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   const path = sourceFilePath(input.source, input.fileName, now);
   const sha256 = createHash("sha256").update(buf).digest("hex");
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, buf);
+  // Regista em BD ANTES de escrever no disco: uma falha de BD não deixa ficheiro órfão.
   const id = await recordSourceFile({
     source: input.source,
     kind: input.kind,
@@ -77,5 +85,7 @@ export async function archiveRaw(
     bytes: buf.length,
     meta: input.meta ?? null,
   });
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, buf);
   return { id, path, sha256 };
 }
