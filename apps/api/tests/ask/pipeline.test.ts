@@ -3,6 +3,7 @@ import { CapabilityRegistry } from "../../src/ask/registry";
 import { FakeLlm } from "../../src/ask/llm";
 import { answerQuestion } from "../../src/ask/pipeline";
 import { fakeCap } from "./_helpers";
+import { sql } from "../../src/db/client";
 
 test("answerQuestion produz um AskResult completo", async () => {
   const reg = new CapabilityRegistry(); reg.register(fakeCap);
@@ -33,4 +34,14 @@ test("answerQuestion degrada para unanswerable quando os params são inválidos 
   expect(res.capabilityId).toBe("teste");
   expect(res.unanswerable?.reason).toBeTruthy();
   expect(res.summary).toBeNull();
+});
+
+test("mode=generic corre a consulta livre e devolve resultado com fonte query", async () => {
+  await sql`TRUNCATE contracts`;
+  await sql`INSERT INTO contracts (id, source, raw, value_eur) VALUES ('c1','t','{}',10),('c2','t','{}',20)`;
+  const llm = new FakeLlm({ complete: { capabilityId: null, mode: "generic", sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null } });
+  const reg = new CapabilityRegistry();
+  const r = await answerQuestion("quantos contratos?", reg, llm);
+  expect(r.capabilityId).toBe("consulta_livre");
+  expect(r.sources.some((s) => s.kind === "query")).toBe(true);
 });

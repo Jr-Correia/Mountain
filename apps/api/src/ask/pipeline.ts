@@ -4,6 +4,9 @@ import type { AskResult } from "./types";
 import { planQuestion } from "./planner";
 import { executePlan } from "./executor";
 import { narrate } from "./narrator";
+import { answerFreeQuery, AskDataGapError } from "./sql/free-query";
+import { buildSchemaCatalog } from "./sql/schema-catalog";
+import { getSqlRo } from "./runtime";
 
 /** AskResult de "não consigo responder" (sem dados, com razão e nota). */
 function unanswerable(
@@ -26,6 +29,21 @@ export async function answerQuestion(
   llm: LlmClient,
 ): Promise<AskResult> {
   const plan = await planQuestion(question, registry, llm);
+
+  if (plan.mode === "generic" && !plan.capabilityId) {
+    const roSql = getSqlRo();
+    const catalogText = await buildSchemaCatalog(roSql);
+    try {
+      const result = await answerFreeQuery({ question, llm, sql: roSql, catalogText });
+      const { narrative } = await narrate({ question, summary: result.summary, llm });
+      return { question, capabilityId: "consulta_livre", summary: result.summary, sources: result.sources, viz: result.viz, narrative, notes: result.notes ?? [] };
+    } catch (err) {
+      if (err instanceof AskDataGapError) {
+        return unanswerable(question, null, `Não temos dados sobre ${err.topic}.`, "Sem fonte para este tópico — candidato a nova fonte de dados.");
+      }
+      throw err;
+    }
+  }
 
   if (!plan.capabilityId) {
     return unanswerable(
