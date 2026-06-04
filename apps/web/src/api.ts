@@ -213,6 +213,7 @@ export interface AskResult {
   question: string; narrative: string; capabilityId: string | null;
   summary: unknown; sources: AskSource[]; viz: AskViz; notes?: string[];
   unanswerable?: { reason: string };
+  suggestions?: string[];
 }
 export interface AskJobResponse {
   jobId: string; status: "pending" | "running" | "done" | "failed";
