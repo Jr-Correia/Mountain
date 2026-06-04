@@ -1,0 +1,195 @@
+# Catálogo de Dados da Mountain (dicionário + linhagem + chaves de ligação)
+
+> **Para que serve este ficheiro.** É um documento **vivo** que descreve, para cada tabela:
+> que colunas tem, o que se encontra em cada uma, **de onde veio** (fonte), **como foi
+> transformada** e **como ficou**, e — o mais importante — **as chaves de ligação** que
+> permitem cruzar dados entre fontes. Destina-se a ser lido por uma **IA em loop** que
+> procura o máximo de correspondências lógicas entre datasets (deteção de leads).
+>
+> **Regra de manutenção (obrigatória):** sempre que se adicionam dados ou fontes novas,
+> **atualizar este ficheiro na mesma alteração** — nova secção de tabela, novas chaves
+> no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
+> Convém manter o nível: uma linha por coluna relevante + exemplos reais.
+
+**Última atualização:** 2026-06-04
+**Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
+**Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
+original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
+re-processar sem voltar à fonte (princípio: independência de terceiros).
+
+---
+
+## 1. Registo de Chaves de Ligação (o núcleo para a IA de correspondências)
+
+Estas são as "juntas" pelas quais se cruzam fontes. Cada chave lista onde vive e como
+normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chaves.**
+
+| Chave | Onde vive (tabela.coluna) | Formato / normalização | Força |
+|---|---|---|---|
+| **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif` | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
+| **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]` | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
+| **Município** | `municipalities.name` (canónico), `contracts.execution_location` (campo 3), `events.municipality`, `mandates.municipality`, `indicator_values.region` | nome PT; INE usa **geocod** numérico → precisa de crosswalk nome↔geocod | ⭐⭐⭐ (eixo territorial) |
+| **Distrito** | `contracts.execution_location` (campo 2), `events.district` | `execution_location` = "Portugal, <Distrito>, <Município>" | ⭐⭐ |
+| **Código geográfico (geocod)** | `indicator_values.region_code` | INE: país=`PT`, nuts2=1-2 díg., nuts3=3-4, município=≥5 díg. | ⭐⭐ (liga ao município via crosswalk) |
+| **Período / ano** | `indicator_values.period`/`period_year`; datas em `contracts`, `events`, `cases`, `governments`, `mandates`, etc. | ano isolado em `period_year`; datas ISO | ⭐⭐⭐ (eixo temporal — cruza com "quem governava") |
+| **Pessoa (nome)** | `politicians.name`+`aliases[]`, `office_holders.holder`, `mandates.holder`, `cases.politicians[]` | nome PT; `politicians.wikidata_id` é âncora forte | ⭐⭐ (fuzzy + aliases) |
+| **Partido (sigla)** | `parties.id`, `governments.parties[]`, `office_holders.party`, `mandates.party`, `elections.results` (chaves), `cases.parties[]`, `parliament_initiatives.author_party` | sigla normalizada (`PS`, `PSD`, `CDS-PP`, `AD`) | ⭐⭐ |
+| **Governo / mandato (poder no tempo)** | `governments.id` ← `office_holders.government_id`; `mandates` (município + intervalo) | intervalo `start_date`..`end_date` (NULL=em funções) | ⭐⭐⭐ ("quem governava quando X aconteceu") |
+| **Contrato** | `contracts.id` ← `contract_amendments.contract_id` | id estável da fonte | ⭐⭐⭐ |
+| **Nº de anúncio** | `announcements.n_anuncio` ↔ `contracts` (via `raw.nAnuncio`) | liga anúncio→contrato | ⭐⭐ |
+| **CPV** | `contracts.cpv`, `mv_authority_cpv` | código CPV de categoria de aquisição | ⭐ |
+
+> **Ativo a construir (alto valor):** um **crosswalk Município ↔ geocod INE ↔ distrito**,
+> porque destrava o cruzamento entre indicadores (geocod) e contratos/eventos (nome/distrito).
+
+---
+
+## 2. Tabelas de ingestão (dados primários copiados para a nossa DB)
+
+### `contracts` — Contratos públicos
+- **Linhagem:** BASE.gov/IMPIC → dados.gov.pt → `sources/base-gov` + `sources/dados-gov/contracts` → upsert.
+- **Grão:** um contrato público.
+- **Volume:** ordem dos milhões de linhas.
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | id do contrato na fonte |
+| `source` | text | origem ("BASE"/"dados.gov") |
+| `publication_date` | date | data de publicação |
+| `signing_date` | date | data de assinatura |
+| `adjudication_date` | date | data da decisão de adjudicação (promovida do `raw`) |
+| `contract_type` | text | tipo de contrato |
+| `procedure_type` | text | procedimento ("Ajuste Direto", "Concurso público"…) — sinal de risco |
+| `contracting_authority` | text | **adjudicante** (entidade pública) → chave Nome |
+| `contracting_authority_nif` | text | NIF do adjudicante → chave NIF |
+| `contractor` | text | **adjudicatário** (fornecedor) → chave Nome |
+| `contractor_nif` | text | NIF do adjudicatário → chave NIF |
+| `object_description` | text | objeto do contrato (texto, indexado FTS pt) |
+| `cpv` | text | código CPV → chave CPV |
+| `value_eur` | numeric | valor (€) |
+| `final_value_eur` | numeric | valor final após modificações |
+| `price_change_reason` | text | fundamento da alteração de preço |
+| `execution_location` | text | "Portugal, <Distrito>, <Município>" → chaves Distrito/Município |
+| `raw` | jsonb | payload original cru |
+| `ingested_at` | timestamptz | quando foi ingerido |
+
+### `contract_amendments` — Modificações contratuais (aditamentos)
+- **Linhagem:** Portal BASE/IMPIC → upsert. **Grão:** uma alteração a um contrato.
+- **Liga a:** `contracts.id` via `contract_id`.
+- Colunas: `id`, `contract_id`, `reason` (fundamento legal), `act_type`, `amendment_date`, `publication_date`, `altered_price`, `execution_deadline` (dias), `year`, `raw`, `ingested_at`.
+
+### `announcements` — Anúncios de procedimento
+- **Linhagem:** Portal BASE/IMPIC → upsert. **Grão:** um anúncio.
+- **Valor:** traz `submission_deadline_days` (PrazoPropostas) — indicador de "janela curta" (Fazekas).
+- **Liga a:** contratos via `n_anuncio` (no `raw.nAnuncio`); entidade via `entity_nif`.
+- Colunas: `id`, `n_anuncio`, `entity_nif`, `entity_name`, `description`, `type_act`, `procedure_model`, `base_price`, `submission_deadline_days`, `publication_date`, `deadline_date`, `year`, `url`, `raw`, `ingested_at`.
+
+### `entities` — Entidades (adjudicantes + adjudicatários, agregados)
+- **Linhagem:** derivada da ingestão de contratos + dados.gov entities. **Grão:** uma entidade (por id/NIF).
+- Colunas: `id`, `nif` (→ chave NIF), `name` (→ chave Nome), `country_code`, `country`, `num_contracts`, `as_contractor_count`, `as_contractor_value`, `as_authority_count`, `as_authority_value`, `source`, `raw`, `ingested_at`.
+- Índices: `pg_trgm` em `name`, prefixo em `nif` — pesquisa rápida de ~200k+ entidades.
+
+### `events` — Eventos / catástrofes (tempo real + histórico)
+- **Linhagem:** IPMA (sísmica, avisos), GDACS, Fogos, notícias → `realtime/sources/*` → upsert. Históricos curados (seed).
+- **Grão:** um evento. Distinção `historic` (curado) vs tempo real.
+- Colunas: `id`, `source`, `type`, `title`, `description`, `severity`, `lat`, `lng`, `region`, `occurred_at`, `url`, `raw`, `ingested_at`, `historic`, `metric_value`, `metric_unit`, `municipality` (→ chave Município), `district` (→ chave Distrito).
+
+### `parliament_initiatives` — Iniciativas legislativas (AR)
+- **Linhagem:** dados abertos do Parlamento → `sources/parlamento/initiatives` → upsert.
+- Colunas: `id`, `legislature`, `number`, `type`, `title`, `author_party` (→ chave Partido), `authors[]` (→ chave Pessoa), `submitted_at`, `status`, `url`, `raw`, `ingested_at`.
+
+### `jurisprudence` — Jurisprudência (acórdãos)
+- **Linhagem:** tribunais superiores (ex. DGSI) → upsert. Foco em corrupção/peculato/prevaricação.
+- Colunas: `id`, `court` (STJ/TRL/…), `process_num`, `date`, `descriptors[]`, `crime_tags[]`, `summary`, `url`, `raw`, `ingested_at`.
+
+### `audit_reports` — Relatórios/auditorias do Tribunal de Contas
+- **Linhagem:** tcontas.pt (scraping HTML) → `sources/tribunal-contas/reports` → upsert. ⚠️ Sem API; estado a tornar funcional na Fase 1.
+- **Liga a:** entidade auditada via `entity` (→ chave Nome).
+- Colunas: `id`, `title`, `report_num`, `date`, `entity`, `category`, `summary`, `url`, `raw`, `ingested_at`.
+
+### `indicators` + `indicator_values` — Séries estatísticas (backbone genérico)
+- **Linhagem:** INE (API JSON `pindica`), Eurostat, BPstat → `sources/{ine,eurostat,bpstat}/connector` → upsert. **Qualquer série mapeia para aqui.**
+- `indicators` (1 linha por indicador): `id` ("ine:0008074"), `source`, `code`, `name`, `theme`, `unit`, `geo_level`, `periodicity`, `source_url`, `last_period`, `meta jsonb`, `updated_at`.
+- `indicator_values` (1 linha por observação): `indicator_id` (FK), `region_code` (→ chave geocod), `region`, `period`, `period_year`, `category` (dimensão extra), `value`. PK = (indicator_id, region_code, period, category).
+- ⚠️ **Limitação atual:** o mapper INE colapsa dimensões em `category` (perde info multi-dimensão). Fase 1 vai preservar todas as dimensões.
+
+### Tabelas de referência / poder
+- `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
+- `parties` — `id` (sigla), `name`, `founded`, `spectrum`, `color`.
+- `governments` — `id`, `number`, `name`, `start_date`, `end_date`, `pm`, `parties[]`, `notes`, `source`. ("Quem governava o país quando.")
+- `politicians` — `id`, `name`, `aliases[]`, `birth_date`, `main_party`, `wikidata_id`.
+- `office_holders` — `id`, `holder`, `office`, `organization`, `party`, `start_date`, `end_date`, `government_id` (→ `governments.id`), `source`.
+- `mandates` — `id`, `municipality`, `holder`, `party`, `start_date`, `end_date`, `source`. ("Quem presidia à câmara quando.")
+- `elections` — `id`, `type`, `date`, `results jsonb`, `turnout`, `winner`, `source`.
+- `cases` — catálogo de casos (corrupção/política): `id`, `name`, `summary`, `start_date`, `end_date`, `status`, `tags[]`, `entities[]`, `politicians[]`, `parties[]`, `amount_eur`, `sources jsonb`, `raw`. (Ligações curadas a entidades/pessoas/partidos.)
+
+### Tabelas operacionais (não são dados de domínio)
+- `ingestion_runs` — registo de cada execução de ingestão (`source`, tempos, contagens, `status`, `error`).
+- `ask_jobs` — fila do motor de Pergunta IA (`question`, `question_norm`, `status`, `plan jsonb`, `result jsonb`).
+- `_migrations` — controlo de migrações aplicadas.
+
+---
+
+## 3. Camada derivada (materialized views — agregados para escala)
+
+Recriadas na ingestão; os detetores leem destes em vez de varrer milhões de contratos.
+
+- `mv_pair_totals` — por par **adjudicante↔adjudicatário**: `n`, `total`, `max_value`, e os equivalentes só de ajuste direto + janela de datas de ajuste.
+- `mv_authority_totals` — por **adjudicante**: `n`, `total`, ajuste (`ajuste_n`/`ajuste_total`) e concentração em **dezembro** (`dec_n`/`dec_total`).
+- `mv_authority_cpv` — por adjudicante, entre contratos ≥50k: quantos **sem CPV válido** (`no_cpv_n`/`no_cpv_total`).
+- `mv_geo_contractor` — por **zona × fornecedor**: `n`, `total` (monopólio territorial).
+
+---
+
+## 4. Tabelas planeadas (Fase 1 — ver spec de 2026-06-04)
+
+- `source_files` (nova, transversal) — arquivo dos artefactos crus descarregados: `id`, `source`, `kind`, `url`, `fetched_at`, `path`, `sha256`, `bytes`, `meta jsonb`. Garante independência de terceiros.
+- `legal_acts` (nova, DRE) — atos do Diário da República: `id`, `eli` (→ chave ELI), `type`, `number`, `date`, `series`, `issuer` (→ chave Nome/Pessoa em nomeações), `summary`, `full_text`, `url`, `raw`.
+- **Transparência** (emprego/remunerações setor público) → entra em `indicators`/`indicator_values` (region_code = entidade) na Fase 1.
+- **Portais municipais** (orçamento/fornecedores) → entra em `indicators` na Fase 1; fornecedores ligam-se por NIF/Nome a `entities`.
+- `eu_grants` (nova, Fundos EU/PRR) — subsídios/operações financiadas: `id`, `programme` (PRR/PT2020/PT2030), `fund`, `beneficiary_name`, `beneficiary_nif` (→ chave NIF), `operation_title`, `approved_amount`, `paid_amount`, `municipality` (→ chave Município), `region`, `start_date`, `end_date`, `status`, `url`, `raw`. **Cruza com `contracts` por NIF (contrato + subsídio = lead).**
+- `company_officers` (nova, Atos Societários — substituto legal do RCBE) — quem **gere** a empresa (não UBO): `id`, `company_nif` (→ chave NIF), `company_name`, `person_name` (→ chave Pessoa), `role` (gerente/administrador), `act_type`, `start_date`, `end_date`, `publication_id`, `url`, `raw`. **Rede "quem gere quem"; liga a `entities`/`contracts`/`office_holders`.**
+
+---
+
+## 5. Backlog de fontes (cauda longa — candidatas a próximas fases)
+
+Alto valor anti-corrupção, por ordem de potência para cruzamento:
+
+1. **Financiamento dos partidos** (Entidade das Contas e Financiamentos Políticos) — doadores ↔ adjudicatários. ⭐⭐⭐
+2. **Declarações de interesses/património** (TC / Parlamento) — conflitos de interesse de titulares. Liga por Pessoa. ⭐⭐⭐
+3. **Segurança Social** — apoios e subsídios. Liga por NIF + Município. ⭐⭐
+4. **Infraestruturas de Portugal, Portal das Finanças**, etc. ⭐
+
+**Movidas para a Fase 1:** Fundos EU/PRR (`eu_grants`) e Atos Societários (`company_officers`).
+
+**❌ Inviável — RCBE (beneficiário efetivo último):** acesso público eliminado em 10/2025
+(acórdão TJUE de 22/11/2022); só por "interesse legítimo" credenciado, sem open data/API.
+Substituído pelos Atos Societários (administradores/gerentes), que são abertos — mas note-se
+que estes dão *quem gere*, não o *dono último*.
+
+---
+
+## 6. Como a IA deve usar este catálogo
+
+1. Ler o **Registo de Chaves (secção 1)** → saber por que colunas pode juntar tabelas.
+2. Para cada par de tabelas que partilham uma chave, propor correspondências e
+   testar se têm **lógica** (mesmo NIF + sobreposição temporal + mesmo município = forte).
+3. Privilegiar ligações ⭐⭐⭐ (NIF, Município, Período, Governo/Mandato, Contrato).
+4. Usar `raw jsonb` quando um campo normalizado não chega.
+5. Registar correspondências novas que descobrir como candidatas a colunas/índices.
+
+---
+
+## 7. Changelog (histórico: o que mudou, de onde veio, como ficou)
+
+- **2026-06-04** — Linha de base. Documentado o schema atual (migrações 001–020):
+  contratos + modificações + anúncios + entidades (contratação pública); eventos/catástrofes;
+  poder (partidos/governos/políticos/titulares/mandatos/eleições); casos; parlamento;
+  jurisprudência; auditorias TC; indicadores (INE/Eurostat/BPstat); matviews de agregação.
+  Definido o Registo de Chaves de Ligação e o backlog de fontes.
+- **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
+  INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
+  Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
+  (`source_files`). RCBE marcado inviável (restrição legal 10/2025) → substituído por
+  Atos Societários.
