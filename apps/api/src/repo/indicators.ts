@@ -1,23 +1,12 @@
 import { sql } from "../db/client";
 import type { Indicator, IndicatorValue } from "../domain/indicator";
+import { parseNum, yearOf } from "../utils/parse-num";
 
 // ── utilidades partilhadas pelos conectores ───────────────────────────────
-
-/** Parse numérico tolerante: "12,5" | "12.5" | "1 234" | "..." → number | null. */
-export function parseNum(v: unknown): number | null {
-  if (v == null) return null;
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  const s = String(v).trim().replace(/\s/g, "").replace(",", ".");
-  if (s === "" || s === "..." || s === "-" || s === ":" || s.toLowerCase() === "null") return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** Extrai o ano de um período ("2022" | "2022-Q1" | "2022-03" | "2022M03") → int | null. */
-export function yearOf(period: string): number | null {
-  const m = /(\d{4})/.exec(period);
-  return m ? Number(m[1]) : null;
-}
+// Definições movidas para utils/parse-num.ts para quebrar a dependência
+// transitiva sobre db/client nos parsers puros. Re-exportadas aqui para
+// retrocompatibilidade com quaisquer importadores de repo/indicators.
+export { parseNum, yearOf } from "../utils/parse-num";
 
 // ── escrita ────────────────────────────────────────────────────────────────
 

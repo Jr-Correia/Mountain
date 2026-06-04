@@ -7,7 +7,7 @@
  */
 
 import type { Indicator, IndicatorValue } from "../../domain/indicator";
-import { parseNum } from "../../repo/indicators";
+import { parseNum } from "../../utils/parse-num";
 
 export interface MappedIndicator {
   indicator: Indicator;

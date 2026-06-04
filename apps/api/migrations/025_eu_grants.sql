@@ -1,4 +1,4 @@
--- Beneficiários/operações de fundos europeus (PRR, PT2020, PT2030).
+-- PRR — Beneficiários/operações (Estrutura de Missão PRR). PT2020/PT2030: fast-follow.
 -- Fonte primária: Dataset "Estrutura de Missão PRR - Entidades" (dados.gov.pt)
 -- Slug: dataset-estrutura-de-missao-prr-entidades-1
 -- Colunas nativas: cd_entidade, nif_entidade, ds_entidade, papel_entidade,

@@ -129,6 +129,7 @@ async function fetchOfficersForNif(nif: string): Promise<PublicacaoRaw[]> {
   // 1. GET da página de pesquisa para obter tokens
   const getRes = await fetch(`${BASE_URL}/Pesquisa.aspx`, {
     headers: DEFAULT_HEADERS,
+    signal: AbortSignal.timeout(15_000),
   });
   if (!getRes.ok) {
     console.warn(`[atos] GET Pesquisa.aspx falhou: HTTP ${getRes.status}`);
@@ -173,6 +174,7 @@ async function fetchOfficersForNif(nif: string): Promise<PublicacaoRaw[]> {
       "Cookie":       sessionCookie,
     },
     body: formData.toString(),
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!postRes.ok) {

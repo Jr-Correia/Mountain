@@ -76,7 +76,10 @@ export const MUNI_DATASETS: MuniDatasetEntry[] = [
   // Esta entrada usa odsRecords() — se não retornar dados, é tolerada e ignorada.
   {
     platform: "ods",
-    baseUrl: "https://dados.gov.pt",   // portal CKAN/ODS a confirmar futuramente
+    // NOTA: dados.gov.pt é um portal CKAN, não Opendatasoft (ODS). Esta entrada é
+    // um placeholder não-funcional até que seja identificado um portal municipal PT
+    // com API Opendatasoft real. O conector tolera a ausência de dados silenciosamente.
+    baseUrl: "https://dados.gov.pt",
     odsDatasetId: "execucao-orcamental-municipios",
     muniSlug: "pt-nacional",
     datasetSlug: "execucao-orcamental",
