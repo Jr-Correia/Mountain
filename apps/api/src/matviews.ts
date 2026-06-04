@@ -6,6 +6,7 @@ export async function refreshMatViews(): Promise<void> {
   await sql`REFRESH MATERIALIZED VIEW mv_authority_totals`;
   await sql`REFRESH MATERIALIZED VIEW mv_authority_cpv`;
   await sql`REFRESH MATERIALIZED VIEW mv_geo_contractor`;
+  await sql`REFRESH MATERIALIZED VIEW mv_geo_risk`;
 }
 
 /**
