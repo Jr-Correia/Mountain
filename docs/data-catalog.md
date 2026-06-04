@@ -110,8 +110,9 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 ### `indicators` + `indicator_values` — Séries estatísticas (backbone genérico)
 - **Linhagem:** INE (API JSON `pindica`), Eurostat, BPstat → `sources/{ine,eurostat,bpstat}/connector` → upsert. **Qualquer série mapeia para aqui.**
 - `indicators` (1 linha por indicador): `id` ("ine:0008074"), `source`, `code`, `name`, `theme`, `unit`, `geo_level`, `periodicity`, `source_url`, `last_period`, `meta jsonb`, `updated_at`.
-- `indicator_values` (1 linha por observação): `indicator_id` (FK), `region_code` (→ chave geocod), `region`, `period`, `period_year`, `category` (dimensão extra), `value`. PK = (indicator_id, region_code, period, category).
-- ⚠️ **Limitação atual:** o mapper INE colapsa dimensões em `category` (perde info multi-dimensão). Fase 1 vai preservar todas as dimensões.
+- `indicator_values` (1 linha por observação): `indicator_id` (FK), `region_code` (→ chave geocod), `region`, `period`, `period_year`, `category` (dimensão extra colapsada para compatibilidade), `value`, **`dims jsonb`** (todas as dimensões brutas do ponto, ex. `{"dim_1":"1","dim_1_t":"Total","dim_3":"28211_2840","dim_3_t":"Furto"}`). PK = (indicator_id, region_code, period, category).
+- **`dims jsonb` (migração 022):** preserva TODAS as dimensões do ponto INE (dim_1/dim_1_t, dim_2/dim_2_t, dim_3/dim_3_t, …). Antes o mapper colapsava só a mais granular em `category` e perdia o resto. `category` mantém-se para retrocompatibilidade e como chave de conflito.
+- **Cobertura INE (2026-06-04):** ~34 indicadores curados e validados ao vivo (5 temas): justiça/segurança (2), finanças públicas autárquicas (7, sendo 5 novos: relação receitas/despesas, receitas/hab, dívida/hab, dívida por natureza, proporção impostos), habitação (4), saúde (4), proteção social (4 novos: RSI N.º, RSI ‰, RSI €, desemprego N.º), população (2), trabalho (2), ambiente (3), economia (3), educação (2), ciência (1).
 
 ### Tabelas de referência / poder
 - `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
@@ -206,6 +207,7 @@ que estes dão *quem gere*, não o *dono último*.
   jurisprudência; auditorias TC; indicadores (INE/Eurostat/BPstat); matviews de agregação.
   Definido o Registo de Chaves de Ligação e o backlog de fontes.
 - **2026-06-04** — `source_files` implementada (migração 021) + helper `archiveRaw`: infraestrutura transversal de arquivo cru. Fonte movida da secção "Planeadas" para "Tabelas de ingestão" (secção 2). Diretório `data/raw/` adicionado ao `.gitignore`.
+- **2026-06-04** — **dims jsonb + expansão INE finanças/social.** Migração 022 adiciona coluna `indicator_values.dims jsonb`: o mapper INE (`mapIneIndicator`) passa a recolher TODAS as chaves `dim*` de cada ponto (dim_1/dim_1_t, dim_2/dim_2_t, …) em vez de colapsar apenas a mais granular em `category`. `upsertIndicatorValues` persiste `dims` via `sql.json`. `INE_INDICATORS` expandido de 25 para 34 indicadores validados ao vivo: 5 de finanças autárquicas (relação receitas/despesas correntes %, receitas op. não financeiras/hab, dívida/hab, dívida por natureza, proporção impostos nas receitas) + 4 de proteção social (beneficiários RSI N.º, RSI ‰/1000 hab, valor RSI €, beneficiários subsídio desemprego N.º). Nota: pessoal ao serviço das autarquias não foi encontrado via `pindica.jsp` — DGAEP publica estes dados em PDF/SIEP, não como série aberta INE.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
