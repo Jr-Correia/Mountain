@@ -114,6 +114,28 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - **`dims jsonb` (migração 022):** preserva TODAS as dimensões do ponto INE (dim_1/dim_1_t, dim_2/dim_2_t, dim_3/dim_3_t, …). Antes o mapper colapsava só a mais granular em `category` e perdia o resto. `category` mantém-se para retrocompatibilidade e como chave de conflito.
 - **Cobertura INE (2026-06-04):** ~34 indicadores curados e validados ao vivo (5 temas): justiça/segurança (2), finanças públicas autárquicas (7, sendo 5 novos: relação receitas/despesas, receitas/hab, dívida/hab, dívida por natureza, proporção impostos), habitação (4), saúde (4), proteção social (4 novos: RSI N.º, RSI ‰, RSI €, desemprego N.º), população (2), trabalho (2), ambiente (3), economia (3), educação (2), ciência (1).
 
+### `indicators` / `indicator_values` — Transparência (emprego público DGAEP)
+
+- **Linhagem:** Portal Transparência / DGAEP → dados.gov.pt (CKAN/uData) → `sources/transparencia/connector` (`ingestTransparencia`) → `archiveRaw` + upsert em `indicators` + `indicator_values`.
+- **Dataset slug:** `evolucao-do-numero-de-trabalhadores-na-administracao-publica`
+- **Recurso:** XLSX trimestral, 1 sheet, ~28 linhas de dados, colunas: `Data de atualização`, `Data de referência`, `População empregada a nível nacional`, `Trabalhadores na AP`, `Observações`.
+- **Período:** trimestral (2019-Q1 → presente); `period` = `YYYY-QN`.
+- **Grão:** um valor por indicador × trimestre. `region_code` = `"PT"` (dados nacionais).
+- **Indicadores produzidos:**
+
+| `indicator.id` | `indicator.code` | `name` | `unit` |
+|---|---|---|---|
+| `transparencia:pop-empregada-nacional` | `pop-empregada-nacional` | População empregada a nível nacional (trimestral) | N.º |
+| `transparencia:trabalhadores-ap` | `trabalhadores-ap` | Trabalhadores na Administração Pública (trimestral) | N.º |
+
+- **`dims jsonb`:** `{ "data_atualizacao": "YYYY-QN", "observacoes": "..." }` (preenchido quando presente na linha; `observacoes` aparece apenas nas linhas com dados provisórios).
+- **`category`:** `""` (sem subcategoria — dados são nacionais sem breakdown adicional).
+- **Chaves de ligação:**
+  - `period` / `period_year` → cruzamento com contratos, eventos, governos, mandatos (eixo temporal).
+  - `region_code = "PT"` → nível país; não liga directamente ao eixo município. Para cruzamento territorial, usar indicadores INE (geocod por município).
+- **Nota — entidade↔NIF (fast-follow):** os datasets DGAEP por subsetor/área governativa (`distribuicao-dos-trabalhadores-nas-administracoes-publicas-por-subsetor-e-area-governativa`) incluem o código de subsetor (AC/AL/FSS/RAA/RAM) e a área governativa. Numa fase seguinte, importar esses dados com `region_code = <código_subsetor>` e ligar a `entities` por nome de área governativa → permite cruzar evolução de pessoal com contratos da mesma entidade.
+- **Arquivo cru:** `source_files` com `source="Transparência"`, `kind="xlsx"`, ficheiro em `data/raw/transparncia/YYYY-MM-DD/transparencia-emprego-ap-YYYY-MM-DD.xlsx`.
+
 ### Tabelas de referência / poder
 - `municipalities` — `name` PK, `population`, `unemployment_rate`, `purchasing_power`, `region`. (Eixo município, dados socioeconómicos seed.)
 - `parties` — `id` (sigla), `name`, `founded`, `spectrum`, `color`.
@@ -208,6 +230,7 @@ que estes dão *quem gere*, não o *dono último*.
   Definido o Registo de Chaves de Ligação e o backlog de fontes.
 - **2026-06-04** — `source_files` implementada (migração 021) + helper `archiveRaw`: infraestrutura transversal de arquivo cru. Fonte movida da secção "Planeadas" para "Tabelas de ingestão" (secção 2). Diretório `data/raw/` adicionado ao `.gitignore`.
 - **2026-06-04** — **dims jsonb + expansão INE finanças/social.** Migração 022 adiciona coluna `indicator_values.dims jsonb`: o mapper INE (`mapIneIndicator`) passa a recolher TODAS as chaves `dim*` de cada ponto (dim_1/dim_1_t, dim_2/dim_2_t, …) em vez de colapsar apenas a mais granular em `category`. `upsertIndicatorValues` persiste `dims` via `sql.json`. `INE_INDICATORS` expandido de 25 para 34 indicadores validados ao vivo: 5 de finanças autárquicas (relação receitas/despesas correntes %, receitas op. não financeiras/hab, dívida/hab, dívida por natureza, proporção impostos nas receitas) + 4 de proteção social (beneficiários RSI N.º, RSI ‰/1000 hab, valor RSI €, beneficiários subsídio desemprego N.º). Nota: pessoal ao serviço das autarquias não foi encontrado via `pindica.jsp` — DGAEP publica estes dados em PDF/SIEP, não como série aberta INE.
+- **2026-06-04** — **Plano C — Portal da Transparência (emprego público).** Adicionada fonte DGAEP via dados.gov.pt CKAN. Dataset `evolucao-do-numero-de-trabalhadores-na-administracao-publica` (XLSX trimestral). Conector `ingestTransparencia` (C3): resolve URL via `dados-gov/client`, faz fetch XLSX com `xlsx` lib, converte datas para `YYYY-QN`, `archiveRaw` bytes, `mapTransparencia` (parser puro) → 2 indicadores (`transparencia:pop-empregada-nacional` + `transparencia:trabalhadores-ap`), upsert em `indicators` + `indicator_values`. Wired em `ingest-indicators.ts` (C4). 11 testes verdes (fixture CSV real, cobertura de BOM, separador, dims, valores concretos). `region_code = "PT"` (nacional); fast-follow: importar subsetor por área governativa para cruzar pessoal↔contratos.
 - **2026-06-04** — Planeada a Fase 1 (spec `2026-06-04-expansao-fontes-fase1-design.md`):
   INE-profundo + Transparência + DRE (`legal_acts`) + TC funcional + portais municipais +
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
