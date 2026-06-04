@@ -1,5 +1,5 @@
 export interface Source {
-  kind: "contract" | "entity" | "government" | "initiative" | "signal";
+  kind: "contract" | "entity" | "government" | "initiative" | "signal" | "query";
   id: string;
   label: string;
   href?: string;
@@ -21,6 +21,7 @@ export interface CapabilityResult {
 
 export interface Plan {
   capabilityId: string | null;     // null ⇒ unanswerable
+  mode?: "specific" | "generic";   // "generic" ⇒ consulta livre (SQL read-only)
   params: unknown;
   unanswerableReason?: string;
   confidence?: number;
