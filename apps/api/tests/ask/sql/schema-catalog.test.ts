@@ -10,3 +10,13 @@ test("lista tabelas conhecidas e respetivas colunas", async () => {
   // não deve incluir tabelas operacionais internas
   expect(text).not.toContain("_migrations(");
 });
+
+test("catálogo rico inclui descrição e valores categóricos (via pg_stats)", async () => {
+  await sql`TRUNCATE contracts`;
+  await sql`INSERT INTO contracts (id, source, raw, procedure_type) VALUES
+    ('a','t','{}','Ajuste Direto'),('b','t','{}','Concurso público'),('c','t','{}','Ajuste Direto')`;
+  await sql`ANALYZE contracts`;
+  const text = await buildSchemaCatalog(sql);
+  expect(text).toMatch(/Contratos públicos/);            // descrição anotada
+  expect(text).toMatch(/Ajuste Direto|Concurso público/); // valor categórico real
+});
