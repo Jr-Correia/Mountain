@@ -38,6 +38,7 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 | **Contrato** | `contracts.id` ← `contract_amendments.contract_id` | id estável da fonte | ⭐⭐⭐ |
 | **Nº de anúncio** | `announcements.n_anuncio` ↔ `contracts` (via `raw.nAnuncio`) | liga anúncio→contrato | ⭐⭐ |
 | **CPV** | `contracts.cpv`, `mv_authority_cpv` | código CPV de categoria de aquisição | ⭐ |
+| **URL / domínio (web arquivado)** | `web_archive_snapshots.original_url`, `web_archive_snapshots.domain` | host minúsculo sem `www.`; liga a sítios de entidades (ex: `cm-porto.pt`) | ⭐⭐ (recupera páginas eliminadas/alteradas de uma entidade) |
 
 > **Ativo a construir (alto valor):** um **crosswalk Município ↔ geocod INE ↔ distrito**,
 > porque destrava o cruzamento entre indicadores (geocod) e contratos/eventos (nome/distrito).
@@ -411,6 +412,37 @@ WHERE updated_date >= '2026-01-01' ORDER BY updated_date DESC;
 
 **Índices:** `date`, `type`, `eli`, GIN `to_tsvector('portuguese', summary||issuer)`.
 
+### `web_archive_snapshots` — Snapshots do Arquivo.pt (arquivo web PT)
+- **Linhagem:** API `https://arquivo.pt/textsearch?q=<query>&maxItems=<n>&from=YYYYMMDD` → `archiveRaw` (JSON cru) → `mapArquivoItem` → `upsertWebArchiveSnapshots` → tabela.
+- **Valor anti-corrupção:** recupera páginas **ELIMINADAS ou ALTERADAS** — adjudicações removidas, CVs de dirigentes, estruturas societárias antigas, deliberações apagadas. Cada snapshot guarda ponteiros para o **texto integral extraído** e o **screenshot** no wayback do Arquivo.pt.
+- **Migração:** `029_web_archive.sql`.
+- **Grão:** um snapshot (conteúdo arquivado num instante `tstamp`).
+- **⚠️ Limites de taxa ESTRITOS:** o conector aplica delay generoso (default 1500ms) entre pedidos e `maxItems` pequeno (default 50); um IP que excede pode ser **bloqueado permanentemente**. Ingestão sobre lista CURADA de queries anti-corrupção (`CURATED_QUERIES`: ajuste direto, concurso público, adjudicação câmara municipal, grandes entidades).
+- **Chaves de ligação:**
+  - `domain` ↔ sítio web de uma entidade (ex: `cm-porto.pt`, `cm-lisboa.pt`) → liga a `entities.name`/`contracts.contracting_authority` por correspondência nome↔domínio
+  - `snapshot_date` / `tstamp` ↔ chave Período (quando a página existia/foi alterada)
+  - `snippet`/`title` (GIN tsvector PT) → texto livre para correspondência fuzzy a nomes/entidades
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `sha256(digest|tstamp)` truncado a 32 hex (conteúdo+instante = linha estável) |
+| `original_url` | text | URL original arquivado ("http://www.cm-porto.pt/") |
+| `domain` | text | host sem `www.` ("cm-porto.pt") → chave URL/domínio |
+| `archive_url` | text | URL wayback do snapshot (`/wayback/<tstamp>/<url>`) |
+| `tstamp` | text | instante do snapshot "YYYYMMDDhhmmss" |
+| `snapshot_date` | date | `tstamp` truncado a dia → chave Período |
+| `title` | text | título da página arquivada |
+| `snippet` | text | excerto com termos da query realçados (`<em>`) |
+| `extracted_text_url` | text | URL para o texto integral extraído (Arquivo.pt) |
+| `screenshot_url` | text | URL para o screenshot da página |
+| `digest` | text | digest do conteúdo (dedup nativo do arquivo) |
+| `mime_type` | text | ex: "text/html" |
+| `query` | text | query de pesquisa que descobriu este snapshot |
+| `raw` | jsonb | item integral da API (preservação máxima) |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `domain`, `tstamp`, `snapshot_date`, `query`, `digest`, GIN `to_tsvector('portuguese', title||snippet)`.
+
 ### Tabelas operacionais (não são dados de domínio)
 - `ingestion_runs` — registo de cada execução de ingestão (`source`, tempos, contagens, `status`, `error`).
 - `ask_jobs` — fila do motor de Pergunta IA (`question`, `question_norm`, `status`, `plan jsonb`, `result jsonb`).
@@ -509,3 +541,4 @@ que estes dão *quem gere*, não o *dono último*.
   (`ine:catalog:wave:K/I`) permite K processos em simultâneo. 6 novos testes verdes
   (3 shard disjunto/completo + 4 countCatalogPending — um sobreposto), suite total 659.
   Invocação de 6 workers paralelos: `for i in 0..5: bun run ine:catalog:wave --shard=6/$i --continuous`.
+- **2026-06-05** — **Arquivo.pt — recuperação de páginas eliminadas/alteradas.** Tabela `web_archive_snapshots` implementada (migração 029). Fonte: API `arquivo.pt/textsearch?q=<query>&maxItems=<n>&from=YYYYMMDD` (JSON com `response_items[]`: title, originalURL, linkToArchive, tstamp `YYYYMMDDhhmmss`, snippet, linkToExtractedText, linkToScreenshot, digest, mimeType + `next_page`). Valor anti-corrupção: recupera adjudicações removidas, CVs de dirigentes, estruturas societárias antigas, deliberações apagadas — guardando ponteiros para o texto integral extraído e o screenshot no wayback. Mapper puro `mapArquivoItem`/`mapArquivoResponse` (`sources/arquivo-pt/parse.ts`): id estável = `sha256(digest|tstamp)` truncado a 32 hex (conteúdo+instante = linha única, independente da query que o descobriu); `domain` derivado de `original_url` (host minúsculo sem `www.`); `snapshot_date` = `tstamp` truncado a dia; descarta itens sem `originalURL`/`tstamp`. `upsertWebArchiveSnapshots` (`repo/web-archive.ts`, bulk 1000, ON CONFLICT DO UPDATE). Conector `ingestArquivo(queries, opts)` itera lista CURADA (`CURATED_QUERIES`: ajuste direto, concurso público, adjudicação câmara municipal, declaração de interesses, grandes entidades como CM Lisboa/Porto, Parque Escolar, Infraestruturas de PT): por query faz fetch (retry conservador em 429/5xx/timeout) → `archiveRaw` do JSON cru → map → upsert; falha por query não interrompe as restantes. **⚠️ Limites de taxa ESTRITOS** (IP que excede pode ser bloqueado permanentemente): delay generoso default 1500 ms ENTRE pedidos + `maxItems` pequeno default 50; `fetchImpl`/`sleepImpl` injectáveis para testes (sem rede, sem esperas reais). Script `ingest:arquivo` (`ingest-arquivo.ts`, `withLock("ingest:arquivo", 3600)` + `ingestion_runs` + `cacheInvalidateAll`; overrides via `ARQUIVO_FROM`/`ARQUIVO_MAX_ITEMS`/`ARQUIVO_DELAY_MS`). Fixture real capturado ao vivo (5 itens de "ajuste direto câmara municipal"). 25 novos testes verdes (16 parser/helpers + 7 repo round-trip — adaptado para 9 testes — + 4 connector com fetch/sleep injectados), suite total 684. **Chave anti-corrupção principal:** `web_archive_snapshots.domain` ↔ sítio web de entidade (ex: `cm-porto.pt`) → liga a `entities.name`/`contracts.contracting_authority`; `snapshot_date` → chave Período.
