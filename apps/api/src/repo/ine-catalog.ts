@@ -20,9 +20,21 @@ export interface CatalogForIngest {
   title: string | null;
 }
 
+/**
+ * Shard determinístico para drenagem paralela.
+ * `k` = número total de workers; `i` = índice deste worker (0..k-1).
+ * A partição usa `mod(abs(hashtext(varcd)), k) = i`: hashtext é determinístico
+ * por varcd, logo as k partições são disjuntas e completas.
+ */
+export interface CatalogShard {
+  k: number;
+  i: number;
+}
+
 export interface SelectCatalogOpts {
   themes?: string[];
   limit: number;
+  shard?: CatalogShard;
 }
 
 // ── escrita ───────────────────────────────────────────────────────────────────
@@ -80,31 +92,62 @@ export async function upsertIneCatalog(entries: IneCatalogEntry[]): Promise<numb
 
 /**
  * Devolve entradas pendentes de ingestão (values_ingested_at IS NULL).
- * Filtra opcionalmente por tema(s); limita o número de resultados.
+ * Filtra opcionalmente por tema(s) e/ou por shard determinístico; limita o
+ * número de resultados.
+ *
+ * O shard usa `mod(abs(hashtext(varcd)), k) = i` — disjunto e completo entre
+ * os k workers, permitindo drenagem paralela sem sobreposição.
  */
 export async function selectCatalogForIngest(
   opts: SelectCatalogOpts,
 ): Promise<CatalogForIngest[]> {
-  const { themes, limit } = opts;
+  const { themes, limit, shard } = opts;
 
-  if (themes && themes.length > 0) {
-    return sql<CatalogForIngest[]>`
-      SELECT varcd, theme, title
-      FROM ine_catalog
-      WHERE values_ingested_at IS NULL
-        AND theme = ANY(${sql.array(themes)})
-      ORDER BY varcd
-      LIMIT ${limit}
-    `;
-  }
+  const hasThemes = !!themes && themes.length > 0;
+  const themeCond = hasThemes
+    ? sql`AND theme = ANY(${sql.array(themes!)})`
+    : sql``;
+  const shardCond = shard
+    ? sql`AND mod(abs(hashtext(varcd)), ${shard.k}) = ${shard.i}`
+    : sql``;
 
   return sql<CatalogForIngest[]>`
     SELECT varcd, theme, title
     FROM ine_catalog
     WHERE values_ingested_at IS NULL
+      ${themeCond}
+      ${shardCond}
     ORDER BY varcd
     LIMIT ${limit}
   `;
+}
+
+/**
+ * Conta os indicadores pendentes (values_ingested_at IS NULL) que correspondem
+ * aos mesmos filtros de tema/shard. Útil para o modo contínuo: o loop pára
+ * quando a fatia do worker fica vazia.
+ */
+export async function countCatalogPending(
+  opts: { themes?: string[]; shard?: CatalogShard } = {},
+): Promise<number> {
+  const { themes, shard } = opts;
+
+  const hasThemes = !!themes && themes.length > 0;
+  const themeCond = hasThemes
+    ? sql`AND theme = ANY(${sql.array(themes!)})`
+    : sql``;
+  const shardCond = shard
+    ? sql`AND mod(abs(hashtext(varcd)), ${shard.k}) = ${shard.i}`
+    : sql``;
+
+  const [row] = await sql<{ count: string }[]>`
+    SELECT count(*)::int AS count
+    FROM ine_catalog
+    WHERE values_ingested_at IS NULL
+      ${themeCond}
+      ${shardCond}
+  `;
+  return Number(row?.count ?? 0);
 }
 
 // ── marcação de ingestão ──────────────────────────────────────────────────────
