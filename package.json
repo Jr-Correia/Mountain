@@ -26,6 +26,7 @@
     "ingest:cmvm": "bun run apps/api/src/ingest-cmvm.ts",
     "ingest:eleitos": "bun run apps/api/src/ingest-eleitos.ts",
     "ingest:siej": "bun run apps/api/src/ingest-siej.ts",
+    "ingest:osm-infra": "bun run apps/api/src/ingest-osm-infra.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",

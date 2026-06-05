@@ -1,0 +1,276 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-06-05T09:31:45Z",
+    "timestamp_areas_base": "2026-06-05T03:48:35Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1256691734,
+  "lat": 38.2069016,
+  "lon": -7.8038782,
+  "tags": {
+    "addr:city": "Vidigueira",
+    "addr:postcode": "7960",
+    "addr:street": "Estrada da Circunvalação",
+    "amenity": "fire_station",
+    "email": "geral@bvvidigueira.pt",
+    "name": "Bombeiros Voluntários de Vidigueira",
+    "website": "http://bvvidigueira.pt",
+    "wikidata": "Q91342272"
+  }
+},
+{
+  "type": "node",
+  "id": 1615188108,
+  "lat": 37.9484151,
+  "lon": -7.5958832,
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Serpa"
+  }
+},
+{
+  "type": "node",
+  "id": 4806673009,
+  "lat": 38.2591225,
+  "lon": -7.9943747,
+  "tags": {
+    "addr:city": "Alvito",
+    "amenity": "fire_station",
+    "contact:facebook": "https://www.facebook.com/bombeirosalvito/",
+    "name": "Bombeiros Voluntários de Alvito"
+  }
+},
+{
+  "type": "node",
+  "id": 6073866392,
+  "lat": 38.0595011,
+  "lon": -8.1202174,
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Ferreira"
+  }
+},
+{
+  "type": "way",
+  "id": 103638377,
+  "center": {
+    "lat": 38.0780360,
+    "lon": -7.9280719
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "building": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 115028098,
+  "center": {
+    "lat": 38.1695628,
+    "lon": -7.8932487
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Cuba",
+    "wikidata": "Q91362496"
+  }
+},
+{
+  "type": "way",
+  "id": 235686084,
+  "center": {
+    "lat": 38.0097796,
+    "lon": -7.8650917
+  },
+  "tags": {
+    "addr:city": "Beja",
+    "addr:postcode": "7800",
+    "addr:street": "Avenida Fialho de Almeida",
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Beja",
+    "panoramax": "61424b91-7eeb-4fc8-8b27-3835e7087c3e",
+    "phone": "+351 284 311 660"
+  }
+},
+{
+  "type": "way",
+  "id": 289488760,
+  "center": {
+    "lat": 38.1391206,
+    "lon": -7.4558155
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Moura",
+    "wikidata": "Q91360039"
+  }
+},
+{
+  "type": "way",
+  "id": 297428081,
+  "center": {
+    "lat": 37.6408413,
+    "lon": -7.6630768
+  },
+  "tags": {
+    "addr:city": "Mértola",
+    "addr:postcode": "7750-909",
+    "addr:street": "Avenida dos Bombeiros",
+    "amenity": "fire_station",
+    "building": "yes",
+    "name": "Bombeiros Voluntários de Mértola"
+  }
+},
+{
+  "type": "way",
+  "id": 430211962,
+  "center": {
+    "lat": 37.5959316,
+    "lon": -8.6332470
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "building": "yes",
+    "name": "Bombeiros Odemira"
+  }
+},
+{
+  "type": "way",
+  "id": 735362278,
+  "center": {
+    "lat": 37.5124038,
+    "lon": -8.0568245
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Almodôvar"
+  }
+},
+{
+  "type": "way",
+  "id": 971800565,
+  "center": {
+    "lat": 38.1307776,
+    "lon": -6.9769885
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "building": "fire_station",
+    "name": "Bombeiros Voluntários de Barrancos",
+    "wikidata": "Q91362203"
+  }
+},
+{
+  "type": "way",
+  "id": 1037379493,
+  "center": {
+    "lat": 37.7037835,
+    "lon": -8.0844089
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Castro Verde",
+    "phone": "+351 286 320 020"
+  }
+},
+{
+  "type": "way",
+  "id": 1297142761,
+  "center": {
+    "lat": 38.2005970,
+    "lon": -7.4811002
+  },
+  "tags": {
+    "alt_name": "Força Especial de Proteção Civil - Base de Moura",
+    "amenity": "fire_station",
+    "name": "Centro de Meios Aéreos de Moura"
+  }
+},
+{
+  "type": "way",
+  "id": 1359328368,
+  "center": {
+    "lat": 38.1329402,
+    "lon": -6.9825697
+  },
+  "tags": {
+    "amenity": "fire_station",
+    "name": "Bombeiros Voluntários de Barrancos"
+  }
+},
+{
+  "type": "way",
+  "id": 1396662508,
+  "center": {
+    "lat": 37.6522257,
+    "lon": -8.2273461
+  },
+  "tags": {
+    "addr:city": "Ourique",
+    "addr:postcode": "7670-262",
+    "addr:street": "Rua dos Bombeiros Voluntários de Ourique",
+    "amenity": "fire_station",
+    "contact:email": "secretaria@bvourique.pt",
+    "contact:facebook": "https://www.facebook.com/bombeirosvourique/",
+    "contact:phone": "+351 286 510 580",
+    "contact:website": "https://www.facebook.com/bombeirosvourique/",
+    "name": "Bombeiros Voluntários de Ourique",
+    "official_name": "Associação Humanitária de Bombeiros Voluntários de Ourique",
+    "short_name": "Ourique, AHBV",
+    "start_date": "1977-12-07"
+  }
+},
+{
+  "type": "way",
+  "id": 1420217564,
+  "center": {
+    "lat": 37.8759636,
+    "lon": -8.1652704
+  },
+  "tags": {
+    "addr:city": "Aljustrel",
+    "addr:postcode": "7600-053",
+    "addr:street": "Rua 31 de Janeiro",
+    "amenity": "fire_station",
+    "contact:email": "secretaria@bvaljustrel.pt",
+    "contact:facebook": "https://www.facebook.com/BombeirosMealhada/",
+    "contact:phone": "+351 284 600 130",
+    "contact:website": "https://www.facebook.com/BombeirosMealhada/",
+    "name": "Bombeiros Voluntários de Aljustrel",
+    "nohousenumber": "yes",
+    "official_name": "Associação Humanitária de Bombeiros Voluntários de Aljustrel",
+    "short_name": "Aljustrel, AHBV",
+    "start_date": "1949-02-02"
+  }
+},
+{
+  "type": "way",
+  "id": 1420217765,
+  "center": {
+    "lat": 37.7307263,
+    "lon": -8.7800915
+  },
+  "tags": {
+    "addr:city": "Vila Nova de Milfontes",
+    "addr:postcode": "7645-285",
+    "addr:suburb": "Bairro Monte Vistoso",
+    "amenity": "fire_station",
+    "contact:email": "sec.bvmilfontes@sapo.pt",
+    "contact:facebook": "https://www.facebook.com/bombeirosmilfontes/",
+    "contact:phone": "+351 283 996 620",
+    "contact:website": "https://www.facebook.com/bombeirosmilfontes/",
+    "name": "Bombeiros Voluntários de Vila Nova de Milfontes",
+    "official_name": "Vida por Vida – Associação Humanitária dos Bombeiros Voluntários de Vila Nova de Milfontes",
+    "short_name": "Vila Nova de Milfontes, AHBV",
+    "start_date": "2003-05-26"
+  }
+}
+
+  ]
+}
