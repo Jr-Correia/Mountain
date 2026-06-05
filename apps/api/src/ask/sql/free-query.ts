@@ -5,6 +5,9 @@ import { generateSql } from "./generate";
 import { guardSql } from "./guard";
 import { runReadOnly } from "./execute";
 import { verifySql } from "./verify";
+import { generatePresentation } from "./present";
+import { buildSrcdoc } from "./iframe";
+import { ASK_PRESENT, ASK_PRESENT_TIMEOUT_MS } from "./constants";
 
 /** Sinaliza que não há dados para o tópico (o pipeline transforma em "não sei" honesto). */
 export class AskDataGapError extends Error {
@@ -52,10 +55,23 @@ export async function answerFreeQuery(opts: {
 
   const rows = await runReadOnly(opts.sql, guarded.sql);
 
+  let presentation: { html: string } | undefined;
+  if (ASK_PRESENT) {
+    try {
+      const timeout = new Promise<null>((res) => setTimeout(() => res(null), ASK_PRESENT_TIMEOUT_MS));
+      const ai = await Promise.race([
+        generatePresentation({ question: opts.question, rows, llm: opts.llm }),
+        timeout,
+      ]);
+      if (ai) presentation = { html: buildSrcdoc(rows, ai.html) };
+    } catch { /* fallback: sem presentation */ }
+  }
+
   return {
     summary: { rows },
     sources: [{ kind: "query", id: "sql", label: "Consulta executada", meta: { sql: chosenSql } }],
     viz: inferViz(rows),
     notes: [`Resposta calculada com esta consulta SQL: ${chosenSql}`, `Limitado às primeiras linhas.`],
+    presentation,
   };
 }
