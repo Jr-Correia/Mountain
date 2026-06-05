@@ -86,6 +86,10 @@ export async function resetElectedOfficials() {
   await sql`TRUNCATE elected_officials`;
 }
 
+export async function resetInfrastructurePoi() {
+  await sql`TRUNCATE infrastructure_poi`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
