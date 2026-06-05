@@ -118,6 +118,10 @@ export async function resetLeiEntities() {
   await sql`TRUNCATE lei_entities`;
 }
 
+export async function resetEvents() {
+  await sql`TRUNCATE events`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)

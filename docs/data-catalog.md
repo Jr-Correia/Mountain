@@ -95,9 +95,18 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - Índices: `pg_trgm` em `name`, prefixo em `nif` — pesquisa rápida de ~200k+ entidades.
 
 ### `events` — Eventos / catástrofes (tempo real + histórico)
-- **Linhagem:** IPMA (sísmica, avisos), GDACS, Fogos, notícias → `realtime/sources/*` → upsert. Históricos curados (seed).
+- **Linhagem:** IPMA (sísmica, avisos), GDACS, Fogos, **PROCIV/ANEPC** (Proteção Civil), notícias → `realtime/sources/*` → upsert. Históricos curados (seed).
 - **Grão:** um evento. Distinção `historic` (curado) vs tempo real.
 - Colunas: `id`, `source`, `type`, `title`, `description`, `severity`, `lat`, `lng`, `region`, `occurred_at`, `url`, `raw`, `ingested_at`, `historic`, `metric_value`, `metric_unit`, `municipality` (→ chave Município), `district` (→ chave Distrito).
+
+#### PROCIV / ANEPC — Ocorrências de Proteção Civil (`source="prociv.anepc"`)
+- **Fonte:** Autoridade Nacional de Emergência e Proteção Civil (ANEPC). Os dados operacionais do **SADO** (Sistema de Apoio à Decisão Operacional) são expostos publicamente pela API de `api.fogos.pt` — o mirror comunitário oficial usado por imprensa/investigadores. Cobre a taxonomia **completa** de ocorrências (não só fogos): incêndios rurais e urbanos, acidentes rodoviários, buscas e resgates, inundações, riscos tecnológicos (gás/químicos) e operações.
+- **Fluxo:** `ingestProciv` (`sources/prociv/connector.ts`) → fetch de 2 endpoints (`/v2/incidents/active` + `/v2/incidents/search?all=1&page=1`) → `archiveRaw` (snapshot JSON cru, `source="prociv.anepc"`, `kind="json"`) → `mapProciv` (parser puro `sources/prociv/parse.ts`) → `upsertEvents` (idempotente, id `prociv-<id>` ON CONFLICT DO UPDATE; alimenta também o Redis live feed). Dedupe entre endpoints pelo id. `AbortSignal.timeout(30s)` + delay 1500 ms entre endpoints; tolerante a endpoint em baixo.
+- **Wiring:** script `ingest:prociv` (`apps/api/src/ingest-prociv.ts`, `withLock("ingest:prociv", 1800)` + `ingestion_runs`); **+ fonte realtime** `realtime/sources/prociv.ts` registada em `realtime/registry.ts` (daemon de eventos, intervalo 5 min).
+- **Taxonomia `familiaName`/`natureza` (ANEPC) → `type`:** `isFire`/Mato/Agrícola/Povoamento Florestal → `incêndio`; Riscos Tecnológicos+Habitacional → `incêndio-urbano`; Riscos Tecnológicos+gás/químicos → `risco-tecnológico`; Colisão/Despiste/Atropelamento → `acidente`; Busca e Resgate → `resgate`; Inundação/Abastecimento de Água → `cheia`; Operações e Estados de Alerta → `operação`; resto → `proteção-civil`.
+- **Severidade:** `important=true` → `vermelho`; estado em curso/despacho → `laranja`; concluída/vigilância → `null`.
+- **Chaves de ligação:** `district`/`municipality` (de `district`/`concelho`) ↔ chave Município/Distrito; `occurred_at` (epoch `dateTime.sec` → ISO) ↔ período (cruza com "quem governava", contratos, auditorias); `raw.dico` (DICOFRE 4 díg.) ↔ `muni_crosswalk.geocod`.
+- **Campos crus relevantes:** `sadoId`, `dico`, `naturezaCode`, `familiaName`, `especieName`, `status`/`statusCode`, `man`/`terrain`/`aerial` (meios), `regiao`/`sub_regiao`, `weather` (estação meteo mais próxima).
 
 ### `parliament_initiatives` — Iniciativas legislativas (AR)
 - **Linhagem:** dados abertos do Parlamento → `sources/parlamento/initiatives` → upsert.
