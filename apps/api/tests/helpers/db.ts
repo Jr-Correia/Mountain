@@ -78,6 +78,14 @@ export async function resetTourism() {
   await cacheInvalidateAll();
 }
 
+export async function resetRegulatedEntities() {
+  await sql`TRUNCATE regulated_entities`;
+}
+
+export async function resetElectedOfficials() {
+  await sql`TRUNCATE elected_officials`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
