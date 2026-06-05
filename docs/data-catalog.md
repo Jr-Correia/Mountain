@@ -11,7 +11,7 @@
 > no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
 > Convém manter o nível: uma linha por coluna relevante + exemplos reais.
 
-**Última atualização:** 2026-06-05 (conector SGMAI/SIREL — elected_officials, NOVA tabela; Registo de Eleitos Locais: 300 presidentes de câmara + 3 185 presidentes de junta de freguesia, PERSON↔MUNICÍPIO↔PERÍODO para conflito de interesses; pipeline PDF→texto via pdftotext)
+**Última atualização:** 2026-06-05 (conector SIEJ/DGPJ — crimes registados por MUNICÍPIO 1993–2014, a única série de criminalidade com grão municipal em dado aberto; 6842 valores, 311 municípios × 22 anos; backbone `indicators`/`indicator_values`, sem migração nova)
 **Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
 **Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
 original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
@@ -223,6 +223,27 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 **Chaves de ligação:**
 - `region`/`region_code` = concelho → liga ao eixo geográfico municipal (cruza com `indicator_values` municipais INE, portais municipais, e entidades/contratos por município).
 - `period_year` → eixo temporal (cruza com governos/autarcas — "quem governava" —, catástrofes históricas e séries INE de saúde/população).
+
+### `indicators` / `indicator_values` — SIEJ (crimes registados por município)
+
+- **Linhagem:** DGPJ / Estatísticas da Justiça (SIEJ) → dataset `crimes-registados-2014-1993-por-localizacao` no **dados.gov.pt** → ficheiro XLSX `Crimesregistados20141993porlocalizacao.xlsx` → `sources/siej/{parse,connector}` → `archiveRaw` + upsert em `indicators` + `indicator_values`. Orquestrado por `ingestSiej` em `ingest-indicators.ts` (allSettled, label `"SIEJ"`) **e** por script próprio `ingest-siej.ts` (lock `ingest:siej`, `bun run ingest:siej`). SEM migração nova — mapeia para o backbone `indicators`/`indicator_values`.
+- **VALOR (porquê esta fonte):** é a **ÚNICA série de criminalidade com granularidade de MUNICÍPIO** disponível como dado aberto. A série de criminalidade do INE (e a série moderna do SIEJ em `numeros.justica.gov.pt` / `estatisticas.justica.gov.pt`) só descem a **NUTS** — redundante com o que já temos. Esta dá **município × ano**.
+- **Fonte (confirmada ao vivo 2026-06-05):** URL resolvido dinamicamente via API uData (`resolveResourceUrl(slug, /\.xlsx$/i)`) → `https://dados.gov.pt/s/dadosGovFiles/Crimesregistados20141993porlocalizacao.xlsx` (HTTP 200, ~62 KB). Sheet "larga": col 0 `Distrito (Infração)`, col 1 `Município (Infração)`, cols 2..23 = `"<ANO> Nº Crimes"` (2014 → 1993). Valores com **separador de milhares por vírgula** (`"1,392"` = 1392) e segredo estatístico `".."` (→ null). 366 linhas (365 de dados, incl. linha `N.E.` = Não Especificado).
+- **Mapeamento (parser puro `mapSiejCrimesMunicipio`):** "despivota" a matriz → 1 `IndicatorValue` por célula (município × ano). **Dedupe por `(município, ano)` preferindo o valor real ao segredo `".."`** — o ficheiro lista alguns municípios das ilhas 2× (linha da ilha detalhada com valor real + linha de agrupamento mais lato com `".."`); um "last-wins" ingénuo descartaria o real (ex.: Funchal 2014 = 2936). `indicator.id="siej:crimes-registados-municipio"`, `source="SIEJ"`, `theme="justiça"`, `unit="N.º"`, `geo_level="município"`, `periodicity="anual"`.
+
+| `indicator.id` | code | nome | unit | geo_level | periodicity |
+|---|---|---|---|---|---|
+| `siej:crimes-registados-municipio` | `crimes-registados-municipio` | Crimes registados pelas autoridades policiais, por município (1993–2014) | N.º | município | anual |
+
+- **`region_code` / `region`:** nome do município como no ficheiro (ex. `Lisboa`, `Porto`, `Águeda`). `category=""` (a região carrega o município; sem subtipo de crime nesta tabela).
+- **`period` / `period_year`:** ano (`"2014"`, `period_year=2014`). Série anual 1993–2014 (22 anos).
+- **`dims` (jsonb):** `{ distrito, municipio }` — preserva o distrito de infração (preservação máxima).
+- **Run ao vivo executado (2026-06-05):** **6842 valores** (311 municípios distintos × 22 anos), 7392 células com valor + 638 segredo estatístico no raw; após dedupe/recuperação de ilhas, só **1 município fica all-null** (Santa Cruz da Graciosa). Spot-checks: Lisboa 2014 = 37803, Porto 1993 = 22243 / 2014 = 15212, Funchal 2014 = 2936 (recuperado do dedupe). Arquivo cru em `data/raw/siej/YYYY-MM-DD/siej-crimes-municipio-YYYY-MM-DD.xlsx`.
+- **GAP honesto (limite da série):** a série municipal pública termina em **2014** (o ficheiro aberto da DGPJ não foi prolongado). Os dados pós-2014 do SIEJ por localização existem apenas na **tabela dinâmica SharePoint** (`estatisticas.justica.gov.pt/sites/siej`, sem endpoint de export estável; as URLs `.aspx` devolvem 404 a fetch direto) e a API de dados abertos moderna (`apiestatisticas.justica.gov.pt/OpenData/api/PT/Policias/CriminalidadeRegistada/...`, HTTP 200 verificado) **só expõe o nacional por tipo de crime** (Ano/TipoCrimeN1-3/NumeroCrimes) — sem geografia. Extensão pós-2014 ao nível municipal = fast-follow (requer scraping da tabela dinâmica SharePoint).
+
+**Chaves de ligação:**
+- `region`/`region_code` = município → liga ao eixo geográfico municipal via `muni_crosswalk` (cruza com séries municipais INE, contratos/entidades por município, autarcas/eleitos, e mortalidade SICO-eVM).
+- `dims.distrito` → eixo distrital. `period_year` → eixo temporal (cruza com "quem governava" e séries INE).
 
 ### `eu_grants` — Beneficiários/Operações Fundos Europeus (PRR)
 
@@ -877,6 +898,27 @@ que estes dão *quem gere*, não o *dono último*.
   vagas até a fatia esvaziar, com salvaguarda de vaga-sem-progresso); lock por shard
   (`ine:catalog:wave:K/I`) permite K processos em simultâneo. 6 novos testes verdes
   (3 shard disjunto/completo + 4 countCatalogPending — um sobreposto), suite total 659.
+- **2026-06-05** — **SIEJ — crimes registados por MUNICÍPIO (1993–2014).** Nova fonte de
+  criminalidade com granularidade **municipal** (a série INE de crimes é só NUTS — esta dá
+  município × ano, alto valor). Linhagem: DGPJ / Estatísticas da Justiça (SIEJ) → dados.gov.pt
+  dataset `crimes-registados-2014-1993-por-localizacao`, ficheiro XLSX
+  `Crimesregistados20141993porlocalizacao.xlsx` (URL resolvido via API uData
+  `resolveResourceUrl`). Parser puro `mapSiejCrimesMunicipio` (`sources/siej/parse.ts`):
+  despivota a matriz larga (Distrito/Município + 22 colunas de ano) → 1 `IndicatorValue` por
+  célula; parseia separador de milhares por vírgula (`"1,392"`=1392), `".."`=null;
+  **dedupe por (município, ano) preferindo o valor real ao segredo** (o ficheiro lista
+  municípios das ilhas 2×, um "last-wins" descartaria o real — ex. Funchal 2014=2936).
+  1 indicador `siej:crimes-registados-municipio` (source=`SIEJ`, theme=`justiça`,
+  geo_level=`município`, periodicity=`anual`), dims `{ distrito, municipio }`. Conector
+  `ingestSiej` (`sources/siej/connector.ts`): fetch+timeout+magic-bytes(ZIP)+`archiveRaw`+
+  `xlsxToMatrix`+upsert. Wired em `ingest-indicators.ts` (allSettled, label `"SIEJ"`) **e**
+  script próprio `ingest-siej.ts` (`bun run ingest:siej`, `withLock("ingest:siej",1800)`+
+  `ingestion_runs`+`cacheInvalidateAll`). **Run ao vivo (2026-06-05):** 6842 valores, 311
+  municípios × 22 anos; só 1 município all-null após recuperação de ilhas. 14 testes verdes
+  (11 parser + 3 DB round-trip) com fixture XLSX REAL. **GAP honesto:** série municipal pública
+  termina em 2014; pós-2014 só na tabela dinâmica SharePoint (sem export estável) e na API
+  moderna `apiestatisticas.justica.gov.pt` que só expõe o nacional por tipo de crime (sem geo).
+  SEM migração nova (backbone `indicators`/`indicator_values`).
   Invocação de 6 workers paralelos: `for i in 0..5: bun run ine:catalog:wave --shard=6/$i --continuous`.
 - **2026-06-05** — **Conector Turismo de Portugal (`tourism_establishments`) + adaptador ArcGIS-DCAT reutilizável.**
   Tabela `tourism_establishments` implementada (migração 033): estabelecimentos LICENCIADOS
