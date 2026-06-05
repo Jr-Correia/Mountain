@@ -11,7 +11,7 @@
 > no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
 > Convém manter o nível: uma linha por coluna relevante + exemplos reais.
 
-**Última atualização:** 2026-06-05 (conector **TED** (Tenders Electronic Daily) → NOVA tabela `ted_notices`, migração **042** — procurement público da UE acima dos limiares; compradores/contratos PT que complementam o BASE.gov. Fonte = TED Search API v3 `POST /v3/notices/search`, **sem autenticação**, expert query `buyer-country=PRT`, scroll por `iterationNextToken`. Campos multilingues (`buyer-name`/`winner-name`/`notice-title`) resolvidos por preferência PT>EN. Parser puro testado em fixture REAL (5 notices PT), **24 testes verdes**; run live `TED_MAX_PAGES=2` = **200 notices** ingeridos (de 101 136 disponíveis), JOINs verificados: `supplier_name`↔`entities.name` (trgm) 75/75, `cpv=left(contracts.cpv,8)` 200/200. Anterior: conector DGSI jurisprudência CORRIGIDO — estava a ingerir 0 acórdãos por o dgsi.pt ter mudado de estrutura: URL antigo `/<base>.nsf/0?SearchView` dava 404/500 e os descritores vinham por `<br>` e não `;`. Recon ao vivo: pesquisa full-text Domino `/<base>.nsf/<viewId>?SearchView&Query=…&SearchMax=N` por tribunal (STJ+5 Relações), viewIds capturados; parser reescrito (datas MM/DD/YYYY→ISO, descritores `<br>`, relator, id por UNID) + novo `parseAcordaoDoc` para sumário (documento individual ISO-8859-1). 34 testes verdes em fixtures REAIS; run live = **300 acórdãos** ingeridos (50/tribunal), 30 com sumário, crime_tags corrupção=81/peculato=64/branqueamento=25/… Anterior: conector Financiamento dos Partidos (ECFP/Tribunal Constitucional) → NOVA tabela `party_financing`, migração 041 — subvenções públicas + donativos + contribuições por partido/ano, cruzáveis por NIF/nome do doador com `entities`/`contracts`; fonte = PDFs de contas anuais da ECFP. GAPS: a ECFP deixou de publicar a identidade dos doadores (CADA+RGPD, abr/2026) → só rubricas agregadas, `donor_nif`/`donor_name` NULL; maioria dos PDFs são scans sem texto; sem dataset em dados.gov.pt. Parser puro testado em fixture REAL (CHEGA 2024), run live 2024 = 7 rubricas ingeridas. Anterior: conector DGERT Certifica → NOVA tabela `certified_entities`, migração 039 — entidades formadoras certificadas pela DGERT, cruzáveis por NIF com `entities`/`contracts`/`eu_grants`; fonte = API JSON BI TableReport do portal Nuxt/masterlink, acesso headless confirmado com `X-Client-ID: dgert-ctx`, 3372 entidades; parser puro testado em fixture JSON REAL, smoke live page=1 rpp=10 + JOIN nif↔entities verificado)
+**Última atualização:** 2026-06-05 (conector **GLEIF (LEI)** → NOVA tabela `lei_entities`, migração **044** — Legal Entity Identifiers (CC0, domínio público) de entidades PT: enriquece com LEI global de 20 chars, forma legal ELF, estado e registo oficial; base para mapear propriedade transfronteiriça via relações parent/ultimate-parent do GLEIF. Fonte = GLEIF API v1 `GET /api/v1/lei-records?filter[entity.legalAddress.country]=PT`, **sem autenticação**, paginação por `page[number]` (`meta.pagination.lastPage`). Parser puro `mapLeiRecord` testado em fixture REAL (5 registos PT), **24 testes verdes** próprios em isolamento (16 parser + 8 connector/repo); run live `GLEIF_MAX_PAGES=2` = **200 entidades** ingeridas (de **17 855** disponíveis), 0 skipped. JOINs verificados ao vivo: `registration_id`↔`entities.nif` (NIPC/NIF, exato) = 29/200 (ex.: JPM Automação 504496956, Gondo Eye 516182366); `legal_name`↔`entities.name` (gin_trgm `%`) = 181/200 LEI distintos. 190/200 registration_ids são NIFs de 9 dígitos (RA000487 = RNPC/IRN). Anterior: conector **TED** (Tenders Electronic Daily) → NOVA tabela `ted_notices`, migração **042** — procurement público da UE acima dos limiares; compradores/contratos PT que complementam o BASE.gov. Fonte = TED Search API v3 `POST /v3/notices/search`, **sem autenticação**, expert query `buyer-country=PRT`, scroll por `iterationNextToken`. Campos multilingues (`buyer-name`/`winner-name`/`notice-title`) resolvidos por preferência PT>EN. Parser puro testado em fixture REAL (5 notices PT), **24 testes verdes**; run live `TED_MAX_PAGES=2` = **200 notices** ingeridos (de 101 136 disponíveis), JOINs verificados: `supplier_name`↔`entities.name` (trgm) 75/75, `cpv=left(contracts.cpv,8)` 200/200. Anterior: conector DGSI jurisprudência CORRIGIDO — estava a ingerir 0 acórdãos por o dgsi.pt ter mudado de estrutura: URL antigo `/<base>.nsf/0?SearchView` dava 404/500 e os descritores vinham por `<br>` e não `;`. Recon ao vivo: pesquisa full-text Domino `/<base>.nsf/<viewId>?SearchView&Query=…&SearchMax=N` por tribunal (STJ+5 Relações), viewIds capturados; parser reescrito (datas MM/DD/YYYY→ISO, descritores `<br>`, relator, id por UNID) + novo `parseAcordaoDoc` para sumário (documento individual ISO-8859-1). 34 testes verdes em fixtures REAIS; run live = **300 acórdãos** ingeridos (50/tribunal), 30 com sumário, crime_tags corrupção=81/peculato=64/branqueamento=25/… Anterior: conector Financiamento dos Partidos (ECFP/Tribunal Constitucional) → NOVA tabela `party_financing`, migração 041 — subvenções públicas + donativos + contribuições por partido/ano, cruzáveis por NIF/nome do doador com `entities`/`contracts`; fonte = PDFs de contas anuais da ECFP. GAPS: a ECFP deixou de publicar a identidade dos doadores (CADA+RGPD, abr/2026) → só rubricas agregadas, `donor_nif`/`donor_name` NULL; maioria dos PDFs são scans sem texto; sem dataset em dados.gov.pt. Parser puro testado em fixture REAL (CHEGA 2024), run live 2024 = 7 rubricas ingeridas. Anterior: conector DGERT Certifica → NOVA tabela `certified_entities`, migração 039 — entidades formadoras certificadas pela DGERT, cruzáveis por NIF com `entities`/`contracts`/`eu_grants`; fonte = API JSON BI TableReport do portal Nuxt/masterlink, acesso headless confirmado com `X-Client-ID: dgert-ctx`, 3372 entidades; parser puro testado em fixture JSON REAL, smoke live page=1 rpp=10 + JOIN nif↔entities verificado)
 **Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
 **Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
 original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
@@ -26,8 +26,8 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 
 | Chave | Onde vive (tabela.coluna) | Formato / normalização | Força |
 |---|---|---|---|
-| **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif`, `company_officers.company_nif`, `entity_cae.nif`, `party_financing.donor_nif` (doador↔adjudicatário; NULL na fonte ECFP agregada); `indicator_values.dims` em `sns:portal-base` (`nifs_dos_adjudicantes`/`nifs_das_adjudicatarias`) | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
-| **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]`, `tourism_establishments.name`, `regulated_entities.entity_name`, `ted_notices.buyer_name`/`supplier_name`, `sanctions_pep.name`/`aliases[]` (GIN trigram) | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
+| **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif`, `company_officers.company_nif`, `entity_cae.nif`, `lei_entities.registration_id` (registeredAs GLEIF; em PT = NIPC/NIF), `party_financing.donor_nif` (doador↔adjudicatário; NULL na fonte ECFP agregada); `indicator_values.dims` em `sns:portal-base` (`nifs_dos_adjudicantes`/`nifs_das_adjudicatarias`) | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
+| **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]`, `tourism_establishments.name`, `regulated_entities.entity_name`, `ted_notices.buyer_name`/`supplier_name`, `sanctions_pep.name`/`aliases[]`, `lei_entities.legal_name` (GIN trigram) | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
 | **Município** | **`muni_crosswalk.municipio` (canónico, 308)**, `municipalities.name`, `contracts.execution_location` (campo 3), `events.municipality`, `mandates.municipality`, `indicator_values.region`, `tourism_establishments.municipality` (= `Concelho`) | nome PT; INE usa **geocod** numérico → resolver via `muni_crosswalk` (`byMunicipio`/`byGeocod`) | ⭐⭐⭐ (eixo territorial) |
 | **Distrito** | `contracts.execution_location` (campo 2), `events.district` | `execution_location` = "Portugal, <Distrito>, <Município>" | ⭐⭐ |
 | **Código geográfico (geocod)** | `indicator_values.region_code`; **canónico em `muni_crosswalk.geocod`** (DICOFRE 4 díg. do município) | INE: país=`PT`, nuts2/distrito=2 díg., **município=4 díg. (DICOFRE)**, freguesia=6 díg. | ⭐⭐⭐ (liga ao município/distrito via `muni_crosswalk`) |
@@ -394,6 +394,53 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 | `publication_date` | date | `2026-06-05` |
 | `url` | text | `https://ted.europa.eu/pt/notice/-/detail/387378-2026` |
 | `raw` | jsonb | notice cru completo da API |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+### `lei_entities` — GLEIF (Legal Entity Identifiers / LEI)
+
+- **Linhagem:** GLEIF API v1 → `sources/gleif/connector` (`ingestGleif`) → `archiveRaw` (JSON por página) + `mapLeiRecord` (parser puro) → `upsertLeiEntities` → tabela.
+- **Fonte (recon ao vivo 2026-06-05, SEM autenticação, licença CC0):** `GET https://api.gleif.org/api/v1/lei-records`
+  - Query: `?filter[entity.legalAddress.country]=PT&page[size]=100&page[number]=N`
+  - Resposta JSON:API: `{ meta:{ pagination:{ currentPage, lastPage, perPage, total } }, links:{ next, last }, data:[ { type:"lei-records", id, attributes:{...} } ] }`
+  - **Paginação**: por `page[number]` (1..`meta.pagination.lastPage`); `total`=**17 855** entidades PT (golden copy diária).
+- **Migração:** `044_lei_entities.sql`.
+- **Grão:** uma entidade jurídica com LEI, 1 linha por `lei` (identificador global de 20 caracteres). PK = `lei`.
+- **Script de ingestão:** `ingest:gleif` (`ingest-gleif.ts`, `withLock("ingest:gleif", 3600)` + `ingestion_runs` + `cacheInvalidateAll`). Env: `GLEIF_COUNTRY=ISO2` (default PT), `GLEIF_MAX_PAGES=N` (teto de páginas; default 200 × 100 = 20 000 entidades/corrida).
+- **Por que enriquece:** o LEI é o identificador global de entidade jurídica; via as relações `direct-parent`/`ultimate-parent` do GLEIF (não ingeridas nesta v1, disponíveis no `raw`/endpoints `/lei-records/{lei}/...`) permite reconstruir **cadeias de propriedade transfronteiriça** (holdings UE, offshore). A `legal_form` (código ELF, norma ISO 20275) e o `registration_id` (registo oficial) padronizam a identificação.
+- **Campos nativos mapeados (parser puro `mapLeiRecord`):**
+
+| Campo nativo GLEIF (`data[].attributes`) | Coluna DB | Nota |
+|---|---|---|
+| `lei` (ou `id` do recurso JSON:API) | `id` / `lei` | 20 chars alfanuméricos; PK estável |
+| `entity.legalName.name` | `legal_name` | razão social |
+| `entity.legalAddress.country` | `country` | ISO2 (`PT`) |
+| `entity.legalForm.id` | `legal_form` | código ELF (ISO 20275): `USOG` (Lda), `DFE5`/`VF4C` (S.A.), … |
+| `entity.status` | `status` | `ACTIVE` \| `INACTIVE` |
+| `entity.registeredAt.id` | `registration_authority` | RA code GLEIF; **RA000487** = Registo Nacional de Pessoas Coletivas (IRN, PT) |
+| `entity.registeredAs` | `registration_id` | ID no registo de origem; **em PT = NIPC/NIF** (9 dígitos) |
+| (registo cru completo) | `raw` | inclui `registration.*`, endereços, `relationships` parent/ultimate-parent |
+
+- **Chaves de ligação:**
+  - `registration_id` ↔ `entities.nif`, `contracts.contractor_nif` (**b-tree exato**) → o `registeredAs` PT é, em regra, o **NIPC/NIF** (190/200 da amostra são NIFs de 9 dígitos). Ligação dura entidade↔LEI.
+  - `legal_name` ↔ `entities.name`, `contracts.contractor` (**gin_trgm**, `%`/`ILIKE`) → fallback fuzzy quando o NIF não casa (entidade estrangeira, RA não-PT).
+- **Casos de uso anti-corrupção:**
+  - adjudicatário/empresa PT → LEI → relações `ultimate-parent` no `raw` → **beneficiário último transfronteiriço** (holding/offshore)
+  - normalizar a identidade de entidades que aparecem em `contracts`/`eu_grants`/`ted_notices` com nomes ligeiramente diferentes (LEI + NIF como âncora dura)
+  - cruzar `legal_form` (S.A. vs Lda vs sucursal) com padrões de contratação
+- **TDD com fixture REAL** (`gleif-pt-lei.json`, capturado da API ao vivo: 5 registos LEI PT, ELF `USOG`/`VF4C`/`DFE5`): **24 testes verdes próprios** em isolamento (16 parser `mapLeiRecord` incl. robustez null/id-fallback/throw + 8 connector paginação/idempotência/tolerância + round-trip `upsertLeiEntities`).
+- **Acesso confirmado ao vivo + run real (2026-06-05):** `GET` sem auth → **200 entidades PT** ingeridas (`GLEIF_MAX_PAGES=2`, 0 skipped); `total=17 855`, `lastPage=179`. JOIN verificado: `registration_id`=`entities.nif` = **29/200** matches exatos (ex.: *JPM - Automação e Equipamentos Industriais, S.A.* 504496956, *Gondo Eye, Lda* 516182366); `legal_name` % `entities.name` (trgm) = **181/200** LEI distintos. Distribuição ELF: USOG=160, DFE5=18, 6L6P=12, VF4C=6. RA000487 (RNPC/IRN)=190. Snapshot cru por página em `data/raw/gleif/YYYY-MM-DD/`.
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `98450093B09B7B82BD30` (= `lei`) |
+| `lei` | text | `98450093B09B7B82BD30` |
+| `legal_name` | text | `Wisdom Embrace - Lda` |
+| `country` | text | `PT` |
+| `legal_form` | text | `USOG` (código ELF ISO 20275) |
+| `status` | text | `ACTIVE` |
+| `registration_authority` | text | `RA000487` (RNPC/IRN PT) |
+| `registration_id` | text | `515985155` (= NIPC/NIF em PT) |
+| `raw` | jsonb | registo lei-records cru completo (inclui relações parent) |
 | `ingested_at` | timestamptz | momento da ingestão |
 
 ### `sanctions_pep` — OpenSanctions (sanções consolidadas + PEP)
