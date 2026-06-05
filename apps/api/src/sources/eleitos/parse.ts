@@ -93,6 +93,118 @@ const DATA_ROW_MAX_INDENT = 20;
 const PARTY_TOKEN_RE = /^[A-ZÀ-Þ0-9][A-ZÀ-Þ0-9./\- ]*$/;
 
 /**
+ * Palavras de ligação que aparecem em nomes de pessoas em maiúsculas no SIREL.
+ * Ex.: "COSTA E SILVA", "CUNHA DA SILVA", "CORREIA DOS SANTOS".
+ * Usadas na detecção de sangramento de nome em campo de freguesia (BUG 2).
+ */
+const PT_NAME_CONNECTORS = new Set(["E", "DE", "DA", "DO", "DAS", "DOS", "D"]);
+
+/**
+ * Conjunto de siglas conhecidas de partidos / coligações portuguesas.
+ * Usado para distinguir um campo de partido de um nome de pessoa quando a
+ * coluna do nome está em branco no PDF (BUG 1).
+ */
+const KNOWN_PARTIES = new Set([
+  // partidos com assento parlamentar ou histórico relevante
+  "PS", "PSD", "PPD/PSD", "AD", "CDS", "CDS-PP", "BE", "PCP", "PEV",
+  "CDU", "PCP-PEV", "PAN", "IL", "LIVRE", "L/LIVRE",
+  "CHEGA", "CH", "MPT", "PURP", "RIR", "ADN", "JPP",
+  // coligações compostas frequentes no SIREL
+  "PPD/PSD.CDS-PP", "PPD/PSD.MPT", "PPD/PSD.IL", "PPD/PSD.CDS-PP.PPT",
+  "PPD/PSD.CDS-PP.MPT", "PS.PPD/PSD", "PS.BE",
+]);
+
+/**
+ * Devolve true quando o token parece ser uma sigla de partido / coligação
+ * em vez de um nome de pessoa.
+ *
+ * Critérios (OR):
+ *   1. Está no conjunto de partidos conhecidos.
+ *   2. Corresponde ao padrão de coligação: siglas de ≤10 chars separadas por
+ *      ponto, hífen ou barra — inteiramente em maiúsculas, sem letras minúsculas.
+ *      Ex.: "PS", "PPD/PSD", "PCP-PEV", "PPD/PSD.CDS-PP.MPT".
+ *   3. Começa por prefixo de grupo cívico ("GCE", "GCC") ou palavra-chave
+ *      ("Movimento ", "Juntos ", "Por ") — grupos independentes sem sigla.
+ *
+ * O que NÃO é partido: nomes de pessoas ("JORGE DA SILVA"), palavras minúsculas,
+ * sequências com letras minúsculas, tokens com ≥3 palavras.
+ */
+function looksLikeParty(token: string): boolean {
+  if (!token) return false;
+  const t = token.trim();
+
+  // 1. Lista estática de conhecidos.
+  if (KNOWN_PARTIES.has(t)) return true;
+
+  // 2. Padrão estrutural de coligação: só maiúsculas, dígitos, '.', '/', '-'.
+  //    Tem de ter pelo menos um '.' ou '/' (senão pode ser abreviatura de nome).
+  //    Comprimento máximo 40 chars para não engolir nomes CAPS acidentalmente.
+  if (
+    t.length <= 40 &&
+    /^[A-ZÀÁÂÃÉÊÍÓÔÕÚÇ0-9][A-ZÀÁÂÃÉÊÍÓÔÕÚÇ0-9./\-]*$/.test(t) &&
+    /[./-]/.test(t)
+  ) {
+    return true;
+  }
+
+  // 3. Grupos cívicos e independentes.
+  if (/^(GCE|GCC|Movimento |Juntos |Por )/i.test(t)) return true;
+
+  return false;
+}
+
+/**
+ * Detecta e separa o sangramento de nome de pessoa no campo da freguesia (BUG 2).
+ *
+ * Quando o pdftotext -layout quebra uma linha longa de freguesia numa única linha
+ * física, o nome do presidente pode ficar colado (sem ≥2 espaços de separação)
+ * ao fim do nome da freguesia. splitFields não consegue distinguir os dois campos.
+ *
+ * Heurística: procura o ponto mais à esquerda onde começam ≥3 palavras
+ * consecutivas em MAIÚSCULAS (palavras de conteúdo, excluindo conectores como
+ * "E", "DE", "DA" que podem aparecer em qualquer contexto).
+ * Um nome de presidente no SIREL tem sempre ≥3 palavras de conteúdo em CAPS.
+ *
+ * Devolve { parishPart, namePart } se encontrar, ou null caso contrário.
+ */
+function extractTrailingName(
+  s: string,
+): { parishPart: string; namePart: string } | null {
+  const words = s.split(/\s+/);
+  // Precisa de pelo menos 4 words para ter um parish + ≥3 name words.
+  if (words.length < 4) return null;
+
+  for (let start = 0; start < words.length - 2; start++) {
+    let capsCount = 0;
+    let valid = true;
+    for (let j = start; j < words.length; j++) {
+      const w = words[j];
+      const isCapsContent =
+        /^[A-ZÀÁÂÃÉÊÍÓÔÕÚÇ]{2,}$/.test(w) && !PT_NAME_CONNECTORS.has(w);
+      const isConnector = PT_NAME_CONNECTORS.has(w) && capsCount >= 1;
+      if (isCapsContent) {
+        capsCount++;
+      } else if (isConnector) {
+        // Conector de nome no meio de um bloco CAPS — continua.
+      } else {
+        // Palavra minúscula, mista, ou conector sem CAPS antes → não é nome.
+        valid = false;
+        break;
+      }
+    }
+    if (valid && capsCount >= 3) {
+      const parishPart = words.slice(0, start).join(" ").trim();
+      const namePart = words.slice(start).join(" ").trim();
+      // Só aceita se a parte da freguesia não ficar vazia.
+      if (parishPart.length > 0) {
+        return { parishPart, namePart };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Tenta extrair (district, municipality) de uma linha de cabeçalho.
  * Devolve {} se a linha não for um cabeçalho de distrito/concelho.
  *
@@ -194,15 +306,49 @@ export function parseEleitos(
 
     if (isJF) {
       // [freguesia, presidente, party?]
-      parish = first;
-      municipality = headerMunicipality ?? "";
-      personName = fields[1] ? squish(fields[1]) : null;
-      party = fields[2] ? squish(fields[2]) : null;
+      const rawParish = squish(fields[0]);
+
+      // BUG 2 (parish bleed): quando o pdftotext quebra uma linha longa de
+      // freguesia, o nome do presidente fica colado ao fim do nome da freguesia
+      // sem separador de ≥2 espaços — fields[0] contém ambos.
+      // extractTrailingName detecta o fragmento CAPS de ≥3 palavras de conteúdo
+      // no fim do campo e separa-o do nome da freguesia.
+      const bleed = extractTrailingName(rawParish);
+      if (bleed && !looksLikeParty(bleed.namePart)) {
+        // Nome recuperado do fragmento sangrado; partido vem de fields[1].
+        parish = bleed.parishPart;
+        municipality = headerMunicipality ?? "";
+        personName = bleed.namePart;
+        // O partido está em fields[1] (houve colapso: [parish+nome, partido]).
+        const partyCandidate = fields[1] ? squish(fields[1]) : null;
+        party = partyCandidate && looksLikeParty(partyCandidate) ? partyCandidate : null;
+        // BUG 1 não se aplica aqui — o nome foi recuperado do fragmento.
+      } else {
+        // Extracção normal: [freguesia, presidente, partido?]
+        parish = rawParish;
+        municipality = headerMunicipality ?? "";
+        personName = fields[1] ? squish(fields[1]) : null;
+        party = fields[2] ? squish(fields[2]) : null;
+
+        // BUG 1 (JF): quando a coluna do nome está em branco, o pdftotext
+        // colapsa as colunas e fields[1] recebe a sigla do partido.
+        // Detecta: dois campos totais (lugar + partido) sem campo de nome.
+        if (personName && looksLikeParty(personName) && fields.length === 2) {
+          party = personName;
+          personName = null;
+        }
+      }
     } else {
       // CM: [municipio, presidente, party?]
       municipality = first;
       personName = fields[1] ? squish(fields[1]) : null;
       party = fields[2] ? squish(fields[2]) : null;
+
+      // BUG 1 (CM): quando a coluna do nome está em branco, fields[1] = partido.
+      if (personName && looksLikeParty(personName) && fields.length === 2) {
+        party = personName;
+        personName = null;
+      }
     }
 
     // "a)" no campo do nome = informação não comunicada.
