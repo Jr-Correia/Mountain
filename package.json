@@ -15,6 +15,7 @@
     "ingest:legal-acts": "bun run apps/api/src/ingest-legal-acts.ts",
     "ingest:audits": "bun run apps/api/src/ingest-audits.ts",
     "ingest:eu-grants": "bun run apps/api/src/ingest-eu-grants.ts",
+    "ingest:ted": "bun run apps/api/src/ingest-ted.ts",
     "ingest:ifap": "bun run apps/api/src/ingest-ifap.ts",
     "ingest:company-officers": "bun run apps/api/src/ingest-company-officers.ts",
     "ingest:sicae": "bun run apps/api/src/ingest-sicae.ts",
