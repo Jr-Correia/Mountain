@@ -214,6 +214,7 @@ export interface AskResult {
   summary: unknown; sources: AskSource[]; viz: AskViz; notes?: string[];
   unanswerable?: { reason: string };
   suggestions?: string[];
+  presentation?: { html: string };
 }
 export interface AskJobResponse {
   jobId: string; status: "pending" | "running" | "done" | "failed";
