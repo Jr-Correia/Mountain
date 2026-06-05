@@ -3,6 +3,7 @@ import { sql } from "../../../src/db/client";
 import { FakeLlm } from "../../../src/ask/llm";
 import { ScriptedLlm } from "../_helpers";
 import { answerFreeQuery, AskDataGapError, AskLowConfidenceError } from "../../../src/ask/sql/free-query";
+import { buildSrcdoc } from "../../../src/ask/sql/iframe";
 
 beforeAll(async () => {
   await sql`TRUNCATE contracts`;
@@ -45,4 +46,20 @@ test("verificação sem confiança lança AskLowConfidenceError", async () => {
     { ok: false, problems: ["join errado"], correctedSql: null },
   ]);
   await expect(answerFreeQuery({ question: "quantos?", llm, sql, catalogText: catalog })).rejects.toBeInstanceOf(AskLowConfidenceError);
+});
+
+test("anexa presentation (irmão de summary) quando a IA gera", async () => {
+  const llm = new FakeLlm({ complete: { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null, ok: true, problems: [], html: "<svg></svg>" } });
+  const r = await answerFreeQuery({ question: "quantos?", llm, sql, catalogText: catalog });
+  expect(r.presentation?.html).toContain("window.DATA=");   // veio embrulhado por buildSrcdoc
+  expect(r.presentation?.html).toContain("<svg></svg>");
+  expect((r.summary as any).presentation).toBeUndefined();   // NUNCA dentro de summary
+});
+
+test("sem presentation quando a geração falha (fallback)", async () => {
+  // html inválido (sem tag de bloco) → generatePresentation devolve null
+  const llm = new FakeLlm({ complete: { sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null, ok: true, problems: [], html: "texto" } });
+  const r = await answerFreeQuery({ question: "quantos?", llm, sql, catalogText: catalog });
+  expect(r.presentation).toBeUndefined();
+  expect(r.summary).toEqual({ rows: [{ n: 3 }] });           // resposta intacta
 });
