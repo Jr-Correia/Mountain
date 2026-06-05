@@ -90,6 +90,8 @@ export interface WaveOpts {
   themes?: string[];
   limit?: number;
   delayMs?: number;
+  /** Shard determinístico {k,i} para drenagem paralela (workers disjuntos). */
+  shard?: { k: number; i: number };
 }
 
 /**
@@ -108,8 +110,9 @@ export async function ingestIneCatalogWave(
   const limit = opts.limit ?? 200;
   const delayMs = opts.delayMs ?? 150;
   const themes = opts.themes;
+  const shard = opts.shard;
 
-  const pending = await selectCatalogForIngest({ themes, limit });
+  const pending = await selectCatalogForIngest({ themes, limit, shard });
   console.log(`[INE-wave] ${pending.length} indicadores pendentes para ingerir`);
 
   let totalIndicators = 0;

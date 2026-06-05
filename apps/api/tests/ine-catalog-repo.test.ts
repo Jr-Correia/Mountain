@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { sql } from "../src/db/client";
 import {
+  countCatalogPending,
   markCatalogIngested,
   selectCatalogForIngest,
   upsertIneCatalog,
@@ -129,5 +130,104 @@ describe("markCatalogIngested", () => {
     `;
     expect(row.value_count).toBe(999);
     expect(row.values_ingested_at).not.toBeNull();
+  });
+});
+
+// ── sharding (drenagem paralela) ────────────────────────────────────────────
+
+/** Gera N entradas mínimas (varcds distintos) para testar a partição por shard. */
+function shardEntries(n: number) {
+  return Array.from({ length: n }, (_, idx) => {
+    const varcd = `SHARD${String(idx).padStart(3, "0")}`;
+    return {
+      varcd,
+      theme: "Tema-Shard",
+      subtheme: null,
+      title: `Indicador ${idx}`,
+      geoLevel: null,
+      periodicity: null,
+      lastPeriod: null,
+      updatedDate: null,
+      jsonDatasetUrl: null,
+      raw: { varcd },
+    };
+  });
+}
+
+describe("selectCatalogForIngest — shard", () => {
+  it("as 3 partições {k:3,i:0/1/2} são disjuntas e a união cobre todos os varcd", async () => {
+    const entries = shardEntries(9);
+    await upsertIneCatalog(entries);
+    const allVarcds = new Set(entries.map((e) => e.varcd));
+
+    const s0 = await selectCatalogForIngest({ limit: 1000, shard: { k: 3, i: 0 } });
+    const s1 = await selectCatalogForIngest({ limit: 1000, shard: { k: 3, i: 1 } });
+    const s2 = await selectCatalogForIngest({ limit: 1000, shard: { k: 3, i: 2 } });
+
+    const set0 = new Set(s0.map((r) => r.varcd));
+    const set1 = new Set(s1.map((r) => r.varcd));
+    const set2 = new Set(s2.map((r) => r.varcd));
+
+    // Pairwise disjoint: nenhuma interseção entre os três conjuntos.
+    for (const v of set0) {
+      expect(set1.has(v)).toBe(false);
+      expect(set2.has(v)).toBe(false);
+    }
+    for (const v of set1) {
+      expect(set2.has(v)).toBe(false);
+    }
+
+    // União == todos os 9 varcds (cobertura completa).
+    const union = new Set([...set0, ...set1, ...set2]);
+    expect(union.size).toBe(allVarcds.size);
+    for (const v of allVarcds) {
+      expect(union.has(v)).toBe(true);
+    }
+
+    // Soma das contagens == total (corolário de disjunto + completo).
+    expect(set0.size + set1.size + set2.size).toBe(9);
+  });
+
+  it("o shard combina com o filtro de pendentes (markCatalogIngested remove a entrada)", async () => {
+    const entries = shardEntries(9);
+    await upsertIneCatalog(entries);
+
+    // Descobrir a que shard pertence SHARD000 e marcá-lo ingerido.
+    const before = await selectCatalogForIngest({ limit: 1000, shard: { k: 3, i: 0 } });
+    const target = before.find((r) => r.varcd === "SHARD000");
+    if (target) {
+      await markCatalogIngested("SHARD000", 5);
+      const after = await selectCatalogForIngest({ limit: 1000, shard: { k: 3, i: 0 } });
+      expect(after.some((r) => r.varcd === "SHARD000")).toBe(false);
+    }
+  });
+});
+
+describe("countCatalogPending", () => {
+  it("conta todos os pendentes sem filtros", async () => {
+    await upsertIneCatalog(ENTRIES);
+    expect(await countCatalogPending()).toBe(3);
+  });
+
+  it("desconta os já ingeridos", async () => {
+    await upsertIneCatalog(ENTRIES);
+    await markCatalogIngested("TEST001", 1);
+    expect(await countCatalogPending()).toBe(2);
+  });
+
+  it("a soma das contagens por shard {k:3} == total de pendentes", async () => {
+    const entries = shardEntries(9);
+    await upsertIneCatalog(entries);
+
+    const c0 = await countCatalogPending({ shard: { k: 3, i: 0 } });
+    const c1 = await countCatalogPending({ shard: { k: 3, i: 1 } });
+    const c2 = await countCatalogPending({ shard: { k: 3, i: 2 } });
+
+    expect(c0 + c1 + c2).toBe(9);
+  });
+
+  it("filtra por theme", async () => {
+    await upsertIneCatalog(ENTRIES);
+    expect(await countCatalogPending({ themes: ["Comércio internacional"] })).toBe(1);
   });
 });
