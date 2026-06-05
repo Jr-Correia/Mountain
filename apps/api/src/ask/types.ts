@@ -17,6 +17,7 @@ export interface CapabilityResult {
   sources: Source[];
   viz: VizSpec;
   notes?: string[];
+  presentation?: { html: string };
 }
 
 export interface Plan {
@@ -33,6 +34,7 @@ export interface AskResult extends CapabilityResult {
   capabilityId: string | null;
   unanswerable?: { reason: string };
   suggestions?: string[];
+  presentation?: { html: string };
 }
 
 export type AskJobStatus = "pending" | "running" | "done" | "failed";
