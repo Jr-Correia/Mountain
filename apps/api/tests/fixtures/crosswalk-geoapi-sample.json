@@ -1,0 +1,13 @@
+[
+  { "nome": "Águeda", "dtmn": "0101", "codigoine": "0101", "freguesias": ["Agadão", "Aguada de Baixo"] },
+  { "nome": "Beja", "dtmn": "0205", "codigoine": "0205", "freguesias": ["Baleizão", "Beringel"] },
+  { "nome": "Faro", "dtmn": "0805", "codigoine": "0805", "freguesias": ["Conceição", "Estoi"] },
+  { "nome": "Cascais", "dtmn": "1105", "codigoine": "1105", "freguesias": ["Alcabideche", "São Domingos de Rana"] },
+  { "nome": "Lisboa", "dtmn": "1106", "codigoine": "1106", "freguesias": ["Ajuda", "Alcântara"] },
+  { "nome": "Sintra", "dtmn": "1111", "codigoine": "1111", "freguesias": ["Algueirão-Mem Martins", "Almargem do Bispo"] },
+  { "nome": "Porto", "dtmn": "1312", "codigoine": "1312", "freguesias": ["Bonfim", "Campanhã"] },
+  { "nome": "Funchal", "dtmn": "3103", "codigoine": "3103", "freguesias": ["Funchal (Santa Luzia)", "Funchal (Santa Maria Maior)"] },
+  { "nome": "Porto Santo", "dtmn": "3201", "codigoine": "3201", "freguesias": ["Porto Santo"] },
+  { "nome": "Ponta Delgada", "dtmn": "4203", "codigoine": "4203", "freguesias": ["Ajuda da Bretanha", "Arrifes"] },
+  { "nome": "Corvo", "dtmn": "4901", "codigoine": "4901", "freguesias": ["Corvo"] }
+]
