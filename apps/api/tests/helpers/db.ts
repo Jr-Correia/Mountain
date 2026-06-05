@@ -53,6 +53,10 @@ export async function resetCompanyOfficers() {
   await sql`TRUNCATE company_officers`;
 }
 
+export async function resetEntityCae() {
+  await sql`TRUNCATE entity_cae`;
+}
+
 export async function resetIneCatalog() {
   await sql`TRUNCATE ine_catalog`;
 }
