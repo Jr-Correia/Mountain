@@ -20,6 +20,7 @@
     "ingest:arquivo": "bun run apps/api/src/ingest-arquivo.ts",
     "ingest:news-articles": "bun run apps/api/src/ingest-news-articles.ts",
     "ingest:crosswalk": "bun run apps/api/src/ingest-crosswalk.ts",
+    "ingest:turismo": "bun run apps/api/src/ingest-turismo.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",

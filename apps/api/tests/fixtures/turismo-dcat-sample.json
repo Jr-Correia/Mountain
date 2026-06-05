@@ -1,0 +1,319 @@
+{
+  "@type": "dcat:Catalog",
+  "conformsTo": "https://project-open-data.cio.gov/v1.1/schema",
+  "dataset": [
+    {
+      "@type": "dcat:Dataset",
+      "identifier": "https://www.arcgis.com/home/item.html?id=53d5666d53484647b04dc38ac523e162",
+      "landingPage": "https://dadosabertos.turismodeportugal.pt/documents/turismoportugal::sigtur",
+      "title": "sigtur",
+      "description": "A última atualização dos dados foi a 5/6/2026",
+      "keyword": [
+        "sigtur"
+      ],
+      "issued": "2018-10-30T18:15:56.000Z",
+      "modified": "2026-06-05T07:01:41.000Z",
+      "publisher": {
+        "name": "Turismo de Portugal"
+      },
+      "contactPoint": {
+        "@type": "vcard:Contact",
+        "fn": "turismodeportugalSIG",
+        "hasEmail": "mailto:dadosabertos@turismodeportugal.pt"
+      },
+      "accessLevel": "public",
+      "spatial": "",
+      "license": "",
+      "distribution": [
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS Hub Dataset",
+          "format": "Web Page",
+          "mediaType": "text/html",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/documents/turismoportugal::sigtur"
+        }
+      ],
+      "theme": ""
+    },
+    {
+      "@type": "dcat:Dataset",
+      "identifier": "https://www.arcgis.com/home/item.html?id=4e62eb1977564991bd01e61d7aa8266f&sublayer=6",
+      "landingPage": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::estabelecimentos-de-alojamento-local",
+      "title": "Estabelecimentos de Alojamento Local",
+      "description": "A última atualização dos dados foi a 3/6/2026",
+      "keyword": [
+        "Alojamento Turístico"
+      ],
+      "issued": "2024-04-03T17:02:28.000Z",
+      "modified": "2026-06-03T07:01:05.000Z",
+      "publisher": {
+        "name": "Turismo de Portugal"
+      },
+      "contactPoint": {
+        "@type": "vcard:Contact",
+        "fn": "turismodeportugalSIG",
+        "hasEmail": "mailto:dadosabertos@turismodeportugal.pt"
+      },
+      "accessLevel": "public",
+      "spatial": "-9.5062,36.9988,-6.2348,42.1180",
+      "license": "",
+      "distribution": [
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS Hub Dataset",
+          "format": "Web Page",
+          "mediaType": "text/html",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::estabelecimentos-de-alojamento-local"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS GeoService",
+          "format": "ArcGIS GeoServices REST API",
+          "mediaType": "application/json",
+          "accessURL": "https://servergeo.sgeconomia.gov.pt/arcgis/rest/services/TDP/OpenData_AL/MapServer/6"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "CSV",
+          "format": "CSV",
+          "mediaType": "text/csv",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4e62eb1977564991bd01e61d7aa8266f/csv?layers=6"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "Shapefile",
+          "format": "ZIP",
+          "mediaType": "application/zip",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4e62eb1977564991bd01e61d7aa8266f/shapefile?layers=6"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "GeoJSON",
+          "format": "GeoJSON",
+          "mediaType": "application/vnd.geo+json",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4e62eb1977564991bd01e61d7aa8266f/geojson?layers=6"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "KML",
+          "format": "KML",
+          "mediaType": "application/vnd.google-earth.kml+xml",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4e62eb1977564991bd01e61d7aa8266f/kml?layers=6"
+        }
+      ],
+      "theme": [
+        "geospatial"
+      ]
+    },
+    {
+      "@type": "dcat:Dataset",
+      "identifier": "https://www.arcgis.com/home/item.html?id=84912bbcfc7041eba5722a6f52b6bddf&sublayer=0",
+      "landingPage": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::empreendimentos-turísticos-existentes",
+      "title": "Empreendimentos Turísticos Existentes",
+      "description": "A última atualização dos dados foi a 3/6/2026",
+      "keyword": [
+        "Alojamento Turístico"
+      ],
+      "issued": "2024-04-03T17:07:49.000Z",
+      "modified": "2026-06-03T07:00:59.000Z",
+      "publisher": {
+        "name": "Turismo de Portugal"
+      },
+      "contactPoint": {
+        "@type": "vcard:Contact",
+        "fn": "turismodeportugalSIG",
+        "hasEmail": "mailto:dadosabertos@turismodeportugal.pt"
+      },
+      "accessLevel": "public",
+      "spatial": "-9.4814,37.0047,-6.2332,42.1316",
+      "license": "",
+      "distribution": [
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS Hub Dataset",
+          "format": "Web Page",
+          "mediaType": "text/html",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::empreendimentos-turísticos-existentes"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS GeoService",
+          "format": "ArcGIS GeoServices REST API",
+          "mediaType": "application/json",
+          "accessURL": "https://servergeo.sgeconomia.gov.pt/arcgis/rest/services/TDP/OpenData_ETExistentes/MapServer/0"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "CSV",
+          "format": "CSV",
+          "mediaType": "text/csv",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/84912bbcfc7041eba5722a6f52b6bddf/csv?layers=0"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "Shapefile",
+          "format": "ZIP",
+          "mediaType": "application/zip",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/84912bbcfc7041eba5722a6f52b6bddf/shapefile?layers=0"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "GeoJSON",
+          "format": "GeoJSON",
+          "mediaType": "application/vnd.geo+json",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/84912bbcfc7041eba5722a6f52b6bddf/geojson?layers=0"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "KML",
+          "format": "KML",
+          "mediaType": "application/vnd.google-earth.kml+xml",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/84912bbcfc7041eba5722a6f52b6bddf/kml?layers=0"
+        }
+      ],
+      "theme": [
+        "geospatial"
+      ]
+    },
+    {
+      "@type": "dcat:Dataset",
+      "identifier": "https://www.arcgis.com/home/item.html?id=4c925bf51e34404b9c06e036538174e3&sublayer=10",
+      "landingPage": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::casinos",
+      "title": "Casinos",
+      "description": "A última atualização dos dados foi a 3/6/2026",
+      "keyword": [
+        "Atividades Turísticas"
+      ],
+      "issued": "2024-04-03T17:05:14.000Z",
+      "modified": "2026-06-03T07:00:44.000Z",
+      "publisher": {
+        "name": "Turismo de Portugal"
+      },
+      "contactPoint": {
+        "@type": "vcard:Contact",
+        "fn": "turismodeportugalSIG",
+        "hasEmail": "mailto:dadosabertos@turismodeportugal.pt"
+      },
+      "accessLevel": "public",
+      "spatial": "-9.3974,37.0733,-7.4515,41.7614",
+      "license": "",
+      "distribution": [
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS Hub Dataset",
+          "format": "Web Page",
+          "mediaType": "text/html",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::casinos"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS GeoService",
+          "format": "ArcGIS GeoServices REST API",
+          "mediaType": "application/json",
+          "accessURL": "https://servergeo.sgeconomia.gov.pt/arcgis/rest/services/TDP/OpenData_Casinos/MapServer/10"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "CSV",
+          "format": "CSV",
+          "mediaType": "text/csv",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4c925bf51e34404b9c06e036538174e3/csv?layers=10"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "Shapefile",
+          "format": "ZIP",
+          "mediaType": "application/zip",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4c925bf51e34404b9c06e036538174e3/shapefile?layers=10"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "GeoJSON",
+          "format": "GeoJSON",
+          "mediaType": "application/vnd.geo+json",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4c925bf51e34404b9c06e036538174e3/geojson?layers=10"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "KML",
+          "format": "KML",
+          "mediaType": "application/vnd.google-earth.kml+xml",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/4c925bf51e34404b9c06e036538174e3/kml?layers=10"
+        }
+      ],
+      "theme": [
+        "geospatial"
+      ]
+    },
+    {
+      "@type": "dcat:Dataset",
+      "identifier": "https://www.arcgis.com/home/item.html?id=c2c01811b0b24be486eff5aeced5e2e3&sublayer=11",
+      "landingPage": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::bingos-3",
+      "title": "Bingos",
+      "description": "A última atualização dos dados foi a 3/6/2026",
+      "keyword": [
+        "Atividades Turísticas"
+      ],
+      "issued": "2024-04-03T17:03:17.000Z",
+      "modified": "2026-06-03T07:00:39.000Z",
+      "publisher": {
+        "name": "Turismo de Portugal"
+      },
+      "contactPoint": {
+        "@type": "vcard:Contact",
+        "fn": "turismodeportugalSIG",
+        "hasEmail": "mailto:dadosabertos@turismodeportugal.pt"
+      },
+      "accessLevel": "public",
+      "spatial": "-9.3974,37.0733,-7.4515,41.7614",
+      "license": "",
+      "distribution": [
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS Hub Dataset",
+          "format": "Web Page",
+          "mediaType": "text/html",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/datasets/turismoportugal::bingos-3"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "ArcGIS GeoService",
+          "format": "ArcGIS GeoServices REST API",
+          "mediaType": "application/json",
+          "accessURL": "https://servergeo.sgeconomia.gov.pt/arcgis/rest/services/TDP/OpenData_Bingos/MapServer/11"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "CSV",
+          "format": "CSV",
+          "mediaType": "text/csv",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/c2c01811b0b24be486eff5aeced5e2e3/csv?layers=11"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "Shapefile",
+          "format": "ZIP",
+          "mediaType": "application/zip",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/c2c01811b0b24be486eff5aeced5e2e3/shapefile?layers=11"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "GeoJSON",
+          "format": "GeoJSON",
+          "mediaType": "application/vnd.geo+json",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/c2c01811b0b24be486eff5aeced5e2e3/geojson?layers=11"
+        },
+        {
+          "@type": "dcat:Distribution",
+          "title": "KML",
+          "format": "KML",
+          "mediaType": "application/vnd.google-earth.kml+xml",
+          "accessURL": "https://dadosabertos.turismodeportugal.pt/api/download/v1/items/c2c01811b0b24be486eff5aeced5e2e3/kml?layers=11"
+        }
+      ],
+      "theme": [
+        "geospatial"
+      ]
+    }
+  ]
+}
