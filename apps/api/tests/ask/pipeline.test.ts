@@ -57,3 +57,20 @@ test("mode=generic corre a consulta livre e devolve resultado com fonte query", 
   expect(r.capabilityId).toBe("consulta_livre");
   expect(r.sources.some((s) => s.kind === "query")).toBe(true);
 });
+
+test("mode=generic passa presentation e o narrador NÃO vê o html", async () => {
+  await sql`TRUNCATE contracts`;
+  await sql`INSERT INTO contracts (id, source, raw, value_eur) VALUES ('c1','t','{}',10),('c2','t','{}',20)`;
+  let narratorSaw = "";
+  const llm = {
+    async complete(o: any) {
+      // complete serve planner+generate+verify+present; o objeto canónico satisfaz todos os schemas
+      return o.schema.parse({ capabilityId: null, mode: "generic", sql: "SELECT count(*)::int AS n FROM contracts", dataGap: null, ok: true, problems: [], html: "<svg></svg>" });
+    },
+    async narrate(o: any) { narratorSaw = o.user; return ""; },
+  };
+  const reg = new CapabilityRegistry();
+  const r = await answerQuestion("quantos contratos?", reg, llm as any);
+  expect(r.presentation?.html).toContain("<svg></svg>");
+  expect(narratorSaw).not.toContain("<svg");   // o html nunca entra no prompt do narrador
+});
