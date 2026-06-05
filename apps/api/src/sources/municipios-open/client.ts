@@ -20,6 +20,7 @@ async function safeFetch(url: string): Promise<Response | null> {
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": UA, Accept: "application/json, text/csv, */*" },
+      signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) {
       console.warn(`[municipios-open] HTTP ${res.status} — ${url}`);
