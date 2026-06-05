@@ -108,7 +108,7 @@ export async function selectCatalogForIngest(
     ? sql`AND theme = ANY(${sql.array(themes!)})`
     : sql``;
   const shardCond = shard
-    ? sql`AND mod(abs(hashtext(varcd)), ${shard.k}) = ${shard.i}`
+    ? sql`AND mod(abs(hashtext(varcd)::bigint), ${shard.k}) = ${shard.i}`
     : sql``;
 
   return sql<CatalogForIngest[]>`
@@ -137,7 +137,7 @@ export async function countCatalogPending(
     ? sql`AND theme = ANY(${sql.array(themes!)})`
     : sql``;
   const shardCond = shard
-    ? sql`AND mod(abs(hashtext(varcd)), ${shard.k}) = ${shard.i}`
+    ? sql`AND mod(abs(hashtext(varcd)::bigint), ${shard.k}) = ${shard.i}`
     : sql``;
 
   const [row] = await sql<{ count: string }[]>`
