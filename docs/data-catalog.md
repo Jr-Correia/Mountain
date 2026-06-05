@@ -11,7 +11,7 @@
 > no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
 > Convém manter o nível: uma linha por coluna relevante + exemplos reais.
 
-**Última atualização:** 2026-06-05 (conector Notícias estruturadas — news_articles, publico.pt + WordPress reutilizável)
+**Última atualização:** 2026-06-05 (conector Turismo de Portugal — tourism_establishments, adaptador ArcGIS-DCAT reutilizável; casinos/bingos/AL/empreendimentos/agências RNAVT)
 **Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
 **Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
 original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
@@ -27,8 +27,8 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 | Chave | Onde vive (tabela.coluna) | Formato / normalização | Força |
 |---|---|---|---|
 | **NIF** | `contracts.contracting_authority_nif`, `contracts.contractor_nif`, `entities.nif`, `announcements.entity_nif`, `company_officers.company_nif`, `entity_cae.nif`; `indicator_values.dims` em `sns:portal-base` (`nifs_dos_adjudicantes`/`nifs_das_adjudicatarias`) | 9 dígitos; pode faltar ou ser estrangeiro | ⭐⭐⭐ (ligação dura de entidade) |
-| **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]` | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
-| **Município** | **`muni_crosswalk.municipio` (canónico, 308)**, `municipalities.name`, `contracts.execution_location` (campo 3), `events.municipality`, `mandates.municipality`, `indicator_values.region` | nome PT; INE usa **geocod** numérico → resolver via `muni_crosswalk` (`byMunicipio`/`byGeocod`) | ⭐⭐⭐ (eixo territorial) |
+| **Nome de entidade** | `contracts.contracting_authority`/`contractor`, `entities.name`, `announcements.entity_name`, `audit_reports.entity`, `cases.entities[]`, `tourism_establishments.name` (GIN trigram) | texto livre; usar `pg_trgm` + canonicalização | ⭐⭐ (fuzzy, fallback do NIF) |
+| **Município** | **`muni_crosswalk.municipio` (canónico, 308)**, `municipalities.name`, `contracts.execution_location` (campo 3), `events.municipality`, `mandates.municipality`, `indicator_values.region`, `tourism_establishments.municipality` (= `Concelho`) | nome PT; INE usa **geocod** numérico → resolver via `muni_crosswalk` (`byMunicipio`/`byGeocod`) | ⭐⭐⭐ (eixo territorial) |
 | **Distrito** | `contracts.execution_location` (campo 2), `events.district` | `execution_location` = "Portugal, <Distrito>, <Município>" | ⭐⭐ |
 | **Código geográfico (geocod)** | `indicator_values.region_code`; **canónico em `muni_crosswalk.geocod`** (DICOFRE 4 díg. do município) | INE: país=`PT`, nuts2/distrito=2 díg., **município=4 díg. (DICOFRE)**, freguesia=6 díg. | ⭐⭐⭐ (liga ao município/distrito via `muni_crosswalk`) |
 | **Período / ano** | `indicator_values.period`/`period_year`; datas em `contracts`, `events`, `cases`, `governments`, `mandates`, etc. | ano isolado em `period_year`; datas ISO | ⭐⭐⭐ (eixo temporal — cruza com "quem governava") |
@@ -596,6 +596,44 @@ WHERE updated_date >= '2026-01-01' ORDER BY updated_date DESC;
 **Índices:** `source`, `published_at`, `type`, GIN `authors`, GIN `tags`, GIN `to_tsvector('portuguese', title||summary)`.
 - **Script de ingestão:** `bun run ingest:news-articles` (`apps/api/src/ingest-news-articles.ts`). Env: `NEWS_WP_PAGES` (nº de páginas WP), `NEWS_DELAY_MS` (delay entre pedidos).
 
+### `tourism_establishments` — Estabelecimentos licenciados do Turismo de Portugal (ArcGIS Hub)
+- **Linhagem:**
+  - **Feed DCAT-US (verificado ao vivo 2026-06-05):** `GET https://dadosabertos.turismodeportugal.pt/api/feed/dcat-us/1.1.json` → 34 datasets (27 com FeatureServer); cada `dataset` tem `title` + `distribution[]` onde a distribuição "ArcGIS GeoService" aponta para um FeatureServer/MapServer ArcGIS REST.
+  - **Dados via ArcGIS REST:** `GET <featureServerUrl>/<layer>/query?where=1=1&outFields=*&f=json&resultOffset=N&resultRecordCount=1000` → pagina por `resultOffset` até features vazias (respeita `exceededTransferLimit`) → `archiveRaw` (features cruas) → `mapTurismoFeature(attrs, cfg)` → `upsertTourismEstablishments`.
+  - **Adaptador REUTILIZÁVEL** `sources/arcgis-dcat/client.ts`: `fetchDcatFeed(baseUrl)` (datasets + `featureServerUrl` extraído das distribuições) e `fetchArcgisFeatures(featureServerUrl,{pageSize,layer})` (paginação + `geometryToLatLng` Web Mercator→WGS84). Serve qualquer portal Esri Open Data (APA, ICNF, …).
+- **Datasets curados (5 de alto valor; nomes de campos VERIFICADOS ao vivo 2026-06-05):**
+  - **Alojamento Local** (`OpenData_AL/MapServer/6`): `NrRNAL`→registo, `Denominacao`→nome, `Modalidade`→status, `Concelho`/`Distrito`/`LatLong`.
+  - **Empreendimentos Turísticos** (`OpenData_ETExistentes/MapServer/0`; mirror acessível `services3.arcgis.com/.../ET_Existentes/FeatureServer/0`): `RNET`→registo, `Denominacao`, `Situacao`/`TipologiaET`→status.
+  - **Agências de Viagens RNAVT** (`OpenData_AVT/MapServer/9`): `NrRNAVT`→registo, `Denominacao`/`Marca`.
+  - **Casinos** (`OpenData_Casinos/MapServer/10`) e **Bingos** (`OpenData_Bingos/MapServer/11`): `Denominacao`, `EntidadeExploradora`→status (concessionária do jogo); sem nº de registo → id por `OBJECTID`.
+- **Valor anti-corrupção:** entidades **licenciadas** (alojamento, empreendimentos, agências, **casinos e bingos**) cruzáveis por **nome + município** (e **NIF** quando presente) com `entities`/`contracts`/`company_officers`. Casinos/bingos são alvos de alto interesse (concessões de jogo, beneficiários/exploradoras). Coordenadas WGS84 permitem cruzamento geográfico.
+- **Migração:** `033_tourism_establishments.sql`.
+- **Grão:** um estabelecimento licenciado (id estável `"<kind>:<registo|objectid>"`).
+- **Tolerância:** conector tolerante por dataset (falha de um — ex. host de origem `servergeo.sgeconomia.gov.pt` em baixo — não trava os restantes); fallback automático para `mirrorUrls` (cópia em `services3.arcgis.com`); `archiveRaw` das features cruas (independência). Coordenadas: prefere o campo `LatLong` (WGS84 nativo, decimais por vírgula "lat ; lng"), cai para a geometria convertida; rejeita coords implausíveis (fora de PT).
+- **Chaves de ligação:**
+  - `name` (GIN trigram) ↔ `entities.name`, `contracts.contractor`/`contracting_authority`, `company_officers.company_name` → **nome de entidade** (fuzzy)
+  - `municipality` (= `Concelho`) ↔ chave Município (`muni_crosswalk.municipio`, `contracts.execution_location`) → eixo territorial
+  - `district` (= `Distrito`) ↔ chave Distrito
+  - `nif` ↔ chave NIF (quando presente; raro nestes datasets)
+  - `registration_num` (RNAL/RNET/RNAVT) → identificador no respetivo registo nacional
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `"<kind>:<registo|objectid>"` (ex: `empreendimento:7859`, `casino:7`) |
+| `kind` | text | `alojamento-local`\|`empreendimento`\|`agencia-viagens`\|`casino`\|`bingo`\|`outro` → filtro/segmentação |
+| `name` | text | `Denominacao` (ex: "Casino Estoril") → chave Nome de entidade |
+| `registration_num` | text | nº de registo nacional: `NrRNAL`/`RNET`/`NrRNAVT` |
+| `municipality` | text | `Concelho` (ex: "Cascais") → chave Município |
+| `district` | text | `Distrito` (ex: "Lisboa") → chave Distrito |
+| `nif` | text | NIF/NIPC (9 díg.) quando presente na fonte → chave NIF |
+| `lat` / `lng` | double precision | coordenadas WGS84 (de `LatLong` ou geometria convertida) |
+| `status` | text | `Situacao`/`Modalidade`/`EntidadeExploradora` conforme dataset |
+| `raw` | jsonb | `attributes` ArcGIS integrais (preservação máxima) |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `municipality`, `nif`, `kind`, GIN trigram `name`.
+- **Script de ingestão:** `bun run ingest:turismo` (`apps/api/src/ingest-turismo.ts`). Env: `TURISMO_PAGE_SIZE`, `TURISMO_MAX_PAGES`, `TURISMO_TIMEOUT_MS`.
+
 ### Tabelas operacionais (não são dados de domínio)
 - `ingestion_runs` — registo de cada execução de ingestão (`source`, tempos, contagens, `status`, `error`).
 - `ask_jobs` — fila do motor de Pergunta IA (`question`, `question_norm`, `status`, `plan jsonb`, `result jsonb`).
@@ -694,6 +732,39 @@ que estes dão *quem gere*, não o *dono último*.
   (`ine:catalog:wave:K/I`) permite K processos em simultâneo. 6 novos testes verdes
   (3 shard disjunto/completo + 4 countCatalogPending — um sobreposto), suite total 659.
   Invocação de 6 workers paralelos: `for i in 0..5: bun run ine:catalog:wave --shard=6/$i --continuous`.
+- **2026-06-05** — **Conector Turismo de Portugal (`tourism_establishments`) + adaptador ArcGIS-DCAT reutilizável.**
+  Tabela `tourism_establishments` implementada (migração 033): estabelecimentos LICENCIADOS
+  do Turismo de Portugal (ArcGIS Hub). **Adaptador genérico `sources/arcgis-dcat/client.ts`**
+  (serve qualquer portal Esri Open Data): `fetchDcatFeed(baseUrl)` lê o feed DCAT-US 1.1
+  (`/api/feed/dcat-us/1.1.json`) e devolve datasets com `featureServerUrl` extraído das
+  distribuições; `fetchArcgisFeatures(url,{pageSize,layer})` consulta o ArcGIS REST
+  FeatureServer/MapServer (`<url>/<layer>/query?where=1=1&outFields=*&f=json&resultOffset=N&resultRecordCount=1000`),
+  pagina por `resultOffset` respeitando `exceededTransferLimit`, e converte geometria de ponto
+  Web Mercator (3857/102100) → WGS84 (`geometryToLatLng`/`mercatorYToLat`/`mercatorXToLng`);
+  ambos com `AbortSignal.timeout` (30s). `buildQueryUrl` lida com URLs que já incluem o índice
+  da layer (`.../MapServer/6`) ou apenas o serviço (`.../FeatureServer`). Mapper PURO
+  `sources/turismo/parse.ts` (`mapTurismoFeature(attrs, cfg)`, só importa `parse-num`):
+  `cfg` mapeia os nomes REAIS de campos ArcGIS por dataset; preferência de coordenadas
+  LatLong (WGS84 nativo, "lat ; lng" com vírgula decimal) → geometria; `extractNif` (9 díg.);
+  id estável `"<kind>:<registo|OBJECTID>"`. Repo `repo/tourism.ts` (`upsertTourismEstablishments`,
+  bulk 1000 + ON CONFLICT DO UPDATE, `sql.json` para `raw`). Conector `sources/turismo/connector.ts`
+  (`ingestTurismo` sobre `TURISMO_DATASETS` curados) — fetch→archiveRaw→map→upsert por dataset,
+  tolerante (falha de um não trava os restantes), com fallback de `mirrorUrls`. 5 datasets de
+  alto valor (campos verificados ao vivo 2026-06-05): **Alojamento Local** (`OpenData_AL/6`,
+  `NrRNAL`), **Empreendimentos Turísticos** (`OpenData_ETExistentes/0`, `RNET`; mirror acessível
+  `services3.arcgis.com/.../ET_Existentes/FeatureServer/0`), **Agências de Viagens RNAVT**
+  (`OpenData_AVT/9`, `NrRNAVT`), **Casinos** (`OpenData_Casinos/10`) e **Bingos**
+  (`OpenData_Bingos/11`). Script `ingest:turismo` (`ingest-turismo.ts`,
+  `withLock("ingest:turismo",3600)` + `ingestion_runs` + `cacheInvalidateAll`). Fixtures REAIS:
+  feed DCAT real (34 datasets) + 3 features ET reais; adaptador validado ao vivo (paginou
+  1000 features ET com coords WGS84 corretas). 41 testes verdes nos 4 ficheiros próprios
+  (12 adaptador + 17 mapper + 8 repo + 4 connector). **Chaves anti-corrupção:** `name`
+  (GIN trigram) ↔ `entities.name`/`contracts.contractor`/`company_officers.company_name`;
+  `municipality` (= `Concelho`) ↔ chave Município; `nif` ↔ chave NIF (quando presente).
+  **Nota de infra:** o host de origem `servergeo.sgeconomia.gov.pt` (AL/Casinos/Bingos/AVT)
+  estava com ENOTFOUND em 2026-06-05 (afeta inclusive o backend do próprio Hub); o conector é
+  tolerante e usa o mirror `services3.arcgis.com` para ET. Re-correr a ingestão quando o host
+  recuperar para popular os restantes 4 datasets.
 - **2026-06-05** — **Arquivo.pt — recuperação de páginas eliminadas/alteradas.** Tabela `web_archive_snapshots` implementada (migração 029). Fonte: API `arquivo.pt/textsearch?q=<query>&maxItems=<n>&from=YYYYMMDD` (JSON com `response_items[]`: title, originalURL, linkToArchive, tstamp `YYYYMMDDhhmmss`, snippet, linkToExtractedText, linkToScreenshot, digest, mimeType + `next_page`). Valor anti-corrupção: recupera adjudicações removidas, CVs de dirigentes, estruturas societárias antigas, deliberações apagadas — guardando ponteiros para o texto integral extraído e o screenshot no wayback. Mapper puro `mapArquivoItem`/`mapArquivoResponse` (`sources/arquivo-pt/parse.ts`): id estável = `sha256(digest|tstamp)` truncado a 32 hex (conteúdo+instante = linha única, independente da query que o descobriu); `domain` derivado de `original_url` (host minúsculo sem `www.`); `snapshot_date` = `tstamp` truncado a dia; descarta itens sem `originalURL`/`tstamp`. `upsertWebArchiveSnapshots` (`repo/web-archive.ts`, bulk 1000, ON CONFLICT DO UPDATE). Conector `ingestArquivo(queries, opts)` itera lista CURADA (`CURATED_QUERIES`: ajuste direto, concurso público, adjudicação câmara municipal, declaração de interesses, grandes entidades como CM Lisboa/Porto, Parque Escolar, Infraestruturas de PT): por query faz fetch (retry conservador em 429/5xx/timeout) → `archiveRaw` do JSON cru → map → upsert; falha por query não interrompe as restantes. **⚠️ Limites de taxa ESTRITOS** (IP que excede pode ser bloqueado permanentemente): delay generoso default 1500 ms ENTRE pedidos + `maxItems` pequeno default 50; `fetchImpl`/`sleepImpl` injectáveis para testes (sem rede, sem esperas reais). Script `ingest:arquivo` (`ingest-arquivo.ts`, `withLock("ingest:arquivo", 3600)` + `ingestion_runs` + `cacheInvalidateAll`; overrides via `ARQUIVO_FROM`/`ARQUIVO_MAX_ITEMS`/`ARQUIVO_DELAY_MS`). Fixture real capturado ao vivo (5 itens de "ajuste direto câmara municipal"). 25 novos testes verdes (16 parser/helpers + 7 repo round-trip — adaptado para 9 testes — + 4 connector com fetch/sleep injectados), suite total 684. **Chave anti-corrupção principal:** `web_archive_snapshots.domain` ↔ sítio web de entidade (ex: `cm-porto.pt`) → liga a `entities.name`/`contracts.contracting_authority`; `snapshot_date` → chave Período.
 - **2026-06-05** — **Portal Transparência SNS (Opendatasoft).** Conector `sources/transparencia-sns/{parse,connector}` para `transparencia.sns.gov.pt` (Opendatasoft v2.1, 144 datasets de saúde pública PT). SEM migração nova — mapeia para o backbone `indicators`/`indicator_values`. Reutiliza `odsRecords()` de `sources/municipios-open/client.ts` (ODS v2.1 `/api/explore/v2.1/catalog/datasets/<id>/records`, fallback v1). Mapper puro `mapSnsRecords(records, cfg)`: id = `sns:<dataset>`, source = `SNS`, region = 1ª `regionCols` não-vazia (instituição/ARS/região) ou `PT`/Portugal (nacional), period = data do `periodCol` normalizada (`YYYY-MM-DD`→`YYYY-MM`; `periodicity:"diária"` preserva dia p/ contratos), category = `categoryCol` opcional, dims = colunas restantes (objectos aninhados como `localizacao_geografica` serializados em JSON). Lista curada `SNS_DATASETS` (8 datasets validados ao vivo via catalog API): `conta-do-servico-nacional-de-saude` (execução orçamental, M€), `demora-media-antes-da-cirurgia`, `monitorizacao-sazonal-csh`/`-csp`, `tempo-medio-de-pagamento-...-a-fornecedores`, `despesa-com-medicamentos-nos-hospitais-do-sns`, `utentes-inscritos-em-cuidados-de-saude-primarios`, `portal-base` (contratos SNS por NIF, valor `preco_contratual`, NIFs em dims). `ingestTransparenciaSns` (per dataset: fetch ODS → `archiveRaw` source=`sns` kind=json → map → upsert; tolerante por dataset) wired em `ingest-indicators.ts` (allSettled + label "SNS"); corre via script existente `ingest:indicators` (sem script novo). 36 novos testes verdes (33 mapper com fixture real de 3 shapes + 3 repo round-trip), suite total 717. **Chave anti-corrupção principal:** `sns:portal-base` traz NIFs adjudicantes/adjudicatários (em dims) → cruza com `entities.nif`/`contracts.contractor_nif`; `region` = nome de hospital/ULS → liga a `contracts.contracting_authority`.
 - **2026-06-05** — **SICO-eVM (mortalidade semanal por concelho).** Conector `sources/sico-evm/{parse,connector}` para o espelho aberto `dssg-pt/dados-SICOeVM` dos dados da SICO-eVM (vigilância da mortalidade, DGS). SEM migração nova — mapeia para o backbone `indicators`/`indicator_values`. **Fonte confirmada ao vivo:** CSV raw `mortalidade_concelhos.csv` no **ramo `master`** (o `main` indicado devolve 404 — corrigido para `master` após verificação via GitHub API: `default_branch=master`). Matriz "larga": coluna `Semana` (`WW-YYYY`) + 1 coluna por concelho (≈278 concelhos), célula = óbitos semanais. Mapper PURO `mapSicoEvmConcelhos(csv)` (reutiliza `parseNum` + split CSV simples com trim p/ absorver o espaço inicial das linhas de dados): "despivota" → 1 `IndicatorValue` por célula (semana × concelho); 1 indicador `sico-evm:mortalidade-concelhos` (source `SICO-eVM`, theme `saúde`, unit `óbitos`, geo_level `concelho`, periodicity `semanal`). `period` = `WW-YYYY` → **`YYYY-WNN`** (`01-2014`→`2014-W01`), `period_year` derivado; `region`/`region_code` = concelho (minúsculas); `category=""`; `dims={concelho,semana}` (semana = valor original). `ingestSicoEvm` (fetch CSV raw → `archiveRaw` source=`SICO-eVM` kind=csv → map → `upsertIndicator`+`upsertIndicatorValues`; tolerante) wired em `ingest-indicators.ts` (allSettled + label "SICO-eVM"); corre via script existente `ingest:indicators` (sem script novo, como SNS/Municípios). 15 novos testes verdes (12 parser com fixture CSV real — cabeçalho + 5 linhas reais, 5 concelhos: abrantes/agueda/almada/lisboa/porto; cobre BOM, zero preservado, period YYYY-WNN, dims, lastPeriod — + 3 repo round-trip), suite total 735. **Chave anti-corrupção principal:** `region`/`region_code` = concelho → liga ao eixo geográfico municipal (entidades/contratos por município, séries INE municipais); `period_year` → eixo temporal ("quem governava" autárquico, catástrofes históricas).

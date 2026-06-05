@@ -69,6 +69,11 @@ export async function resetNewsArticles() {
   await sql`TRUNCATE news_articles`;
 }
 
+export async function resetTourism() {
+  await sql`TRUNCATE tourism_establishments`;
+  await cacheInvalidateAll();
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
