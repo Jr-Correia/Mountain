@@ -65,6 +65,10 @@ export async function resetWebArchive() {
   await sql`TRUNCATE web_archive_snapshots`;
 }
 
+export async function resetNewsArticles() {
+  await sql`TRUNCATE news_articles`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)

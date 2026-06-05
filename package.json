@@ -18,6 +18,7 @@
     "ingest:company-officers": "bun run apps/api/src/ingest-company-officers.ts",
     "ingest:sicae": "bun run apps/api/src/ingest-sicae.ts",
     "ingest:arquivo": "bun run apps/api/src/ingest-arquivo.ts",
+    "ingest:news-articles": "bun run apps/api/src/ingest-news-articles.ts",
     "ingest:crosswalk": "bun run apps/api/src/ingest-crosswalk.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
