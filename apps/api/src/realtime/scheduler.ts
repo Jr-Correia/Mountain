@@ -2,6 +2,7 @@ import { sources } from "./registry";
 import { upsertEvents } from "./store";
 import { sql } from "../db/client";
 import { runIndicatorsIngest } from "../ingest-indicators";
+import { ingestIneCatalogWave } from "../sources/ine/catalog";
 
 /** Scheduler in-process: corre cada fonte ao arranque e depois no seu intervalo. */
 export function startScheduler() {
@@ -51,9 +52,56 @@ export function startIndicatorsSchedule() {
   setInterval(run, DAY);
 }
 
+/**
+ * Drena a fila ine_catalog (entradas com values_ingested_at IS NULL) em vagas
+ * periódicas. Protegido por guard de re-entrada: se a vaga anterior ainda
+ * estiver em curso quando o timer disparar, o tick é ignorado.
+ *
+ * @param intervalMs  Intervalo entre vagas (default 5 min).
+ * @param limit       Número máximo de indicadores por vaga (default 150).
+ * @returns           O handle do setInterval (para poder limpar em testes).
+ */
+export function startCatalogDrainSchedule(
+  intervalMs = 300_000,
+  limit = 150,
+): ReturnType<typeof setInterval> {
+  let running = false;
+
+  const run = async () => {
+    if (running) {
+      console.log("[catalog-drain] vaga anterior ainda em curso — saltado");
+      return;
+    }
+    running = true;
+    try {
+      const [row] = await sql<[{ n: number }]>`
+        SELECT count(*)::int AS n FROM ine_catalog WHERE values_ingested_at IS NULL`;
+      const n = row?.n ?? 0;
+
+      if (n === 0) {
+        console.log("[catalog-drain] catálogo drenado — sem pendentes");
+        return;
+      }
+
+      const r = await ingestIneCatalogWave({ limit });
+      console.log(
+        `[catalog-drain] ${r.indicators} ind, ${r.values} val (restam ~${n - r.indicators})`,
+      );
+    } catch (e: any) {
+      console.error("[catalog-drain] erro:", e?.message ?? e);
+    } finally {
+      running = false;
+    }
+  };
+
+  void run();
+  return setInterval(run, intervalMs);
+}
+
 // Entrypoint standalone de produção: `bun run apps/api/src/realtime/scheduler.ts`
 if (import.meta.main) {
-  console.log("[scheduler] a arrancar (realtime + indicadores)…");
+  console.log("[scheduler] a arrancar (realtime + indicadores + catalog-drain)…");
   startScheduler();
   startIndicatorsSchedule();
+  startCatalogDrainSchedule();
 }
