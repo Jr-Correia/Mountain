@@ -57,6 +57,10 @@ export async function resetEntityCae() {
   await sql`TRUNCATE entity_cae`;
 }
 
+export async function resetMediaOwnership() {
+  await sql`TRUNCATE media_ownership`;
+}
+
 export async function resetIneCatalog() {
   await sql`TRUNCATE ine_catalog`;
 }
