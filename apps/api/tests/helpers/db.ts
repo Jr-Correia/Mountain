@@ -98,6 +98,10 @@ export async function resetCertifiedEntities() {
   await sql`TRUNCATE certified_entities`;
 }
 
+export async function resetMpInterests() {
+  await sql`TRUNCATE mp_interests`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
