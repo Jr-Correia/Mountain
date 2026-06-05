@@ -11,7 +11,7 @@
 > no registo de ligação, e uma entrada no Changelog (secção 7) a dizer o que mudou.
 > Convém manter o nível: uma linha por coluna relevante + exemplos reais.
 
-**Última atualização:** 2026-06-04 (rev. Plano H)
+**Última atualização:** 2026-06-05 (retry pindica + drain agendado)
 **Stack:** Bun/TS + PostgreSQL. Migrações em `apps/api/migrations/`.
 **Convenção transversal:** quase todas as tabelas de ingestão têm `raw jsonb` (payload
 original cru) e `ingested_at timestamptz`. O `raw` é a rede de segurança para
@@ -322,6 +322,17 @@ ORDER BY total_contratos DESC;
 - `bun run ine:catalog:harvest` — colhe catálogo XML completo, arquiva em `source_files`, faz upsert em `ine_catalog`. `withLock("ine:catalog:harvest", 900)`.
 - `bun run ine:catalog:wave [--limit=N] [--themes=a,b]` — ingere valores dos indicadores pendentes (vagas de N, pausa 150 ms entre pedidos). `withLock("ine:catalog:wave", 3600)`.
 
+**Drenagem agendada (`startCatalogDrainSchedule`):**
+- A função `startCatalogDrainSchedule(intervalMs=300s, limit=150)` em `apps/api/src/realtime/scheduler.ts` drena automaticamente a fila `ine_catalog` (entradas com `values_ingested_at IS NULL`) no processo do servidor em produção.
+- Cada tick conta os pendentes via SQL; se zero, loga "catálogo drenado" e sai; caso contrário chama `ingestIneCatalogWave({ limit })` e loga progresso (`N ind, V val, restam ~R`).
+- Protegida por guard de re-entrada (`let running=false`): se a vaga anterior ainda estiver em curso quando o timer disparar, o tick é ignorado.
+- Invocada no bloco `if (import.meta.main)` de `scheduler.ts` a par de `startScheduler()` e `startIndicatorsSchedule()`.
+
+**Robustez do fetch pindica (`fetchPindicaJson`):**
+- `ingestOneIne` delega o fetch ao helper exportado `fetchPindicaJson(varcd, opts)` em `connector.ts`.
+- Comportamento: `AbortSignal.timeout(opts.timeoutMs ?? 45000)` + User-Agent browser; em HTTP 5xx, 429 ou erro de rede/timeout aguarda `backoffMs` (default 1500 ms) e retenta até `retries` (default 1) vezes extra; devolve `null` em falha definitiva ou resposta não-array (nunca lança).
+- `ingestOneIne` trata `null` como "skip" e devolve `{ values: 0 }`, mantendo a tolerância por indicador do `ingestIneCatalogWave`.
+
 **Chaves de ligação:**
 - `varcd` → `json_dataset_url` → `ingestOneIne` → `indicators.id` (`ine:<varcd>`) → `indicator_values`
 - `theme` / `subtheme` → filtragem por vaga temática (ex: `--themes=Saúde`)
@@ -464,3 +475,13 @@ que estes dão *quem gere*, não o *dono último*.
   Fundos EU/PRR (`eu_grants`) + Atos Societários (`company_officers`) + arquivo cru
   (`source_files`). RCBE marcado inviável (restrição legal 10/2025) → substituído por
   Atos Societários.
+- **2026-06-05** — **Retry pindica + drenagem agendada do catálogo INE (Fase 2-I continuação).**
+  `fetchPindicaJson(varcd, opts)` extraído como helper exportado de `connector.ts`: faz fetch
+  ao pindica op=2 com `AbortSignal.timeout` (default 45s), retenta em HTTP 5xx/429 e erros
+  de rede/timeout com backoff configurável (default 1500 ms, 1 retry extra), devolve `null`
+  em falha definitiva ou resposta inválida — nunca lança. `ingestOneIne` usa-o e devolve
+  `{ values: 0 }` em vez de lançar, mantendo a tolerância por indicador no wave.
+  `startCatalogDrainSchedule(intervalMs=300s, limit=150)` adicionada e exportada de
+  `scheduler.ts`: guard de re-entrada, conta pendentes via SQL, chama `ingestIneCatalogWave`,
+  loga progresso; invocada no bloco `import.meta.main`. 7 novos testes verdes (5 retry + 2
+  drain), suite total 653.
