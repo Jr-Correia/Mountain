@@ -236,3 +236,31 @@ export async function getAskCapabilities(): Promise<AskCapability[]> {
   const r = await fetch(`${BASE}/ask/capabilities`);
   return asJson(r, "Capacidades");
 }
+
+// ── Catálogo de dados (/catalogo) ───────────────────────────────────────────
+export interface CatalogTheme { theme: string; subthemes: number; indicators: number; ingested: number }
+export interface CatalogIndicator { varcd: string; title: string; subtheme: string; geoLevel: string | null; periodicity: string | null; lastPeriod: string | null; valueCount: number | null; ingested: boolean }
+export interface IndicatorDims { varcd: string; ingested: boolean; regions: number; periodRange: { from: string | null; to: string | null }; dimensions: string[]; categories: string[] }
+export interface DatasetColumn { name: string; type: string }
+export interface DatasetInfo { table: string; label: string; group: string; desc: string; joinKeys: string; rows: number; columns: DatasetColumn[] }
+
+export async function getCatalogThemes(): Promise<CatalogTheme[]> {
+  const r = await fetch(`${BASE}/catalog/themes`);
+  if (!r.ok) return [];
+  return r.json();
+}
+export async function getCatalogTheme(theme: string): Promise<CatalogIndicator[]> {
+  const r = await fetch(`${BASE}/catalog/theme/${encodeURIComponent(theme)}`);
+  if (!r.ok) return [];
+  return r.json();
+}
+export async function getIndicatorDims(varcd: string): Promise<IndicatorDims | null> {
+  const r = await fetch(`${BASE}/catalog/dims/${varcd}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+export async function getDatasetCatalog(): Promise<{ groups: string[]; datasets: DatasetInfo[] }> {
+  const r = await fetch(`${BASE}/catalog/datasets`);
+  if (!r.ok) return { groups: [], datasets: [] };
+  return r.json();
+}
