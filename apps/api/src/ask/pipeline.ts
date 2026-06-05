@@ -42,7 +42,7 @@ export async function answerQuestion(
     try {
       const result = await answerFreeQuery({ question, llm, sql: roSql, catalogText });
       const { narrative } = await narrate({ question, summary: result.summary, llm });
-      return { question, capabilityId: "consulta_livre", summary: result.summary, sources: result.sources, viz: result.viz, narrative, notes: result.notes ?? [] };
+      return { question, capabilityId: "consulta_livre", summary: result.summary, sources: result.sources, viz: result.viz, narrative, notes: result.notes ?? [], presentation: result.presentation };
     } catch (err) {
       if (err instanceof AskLowConfidenceError) {
         return unanswerable(question, null, "Percebi a pergunta mas não tenho confiança suficiente numa consulta correta — reformula (indica ano, entidade ou região).", "Verificação interna não validou a query gerada.", suggestionsFrom(registry));
