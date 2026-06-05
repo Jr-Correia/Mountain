@@ -320,7 +320,21 @@ ORDER BY total_contratos DESC;
 
 **Scripts:**
 - `bun run ine:catalog:harvest` — colhe catálogo XML completo, arquiva em `source_files`, faz upsert em `ine_catalog`. `withLock("ine:catalog:harvest", 900)`.
-- `bun run ine:catalog:wave [--limit=N] [--themes=a,b]` — ingere valores dos indicadores pendentes (vagas de N, pausa 150 ms entre pedidos). `withLock("ine:catalog:wave", 3600)`.
+- `bun run ine:catalog:wave [--limit=N] [--themes=a,b] [--shard=K/I] [--continuous]` — ingere valores dos indicadores pendentes (vagas de N, pausa 150 ms entre pedidos). `withLock` (chave por shard: `ine:catalog:wave:K/I`, ou `ine:catalog:wave` sem shard).
+
+**Drenagem paralela por shards (`--shard=K/I` + `--continuous`):**
+- `--shard=K/I` restringe a vaga à fatia determinística `I` de `K`: a WHERE clause adiciona `AND mod(abs(hashtext(varcd)), K) = I`. `hashtext` é um builtin do Postgres determinístico por `varcd`, logo as `K` fatias (`I` ∈ 0..K-1) são **disjuntas e completas** — `K` workers drenam sem sobreposição nem buracos.
+- `--continuous` corre vagas em loop até `countCatalogPending({ shard })` chegar a 0 (salvaguarda: pára também se uma vaga não progredir, i.e. só falhas a deixar `values_ingested_at` NULL). Loga progresso por vaga e um total final.
+- Cada shard usa um lock distinto (`ine:catalog:wave:K/I`), pelo que os `K` processos correm em simultâneo sem se bloquearem mutuamente.
+- `countCatalogPending({ themes?, shard? })` em `repo/ine-catalog.ts` conta os pendentes que correspondem aos mesmos filtros de tema/shard (usado pelo loop contínuo).
+- **Exemplo — 6 workers paralelos** (um por terminal/processo, em background):
+  ```bash
+  for i in 0 1 2 3 4 5; do
+    bun run ine:catalog:wave --shard=6/$i --continuous --limit=150 &
+  done
+  wait
+  ```
+  (Em PowerShell: `0..5 | ForEach-Object { Start-Process bun -ArgumentList "run","ine:catalog:wave","--shard=6/$_","--continuous","--limit=150" }`.)
 
 **Drenagem agendada (`startCatalogDrainSchedule`):**
 - A função `startCatalogDrainSchedule(intervalMs=300s, limit=150)` em `apps/api/src/realtime/scheduler.ts` drena automaticamente a fila `ine_catalog` (entradas com `values_ingested_at IS NULL`) no processo do servidor em produção.
@@ -485,3 +499,13 @@ que estes dão *quem gere*, não o *dono último*.
   `scheduler.ts`: guard de re-entrada, conta pendentes via SQL, chama `ingestIneCatalogWave`,
   loga progresso; invocada no bloco `import.meta.main`. 7 novos testes verdes (5 retry + 2
   drain), suite total 653.
+- **2026-06-05** — **Drenagem paralela por shards do catálogo INE (Fase 2-I continuação).**
+  `selectCatalogForIngest` ganha opção `shard?: { k, i }` → adiciona
+  `AND mod(abs(hashtext(varcd)), k) = i` à WHERE clause (partição determinística por `varcd`,
+  disjunta e completa entre os k workers). Novo `countCatalogPending({ themes?, shard? })`
+  conta pendentes com os mesmos filtros. `ingestIneCatalogWave` aceita e propaga `shard`.
+  Script `ine:catalog:wave` parseia `--shard=K/I` (valida 0<=I<K) e `--continuous` (loop de
+  vagas até a fatia esvaziar, com salvaguarda de vaga-sem-progresso); lock por shard
+  (`ine:catalog:wave:K/I`) permite K processos em simultâneo. 6 novos testes verdes
+  (3 shard disjunto/completo + 4 countCatalogPending — um sobreposto), suite total 659.
+  Invocação de 6 workers paralelos: `for i in 0..5: bun run ine:catalog:wave --shard=6/$i --continuous`.
