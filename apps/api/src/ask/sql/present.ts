@@ -39,7 +39,9 @@ REGRAS RÍGIDAS:
 - NUNCA escrevas números à mão nem recalcules totais/percentagens fora de window.DATA.
 - Eixos numéricos começam em 0 (salvo justificação clara). Sem enganos de escala.
 - Escolhe a viz adequada ao PERFIL (não à amostra): barras, linha, tabela, kpi, etc.
-- Usa as variáveis de tema CSS já definidas (--bg,--ink,--accent,--good,--bad,--muted).
+- TEMA ESCURO obrigatório: o documento já tem fundo escuro (var(--bg)). NÃO definas fundos
+  brancos/claros; usa fundos transparentes e SÓ as variáveis de tema para cores e texto
+  (--bg, --ink, --muted, --accent, --good, --bad). Barras/linhas/texto em var(--ink)/var(--accent).
 - Acessível: aria-label em SVG/canvas. Auto-contido. Responsivo.
 Responde APENAS com JSON: {"html": "<…>"}.`;
 
