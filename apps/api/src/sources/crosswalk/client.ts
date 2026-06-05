@@ -26,7 +26,7 @@ export interface FetchedCrosswalk {
  */
 export async function fetchCrosswalkSource(): Promise<FetchedCrosswalk> {
   const url = CROSSWALK_SOURCE_URL;
-  const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
+  const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`GEO API PT HTTP ${res.status} — ${url}`);
 
   const arrBuf = await res.arrayBuffer();

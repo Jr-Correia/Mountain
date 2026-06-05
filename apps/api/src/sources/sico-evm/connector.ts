@@ -36,6 +36,7 @@ export async function ingestSicoEvm(): Promise<{ indicators: number; values: num
     console.log(`[sico-evm] a descarregar: ${SICO_EVM_CONCELHOS_URL}`);
     const res = await fetch(SICO_EVM_CONCELHOS_URL, {
       headers: { "User-Agent": "Mozilla/5.0 Mountain/1.0" },
+      signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) {
       throw new Error(`SICO-eVM CSV HTTP ${res.status} — ${SICO_EVM_CONCELHOS_URL}`);
