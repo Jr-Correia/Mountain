@@ -29,6 +29,7 @@
     "ingest:osm-infra": "bun run apps/api/src/ingest-osm-infra.ts",
     "ingest:attendance": "bun run apps/api/src/ingest-attendance.ts",
     "ingest:dgert": "bun run apps/api/src/ingest-dgert.ts",
+    "ingest:interesses": "bun run apps/api/src/ingest-interesses.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",
