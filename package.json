@@ -23,6 +23,8 @@
     "ingest:crosswalk": "bun run apps/api/src/ingest-crosswalk.ts",
     "ingest:turismo": "bun run apps/api/src/ingest-turismo.ts",
     "ingest:erc": "bun run apps/api/src/ingest-erc.ts",
+    "ingest:cmvm": "bun run apps/api/src/ingest-cmvm.ts",
+    "ingest:eleitos": "bun run apps/api/src/ingest-eleitos.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",
