@@ -10,14 +10,15 @@ import { ingestBpstat } from "./sources/bpstat/connector";
 import { ingestTransparencia } from "./sources/transparencia/connector";
 import { ingestMunicipios } from "./sources/municipios-open/connector";
 import { ingestTransparenciaSns } from "./sources/transparencia-sns/connector";
+import { ingestSicoEvm } from "./sources/sico-evm/connector";
 
 export async function runIndicatorsIngest() {
   const result = await withLock("ingest:indicators", 1800, async () => {
     const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES ('indicators') RETURNING id`;
     const tally = { indicators: 0, values: 0 };
     try {
-      const results = await Promise.allSettled([ingestINE(), ingestEurostat(), ingestBpstat(), ingestTransparencia(), ingestMunicipios(), ingestTransparenciaSns()]);
-      const names = ["INE", "Eurostat", "BPstat", "Transparência", "Municípios", "SNS"];
+      const results = await Promise.allSettled([ingestINE(), ingestEurostat(), ingestBpstat(), ingestTransparencia(), ingestMunicipios(), ingestTransparenciaSns(), ingestSicoEvm()]);
+      const names = ["INE", "Eurostat", "BPstat", "Transparência", "Municípios", "SNS", "SICO-eVM"];
       results.forEach((r, i) => {
         if (r.status === "fulfilled") {
           tally.indicators += r.value.indicators;
@@ -45,7 +46,7 @@ export async function runIndicatorsIngest() {
 }
 
 if (import.meta.main) {
-  console.log("a ingerir indicadores (INE + Eurostat + BPstat + Transparência + Municípios + SNS)…");
+  console.log("a ingerir indicadores (INE + Eurostat + BPstat + Transparência + Municípios + SNS + SICO-eVM)…");
   const res = await runIndicatorsIngest();
   console.log("indicadores concluídos", res);
   await sql.end();
