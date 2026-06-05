@@ -16,6 +16,7 @@
     "ingest:audits": "bun run apps/api/src/ingest-audits.ts",
     "ingest:eu-grants": "bun run apps/api/src/ingest-eu-grants.ts",
     "ingest:company-officers": "bun run apps/api/src/ingest-company-officers.ts",
+    "ingest:sicae": "bun run apps/api/src/ingest-sicae.ts",
     "ingest:arquivo": "bun run apps/api/src/ingest-arquivo.ts",
     "ingest:crosswalk": "bun run apps/api/src/ingest-crosswalk.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
