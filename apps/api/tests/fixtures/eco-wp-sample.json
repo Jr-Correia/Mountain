@@ -1,0 +1,796 @@
+[
+ {
+  "id": 1901989,
+  "date": "2026-06-05T08:19:12",
+  "date_gmt": "2026-06-05T07:19:12",
+  "guid": {
+   "rendered": "https://eco.sapo.pt/?p=1901989"
+  },
+  "modified": "2026-06-05T08:19:12",
+  "modified_gmt": "2026-06-05T07:19:12",
+  "slug": "psd-propoe-iva-a-6-nas-areas-de-rebitilitacao-urbana-com-retroativos-a-2008",
+  "status": "publish",
+  "type": "post",
+  "link": "https://eco.sapo.pt/2026/06/05/psd-propoe-iva-a-6-nas-areas-de-rebitilitacao-urbana-com-retroativos-a-2008/",
+  "title": {
+   "rendered": "PSD propõe IVA a 6% nas áreas de rebitilitação urbana com retroativos a 2008"
+  },
+  "content": {
+   "rendered": "<p>O PSD entregou uma proposta ao Parlamento que prevê que as empreitadas de reabilitação urbana realizadas em imóveis ou espaços públicos situados em áreas de reabilitação urbana (ARU) beneficiem de IVA à taxa de 6%, &#8220;independentemente da aprovação de uma operação de reabilitação urbana&#8221;.<strong> Em causa está uma norma de &#8220;interpretação autêntica&#8221; que teria aplicação retroativa a 2008</strong>, <a target=\"_blank\" href=\"https://www.jornaldenegocios.pt/economia/detalhe/psd-quer-iva-a-6-nas-areas-de-reabilitacao-urbana-com-efeitos-a-2008\">avança esta sexta-feira o <em>Jornal de Negócios</em></a>.</p>\n<p>Se vier a ser aprovada, a medida irá contrariar a posição que tem vindo a ser assumida pelo Supremo Tribunal Administrativo, que até já uniformizou jurisprudência nesta matéria, <strong>e colocar um ponto final no braço de ferro que se arrasta há anos, com o Fisco a efetuar liquidações adicionais de milhões de euros às empresas de construção.</strong> Fiscalistas ouvidos pelo jornal classificam a proposta de &#8220;revolucionária&#8221;, e uma boa notícia para o setor da construção: algumas construtoras, confrontadas com estas despesas imprevistas, estariam em risco de ter de encerrar atividade.</p>\n<p>Foi em 2008 que passou a aplicar-se o IVA a 6% às obras de reabilitação urbana, para as tornar mais atrativas. Mas a medida foi sendo alterada &#8212; e se, de início, o Fisco considerava que era suficiente que a obra estivesse localizada numa ARU, agora <strong>o entendimento é de que isso não basta, exigindo-se que exista também uma operação de reabilitação urbana (ORU) para aprovada para aquela zona pela câmara municipal.</strong></p>\n",
+   "protected": false
+  },
+  "excerpt": {
+   "rendered": "<p>O PSD entregou uma proposta ao Parlamento que prevê que as empreitadas de reabilitação urbana realizadas em imóveis ou espaços públicos situados em áreas de reabilitação urbana (ARU) beneficiem de IVA à taxa de 6%, &#8220;independentemente da aprovação de uma operação de reabilitação urbana&#8221;. Em causa está uma norma de &#8220;interpretação autêntica&#8221; que teria aplicação [&hellip;]</p>\n",
+   "protected": false
+  },
+  "author": 42,
+  "featured_media": 0,
+  "comment_status": "open",
+  "ping_status": "closed",
+  "sticky": false,
+  "template": "",
+  "format": "standard",
+  "meta": {
+   "sapo_feed_post_nuts": "",
+   "_ecofast_summary": "",
+   "footnotes": ""
+  },
+  "tags": [
+   34816,
+   2400,
+   243,
+   248
+  ],
+  "class_list": [
+   "post-1901989",
+   "post",
+   "type-post",
+   "status-publish",
+   "format-standard",
+   "hentry",
+   "tag-econtas",
+   "tag-fisco",
+   "tag-imobiliario",
+   "tag-politica"
+  ],
+  "_links": {
+   "self": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901989",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/types/post"
+    }
+   ],
+   "author": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/users/42"
+    }
+   ],
+   "replies": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/comments?post=1901989"
+    }
+   ],
+   "version-history": [
+    {
+     "count": 1,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901989/revisions"
+    }
+   ],
+   "predecessor-version": [
+    {
+     "id": 1901991,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901989/revisions/1901991"
+    }
+   ],
+   "wp:attachment": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/media?parent=1901989"
+    }
+   ],
+   "wp:term": [
+    {
+     "taxonomy": "post_tag",
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/tags?post=1901989"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  },
+  "_embedded": {
+   "author": [
+    {
+     "code": "rest_forbidden",
+     "message": "Não tem permissões para fazer isso.",
+     "data": {
+      "status": 401
+     }
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "id": 34816,
+      "link": "https://eco.sapo.pt/topico/econtas/",
+      "name": "Econtas",
+      "slug": "econtas",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/34816",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=34816"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=34816"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=34816"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=34816"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=34816"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=34816"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     },
+     {
+      "id": 2400,
+      "link": "https://eco.sapo.pt/topico/fisco/",
+      "name": "Fisco",
+      "slug": "fisco",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/2400",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=2400"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=2400"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=2400"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=2400"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=2400"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=2400"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     },
+     {
+      "id": 243,
+      "link": "https://eco.sapo.pt/topico/imobiliario/",
+      "name": "Imobiliário",
+      "slug": "imobiliario",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/243",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=243"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=243"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=243"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=243"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=243"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=243"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     },
+     {
+      "id": 248,
+      "link": "https://eco.sapo.pt/topico/politica/",
+      "name": "Política",
+      "slug": "politica",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/248",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=248"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=248"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=248"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=248"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=248"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=248"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 1900373,
+  "date": "2026-06-05T08:00:34",
+  "date_gmt": "2026-06-05T07:00:34",
+  "guid": {
+   "rendered": "https://eco.sapo.pt/?p=1900373"
+  },
+  "modified": "2026-06-03T10:03:36",
+  "modified_gmt": "2026-06-03T09:03:36",
+  "slug": "seguranca-social-lanca-simuladores-que-permitem-conhecer-direitos-sociais-sem-sair-de-casa",
+  "status": "publish",
+  "type": "post",
+  "link": "https://eco.sapo.pt/2026/06/05/seguranca-social-lanca-simuladores-que-permitem-conhecer-direitos-sociais-sem-sair-de-casa/",
+  "title": {
+   "rendered": "Segurança Social lança simuladores que permitem conhecer direitos sociais sem sair de casa"
+  },
+  "content": {
+   "rendered": "<p><style>\n       .errordiv { padding:10px; margin:10px; border: 1px solid #555555;color: #000000;background-color: #f8f8f8; width:500px; }#advanced_iframe {visibility:visible;opacity:1;vertical-align:top;}.ai-info-bottom-iframe { position: fixed; z-index: 10000; bottom:0; left: 0; margin: 0px; text-align: center; width: 100%; background-color: #ff9999; padding-left: 5px;padding-bottom: 5px; border-top: 1px solid #aaa } a.ai-bold {font-weight: bold;}#ai-layer-div-advanced_iframe p {height:100%;margin:0;padding:0}</style><script type=\"text/javascript\">var ai_iframe_width_advanced_iframe = 0;var ai_iframe_height_advanced_iframe = 0;var aiOnloadScrollTop=\"true\";var aiShowDebug=false;\n\t\tif (typeof aiReadyCallbacks === 'undefined') {\n\t\t\tvar aiReadyCallbacks = [];\n\t\t} else if (!(aiReadyCallbacks instanceof Array)) {\n\t\t\tvar aiReadyCallbacks = [];\n\t\t}    function aiShowIframeId(id_iframe) { jQuery(\"#\"+id_iframe).css(\"visibility\", \"visible\");    }    function aiResizeIframeHeight(height) { aiResizeIframeHeight(height,advanced_iframe); }    function aiResizeIframeHeightId(height,width,id) {aiResizeIframeHeightById(id,height);}</script><iframe id=\"advanced_iframe\"  name=\"advanced_iframe\"  src=\"https://widget.spreaker.com/player?episode_id=72299850&#038;theme=light&#038;playlist=false&#038;playlist-continuous=false&#038;chapters-image=true&#038;episode_image_position=right&#038;hide-logo=false&#038;hide-likes=false&#038;hide-comments=false&#038;hide-sharing=false&#038;hide-download=true&#038;color=0693e3\"  width=\"100%\"  height=\"200px\"  frameborder=\"0\"  border=\"0\"  allowtransparency=\"true\"  loading=\"lazy\"  style=\";border-width: 0px;;border: none;;width:100%;height:200px;\" ></iframe><script type=\"text/javascript\">var ifrm_advanced_iframe = document.getElementById(\"advanced_iframe\");var hiddenTabsDoneadvanced_iframe = false;\nfunction resizeCallbackadvanced_iframe() {}</script><script type=\"text/javascript\"></script><br />\nEm maio do ano passado, a Segurança Social lançou um conjunto de simuladores digitais que prometem mudar a forma como os cidadãos conhecem e acedem aos seus direitos sociais. Um ano depois, os números falam por si: <strong>1,5 milhões de simulações de pensões só em 2025 e 250 mil no simulador de apoio jurídico</strong>. No segundo episódio do <strong>podcast Simplifica, do ECO com apoio da Segurança Social</strong>, Joana Vallera, vogal do Conselho Diretivo do Instituto de Informática, explicou como funcionam estas ferramentas e o que mudou recentemente.</p>\n\r\n\t\t\t<div class=\"gallery  \">\r\n\t\t\t\t<div class=\"gallery__overlay\"></div>\r\n\t\t\t\t<ul class=\"gallery__slides rslides\">\r\n\r\n\t\t\t\t\r\n\t\t\t\t\t<li class=\"gallery__slide\">\r\n\t\t\t\t\t\t<figure data-index=\"1\">\r\n\r\n\t\t\t\t\t\t\t<img loading=\"lazy\" decoding=\"async\" width=\"2000\" height=\"1333\" src=\"https://ecoonline.s3.amazonaws.com/uploads/2026/06/jcc-joana-vallera-podcast-simplifica-07.jpg\" class=\"attachment- size-\" alt=\"\" />\r\n\t\t\t\t\t\t\t\r\n\t\t\t\t\t\t\t<figcaption class=\"gallery__slide-meta\">\r\n\t\t\t\t\t\t\t\t<span class=\"caption__text\">Joana Vallera, vogal do Conselho Diretivo do Instituto de Informática da Segurança Social, foi a convidada do segundo episódio</span>\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</figcaption>\r\n\r\n\t\t\t\t\t\t\t\r\n\t\t\t\t\t\t</figure>\r\n\t\t\t\t\t</li>\r\n\r\n\t\t\t\t\r\n\t\t\t\t\t<li class=\"gallery__slide\">\r\n\t\t\t\t\t\t<figure data-index=\"2\">\r\n\r\n\t\t\t\t\t\t\t<img loading=\"lazy\" decoding=\"async\" width=\"2000\" height=\"1333\" src=\"https://ecoonline.s3.amazonaws.com/uploads/2026/06/jcc-joana-vallera-podcast-simplifica-04.jpg\" class=\"attachment- size-\" alt=\"\" />\r\n\t\t\t\t\t\t\t\r\n\t\t\t\t\t\t</figure>\r\n\t\t\t\t\t</li>\r\n\r\n\t\t\t\t\r\n\t\t\t\t</ul>\r\n\r\n\t\t\t\t<div class=\"gallery__controls\">\r\n\t\t\t\t\t<div class=\"gallery__navigation\">\r\n\t\t\t\t\t\t<!-- Gallery will add controls automatically -->\r\n\t\t\t\t\t</div>\r\n\r\n\t\t\t\t\t<div class=\"gallery__counter\"><span class=\"index\">1</span> / <span class=\"total\">2</span></div>\r\n\r\n\t\t\t\t</div>\r\n\r\n\t\t\t\t<a href=\"#\" class=\"gallery__maximize\"></a>\r\n\t\t\t\t<a href=\"#\" class=\"gallery__exit\"></a>\r\n\r\n\t\t\t</div> <!-- .gallery-->\r\n\t\t\r\n\t\n<p>No centro do ecossistema digital está o simulador de prestações sociais, que cobre 43 apoios diferentes, desde o abono de família ao rendimento social de inserção. A lógica é que o cidadão responda a um pequeno questionário e o sistema diz-lhe, de forma clara, a que prestações tem direito. <strong>&#8220;De uma forma simples, de uma forma simplificada&#8221;, descreve Joana Vallera, sublinhando que é muito difícil que as pessoas consigam navegar sozinhas por 43 benefícios diferentes</strong>. Quem tiver direito a algum apoio pode, a partir daí, fazer o pedido diretamente através da Segurança Social Direta, sem precisar de se deslocar a um balcão.</p>\n<p>Mas, entretanto, o simulador ganhou uma nova funcionalidade que permite a quem se autenticar passar a ter os seus dados pré-preenchidos com a informação que a Segurança Social já tem registada. Ainda assim, o utilizador pode alterar esses valores para fazer simulações hipotéticas, sem que isso altere os dados reais do seu processo.</p>\n<p>Quatro dos oito simuladores disponíveis são mais específicos, pensados para simular apoios em caso de desemprego, doença, abono de família e parentalidade, e avançam também com o valor estimado do apoio.</p>\n<p><strong>O simulador de pensões é, de longe, o mais utilizado, aponta a responsável. Redesenhado, apresenta agora três cenários distintos</strong>: a data a partir da qual é possível reformar-se com penalização, a data de reforma sem qualquer penalização e a idade legal de reforma, atualmente os 66 anos e 9 meses. <strong>&#8220;Normalmente as simulações eram feitas quase com tentativa e erro&#8221;</strong>, admitiu Joana Vallera, que diz que agora é possível ter um valor real e mais fiável. A ferramenta também permite verificar a carreira contributiva e reportar eventuais erros diretamente na plataforma.</p>\n\r\n\t\t\t\r\n\t\t\t\t\t\t<blockquote class=\"quote--hero full-width\">\r\n\t\t\t\t\t\t\t<div class=\"full-width__container\">\r\n\t\t\t\t\t\t\t\t<div class=\"quote--hero__entry full-width__entry-container\">\r\n\t\t\t\t\t\t\t\t\t<p>As pessoas podem, sem sair de casa, sem se deslocar a um balcão, em qualquer sítio, na praia, no café, com os amigos, fazer uma simulação e perceber a que benefícios têm direito</p>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<footer>\r\n\t\t\t\t\t\t\t\t\t\t\t<div class=\"quote-author\">\r\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<cite class=\"quote-author__name\">Joana Vallera</cite>\r\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t<p class=\"quote-author__description\">Vogal do Conselho Diretivo do Instituto de Informática da Segurança Social</p>\r\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</div>\r\n\t\t\t\t\t\t\t\t\t\t</footer>\r\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t</div>\r\n\t\t\t\t\t\t\t</div>\r\n\t\t\t\t\t\t</blockquote>\r\n\r\n\r\n\t\t\t\t\t\n<p>Complementar ao simulador de pensões é o dos certificados de reforma, descrito pela responsável como &#8220;uma espécie de PPR do Estado&#8221;. <strong>Os trabalhadores podem optar por descontar 2%, 4% ou 6% do salário para um regime de capitalização que se traduz num acréscimo à pensão futura</strong>. O simulador permite calcular o impacto de cada uma dessas opções.</p>\n<p>&#8220;As pessoas podem, sem sair de casa, sem se deslocar a um balcão, em qualquer sítio, na praia, no café, com os amigos, fazer uma simulação e perceber a que benefícios têm direito”, resume Joana Vallera. Uma informação simples, disponível a um clique.</p>\n<p>Assista ao episódio completo do <strong>Simplifica – O Podcast sobre a Transformação Digital da Segurança Social</strong> no vídeo abaixo. Se preferir, ouça a versão podcast no <a target=\"_blank\" href=\"https://open.spotify.com/show/033p2rWjZzb3tdCXSFUMMU?si=e745dd6a7dc14260&amp;nd=1&amp;dlsi=8ead998add9d433e\"><strong>Spotify</strong></a> ou na <a target=\"_blank\" href=\"https://podcasts.apple.com/pt/podcast/podcast-simplifica/id1896840637\"><strong>Apple Podcasts</strong></a>.</p>\n<iframe loading=\"lazy\" class=\"shortcake-bakery-responsive\" width=\"640\" height=\"360\" src=\"https://youtube.com/embed/BzHtfK470zY\" frameborder=\"0\" allowfullscreen></iframe>\n",
+   "protected": false
+  },
+  "excerpt": {
+   "rendered": "<p>Em maio do ano passado, a Segurança Social lançou um conjunto de simuladores digitais que prometem mudar a forma como os cidadãos conhecem e acedem aos seus direitos sociais. Um ano depois, os números falam por si: 1,5 milhões de simulações de pensões só em 2025 e 250 mil no simulador de apoio jurídico. No [&hellip;]</p>\n",
+   "protected": false
+  },
+  "author": 4337,
+  "featured_media": 0,
+  "comment_status": "open",
+  "ping_status": "closed",
+  "sticky": false,
+  "template": "",
+  "format": "standard",
+  "meta": {
+   "sapo_feed_post_nuts": "",
+   "_ecofast_summary": "",
+   "footnotes": ""
+  },
+  "tags": [
+   4825,
+   37009
+  ],
+  "class_list": [
+   "post-1900373",
+   "post",
+   "type-post",
+   "status-publish",
+   "format-standard",
+   "hentry",
+   "tag-brands-eco",
+   "tag-podcast-simplifica"
+  ],
+  "_links": {
+   "self": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1900373",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/types/post"
+    }
+   ],
+   "author": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/users/4337"
+    }
+   ],
+   "replies": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/comments?post=1900373"
+    }
+   ],
+   "version-history": [
+    {
+     "count": 5,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1900373/revisions"
+    }
+   ],
+   "predecessor-version": [
+    {
+     "id": 1901088,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1900373/revisions/1901088"
+    }
+   ],
+   "wp:attachment": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/media?parent=1900373"
+    }
+   ],
+   "wp:term": [
+    {
+     "taxonomy": "post_tag",
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/tags?post=1900373"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  },
+  "_embedded": {
+   "author": [
+    {
+     "code": "rest_forbidden",
+     "message": "Não tem permissões para fazer isso.",
+     "data": {
+      "status": 401
+     }
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "id": 4825,
+      "link": "https://eco.sapo.pt/topico/brands-eco/",
+      "name": "BRANDS' ECO",
+      "slug": "brands-eco",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/4825",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=4825"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=4825"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=4825"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=4825"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=4825"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=4825"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     },
+     {
+      "id": 37009,
+      "link": "https://eco.sapo.pt/topico/podcast-simplifica/",
+      "name": "Podcast Simplifica",
+      "slug": "podcast-simplifica",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/37009",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=37009"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=37009"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=37009"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=37009"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=37009"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=37009"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "id": 1901964,
+  "date": "2026-06-05T07:52:07",
+  "date_gmt": "2026-06-05T06:52:07",
+  "guid": {
+   "rendered": "https://eco.sapo.pt/?p=1901964"
+  },
+  "modified": "2026-06-05T08:17:39",
+  "modified_gmt": "2026-06-05T07:17:39",
+  "slug": "hoje-nas-noticias-iva-a-6-carros-autonomos-e-spinumviva",
+  "status": "publish",
+  "type": "post",
+  "link": "https://eco.sapo.pt/2026/06/05/hoje-nas-noticias-iva-a-6-carros-autonomos-e-spinumviva/",
+  "title": {
+   "rendered": "Hoje nas notícias: IVA a 6%, carros autónomos e Spinumviva"
+  },
+  "content": {
+   "rendered": "<p>Quase metade dos muni­cí­pios por­tu­gue­ses está a demo­rar mais tempo a pagar aos for­ne­ce­do­res. Em breve vão ser divulgadas as regras para testar veículos autónomos nas estradas. Entretanto, a Vanguard vai fazendo reformas no negócio e o PSD prepara-se para alargar o IVA a 6%. O recurso do primeiro-ministro no caso Spinumviva está nas mãos dos novos juízes do Ratton. Co<span style=\"font-size: 17px\">nheça estas e outras notícias em destaque na imprensa nacional esta sexta-feira.</span></p>\n<h2 class=\"\">PSD quer IVA a 6% na reabilitação urbana com efeitos a 2008</h2>\n<p>O PSD propõe que as empreitadas de reabilitação urbana feitas em imóveis ou espaços públicos em Áreas de Reabilitação Urbana (ARU) possam também beneficiar de IVA a 6% “independentemente da aprovação de uma operação de reabilitação urbana”. O <strong>projeto de lei que entrou no Parlamento esta semana introduz uma norma de “interpretação autêntica” com aplicação retroativa que, assim, produz efeitos a 2008</strong>. Para os fiscalistas ouvidos pelo <em>Jornal de Negócios</em>, trata-se de uma proposta “revolucionária”, mas, também, uma boa notícia para o setor da construção. Caso o diploma seja aprovado, trata-se de uma contradição do Supremo Tribunal Administrativo e o fim ao braço de ferro entre Fisco e contribuintes, que recebem pedidos adicionais de IVA.</p>\n<p>Leia a notícia completa <a target=\"_blank\" href=\"https://www.jornaldenegocios.pt/economia/detalhe/psd-quer-iva-a-6-nas-areas-de-reabilitacao-urbana-com-efeitos-a-2008\">no<em> Jornal de Negócios</em></a> (acesso pago).</p>\n<h2 class=\"\">Quase metade dos municípios leva mais tempo a pagar</h2>\n<p>Quase metade (48%) dos muni­cí­pios por­tu­gue­ses está a demo­rar mais tempo a pagar aos for­ne­ce­do­res. <strong>No ano passado, o concelho de Setú­bal registou o pior desem­pe­nho do país, tendo precisado de meio ano (mais precisamente 174 dias) para regu­la­ri­zar fatu­ras</strong>, conforme consta na análise à Conta Geral do Estado. A situ­a­ção agra­vou-se ao ponto de haver empre­sas a recu­sar a pres­ta­ção de ser­vi­ços à câmara. Entre os pagadores mais demorados encontram-se ainda Mel­gaço, Cami­nha, Espo­sende e Tábua, enquanto os mais rápidos são Vimi­oso e Azam­buja são os mais rápi­dos e pagam as contas no imediato. No cômputo geral, o desem­pe­nho finan­ceiro das autar­quias tem melho­rado ao longo dos anos.</p>\n<p>Leia a notícia completa <a target=\"_blank\" href=\"https://www.jn.pt/nacional/artigo/metade-dos-municipios-esta-a-demorar-mais-tempo-a-pagar-aos-fornecedores/18091938\">no <em>Jornal de Notícias</em></a> (acesso pago).</p>\n<h2 class=\"\">Vanguard Properties reestrutura negócio em Portugal</h2>\n<p>A promotora imobiliária Vanguard Properties alterou por completo a estratégia e está a reestruturar o negócio em Portugal. Após a saída do anterior CEO, José Cardoso Botelho, que foi sucedido no cargo por Henrique Rodrigues da Silva, a política da empresa tem sido a de emagrecer a estrutura. <strong>Mantém-se no país, mas com menos custos fixos e uma operação que, por definição, procura maximizar os resultados financeiros, em vez de se assumir como <em>player </em>permanente </strong>que acompanha todas as fases dos projetos, não apenas a sua conceção. Por exemplo, em Grândola, o projeto “Muda Reserve” que representou um investimento de 200 milhões de euros, com o objetivo de construir perto de 200 casas, não está a ser executado e até haverá instruções para a sua alienação, em pacote, a terceiros.</p>\n<p>Leia a notícia completa <a target=\"_blank\" href=\"https://jornaleconomico.sapo.pt/noticias/imobiliario-vanguard-muda-de-estrategia-quer-fazer-negocios-nao-geri-los/\" target=\"_blank\" rel=\"noopener\">no<em> Jornal Económico</em></a> (acesso livre).</p>\n<h2 class=\"\">Testes a carros autónomos arrancam em julho</h2>\n<p>Portugal já definiu os requisitos para veículos, condutores e operadores de condução autónoma. Num decreto-lei a que o <em>Jornal de Negócios </em>teve acesso, que foi promulgado e entra em vigor dentro de 30 dias, <strong>cria-se, pela primeira vez, um regime jurídico específico para a realização de testes de condução autónoma e de sistemas de conectividade na via pública</strong>, nomeadamente os limites gerais de velocidade constantes do Código da Estrada, que são reduzidos em 20 quilómetros por hora, e os de taxa de álcool previstos no Código da Estrada, onde também há um corte para 0,2 g/l e 0,5 g/l para o condutor do carro em testes ou supervisor. O Governo considerou ainda ser necessário proceder ao aumento do valor de cobertura do seguro obrigatório de responsabilidade civil automóvel, cujo capital mínimo é o quádruplo do habitual.</p>\n<p>Leia a notícia completa <a target=\"_blank\" href=\"https://www.jornaldenegocios.pt/empresas/automovel/detalhe/carros-autonomos-em-testes-na-estrada-serao-realidade-daqui-a-um-mes\">no <em>Jornal de Negócios</em></a> (acesso pago).</p>\n<h2 class=\"\">Recurso de Montenegro na mão de novos juízes do TC</h2>\n<p>O primeiro-ministro, Luís Montenegro, apresentou novo recurso ao Tribunal Constitucional para manter em sigilo informações sobre serviços prestados pela empresa familiar Spinumviva e saldos bancários. O <strong>recurso será decidido pelos novos juízes do Palácio Ratton, eleitos a 12 de junho, após acordo entre PSD, PS e Chega</strong>, recorda o semanário <em>Expresso</em>. Neste recurso interposto no passado mês de maio, o gabinete do líder do Governo garante que não haverá “matéria nova”. Ao que o matutino da Impresa apurou, não se trata de tentar travar a divulgação dos clientes, dado que esses já são do domínio público, mas dos serviços que prestou e dos saldos das contas bancárias.</p>\n<p>Leia a notícia completa <a target=\"_blank\" href=\"https://expresso.pt/politica/spinumviva/2026-06-04-recurso-do-primeiro-ministro-na-mao-de-novos-juizes-do-tribunal-constitucional-27191831\">no <em>Expresso</em></a> (acesso pago).</p>\n",
+   "protected": false
+  },
+  "excerpt": {
+   "rendered": "<p>Quase metade dos muni­cí­pios por­tu­gue­ses está a demo­rar mais tempo a pagar aos for­ne­ce­do­res. Em breve vão ser divulgadas as regras para testar veículos autónomos nas estradas. Entretanto, a Vanguard vai fazendo reformas no negócio e o PSD prepara-se para alargar o IVA a 6%. O recurso do primeiro-ministro no caso Spinumviva está nas mãos [&hellip;]</p>\n",
+   "protected": false
+  },
+  "author": 42,
+  "featured_media": 526086,
+  "comment_status": "open",
+  "ping_status": "closed",
+  "sticky": false,
+  "template": "",
+  "format": "standard",
+  "meta": {
+   "sapo_feed_post_nuts": "",
+   "_ecofast_summary": "",
+   "footnotes": ""
+  },
+  "tags": [
+   249
+  ],
+  "class_list": [
+   "post-1901964",
+   "post",
+   "type-post",
+   "status-publish",
+   "format-standard",
+   "has-post-thumbnail",
+   "hentry",
+   "tag-atualidade"
+  ],
+  "_links": {
+   "self": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901964",
+     "targetHints": {
+      "allow": [
+       "GET"
+      ]
+     }
+    }
+   ],
+   "collection": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts"
+    }
+   ],
+   "about": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/types/post"
+    }
+   ],
+   "author": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/users/42"
+    }
+   ],
+   "replies": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/comments?post=1901964"
+    }
+   ],
+   "version-history": [
+    {
+     "count": 4,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901964/revisions"
+    }
+   ],
+   "predecessor-version": [
+    {
+     "id": 1901990,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/posts/1901964/revisions/1901990"
+    }
+   ],
+   "wp:featuredmedia": [
+    {
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/media/526086"
+    }
+   ],
+   "wp:attachment": [
+    {
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/media?parent=1901964"
+    }
+   ],
+   "wp:term": [
+    {
+     "taxonomy": "post_tag",
+     "embeddable": true,
+     "href": "https://eco.sapo.pt/wp-json/wp/v2/tags?post=1901964"
+    }
+   ],
+   "curies": [
+    {
+     "name": "wp",
+     "href": "https://api.w.org/{rel}",
+     "templated": true
+    }
+   ]
+  },
+  "_embedded": {
+   "author": [
+    {
+     "code": "rest_forbidden",
+     "message": "Não tem permissões para fazer isso.",
+     "data": {
+      "status": 401
+     }
+    }
+   ],
+   "wp:term": [
+    [
+     {
+      "id": 249,
+      "link": "https://eco.sapo.pt/topico/atualidade/",
+      "name": "Atualidade",
+      "slug": "atualidade",
+      "taxonomy": "post_tag",
+      "_links": {
+       "self": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags/249",
+         "targetHints": {
+          "allow": [
+           "GET"
+          ]
+         }
+        }
+       ],
+       "collection": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/tags"
+        }
+       ],
+       "about": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/taxonomies/post_tag"
+        }
+       ],
+       "wp:post_type": [
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/posts?tags=249"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/opinion?tags=249"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/news_report?tags=249"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/special_article?tags=249"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/interview?tags=249"
+        },
+        {
+         "href": "https://eco.sapo.pt/wp-json/wp/v2/stories?tags=249"
+        }
+       ],
+       "curies": [
+        {
+         "name": "wp",
+         "href": "https://api.w.org/{rel}",
+         "templated": true
+        }
+       ]
+      }
+     }
+    ]
+   ]
+  }
+ }
+]
