@@ -57,6 +57,10 @@ export async function resetIneCatalog() {
   await sql`TRUNCATE ine_catalog`;
 }
 
+export async function resetWebArchive() {
+  await sql`TRUNCATE web_archive_snapshots`;
+}
+
 export async function seedTestGovernment() {
   await sql`TRUNCATE governments`;
   await sql`INSERT INTO governments (id, number, name, start_date, end_date, pm, parties)
