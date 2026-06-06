@@ -1065,6 +1065,42 @@ WHERE updated_date >= '2026-01-01' ORDER BY updated_date DESC;
 - **Script de ingestão:** `bun run ingest:osm-infra` (`apps/api/src/ingest-osm-infra.ts`). Env: `OSM_CATEGORIES` (CSV opcional, ex.: `hospital,fire_station`; default = todas), `OVERPASS_URL` (override do endpoint). Lock `ingest:osm-infra`.
 - **Estado:** schema + parser puro (TDD em fixture REAL) + repo (round-trip) + conetor **implementados e testados em isolamento** (34 testes verdes nos 3 ficheiros próprios: 19 parser + 10 repo + 5 connector buildQuery). Acesso live confirmado (HTTP 200). **Run nacional completo das 7 categorias ainda NÃO executado** (recolha live longa no servidor partilhado) — `ingest:osm-infra` pronto a correr.
 
+### `infra_network` — Rede nacional da Infraestruturas de Portugal (IP, S.A.) — estações/apeadeiros ferroviários
+- **Objetivo:** **nós da malha ferroviária nacional** (estações e apeadeiros) por **linha** e **município** → cruzar com **obras/contratos da IP** (a IP é parte em **6737 contratos** já ingeridos: `contracting_authority`/`contractor ILIKE '%Infraestruturas de Portugal%'`) e com a menção da linha no objeto do contrato (ex.: "Linha do Norte"). Mapa físico da rede ferroviária por município.
+- **Linhagem (recon ao vivo 2026-06-06):**
+  - **Fonte ACESSÍVEL (pública, sem login):** **dados.gov.pt**, organização **`infraestruturas-de-portugal-s-a-1`** (id `5eecd85a454ae353c2a1e2bc`), **5 datasets** confirmados ao vivo: `rede-rodoviaria-nacional` (.zip shapefile), `rede-ferroviaria-nacional` (.zip), **`estacoes-e-apeadeiros` (.xlsx + .zip)**, `ecopistas` (.zip), `rede-nacional-de-autoestradas-a-escala-1-10-000` (WFS). Reutiliza o cliente `sources/dados-gov/client.ts` (`resolveResourceUrl`/`getDataset`).
+  - **Dataset TABULAR ingerido:** `estacoes-e-apeadeiros.xlsx` (33 896 bytes, `last_modified` 2026-04-15). Sheet única "Estações e Apeadeiros", **571 linhas** de dados. Cabeçalho REAL: `Designação | Estado | Desiggrupo | Designação Linha | Freguesia | Município | Distrito`. **O XLSX NÃO traz coordenadas** → `lat`/`lng` ficam `NULL` (a geometria vive nos shapefiles).
+  - **Run live (2026-06-06):** **571 nós upsertados** (299 estações + 272 apeadeiros, 28 linhas distintas); **3 shapefiles .zip arquivados** em `source_files` (`rede-rodoviaria` 15.4 MB, `rede-ferroviaria` 734 KB, `ecopistas` 171 KB) **sem parsing de geometria**. `ingestion_runs` status `done`. **136/136** municípios do `infra_network` casam com `muni_crosswalk` (join territorial 100% — IP usa maiúsculas, join case-insensitive).
+- **Grão:** um nó da rede (estação/apeadeiro). **id determinístico** `ip:estacoes:<slug(kind)>:<slug(name)>:<slug(line)>` (ex.: `ip:estacoes:estacao:maceda:linha-do-norte`) → upsert idempotente. `name` é distinto no dataset atual mas `(kind,name,line)` é a chave robusta.
+- **Parser PURO** `sources/infra-pt/parse.ts` (`mapInfraEstacoes`/`slugify`/`normalizeKind`, import-free): resolve colunas pelos **nomes** do cabeçalho (robusto a reordenação), apara espaços (caso real `"Garvão "`), normaliza `Desiggrupo`→`kind` (`estação`/`apeadeiro`, minúsculas com acento), ignora linhas sem nome. Conetor `sources/infra-pt/connector.ts` (`ingestInfraPt`, `xlsxToMatrix`, `pickZipResource`): resolve URL → fetch (`AbortSignal.timeout(30s)` + delay 1.5 s) → guarda magic-bytes ZIP → `archiveRaw` (XLSX) → `xlsxToMatrix` → `mapInfraEstacoes` → `upsertInfraNetwork`; depois **arquiva os 3 shapefiles .zip** (`kind="shapefile-zip"`, archive-only). Tolerante: falha individual não trava o resto.
+- **Migração:** `045_infra_network.sql`.
+- **Chaves de ligação:**
+  - `municipality` ↔ `muni_crosswalk.municipio` (GIN trigram + btree, case-insensitive) → nós por município.
+  - `municipality`/`name`/`line` (GIN trigram) ↔ `contracts.contracting_authority`/`contractor`/`object_description` → **obras IP**: contratos cuja entidade é a IP ou cujo objeto menciona a linha/estação.
+  - `lat`/`lng` → reservados (NULL nesta fonte; geometria nos shapefiles arquivados).
+
+| Coluna | Tipo | O que contém / exemplo |
+|---|---|---|
+| `id` | text PK | `ip:estacoes:estacao:maceda:linha-do-norte` |
+| `source` | text | `infraestruturas-portugal` |
+| `dataset` | text | `estacoes-e-apeadeiros` |
+| `kind` | text | `estação`\|`apeadeiro` (Desiggrupo normalizado) |
+| `name` | text | Designação (ex.: `Maceda`); chave Nome (trigram) |
+| `line` | text | Designação Linha (ex.: `Linha do Norte`) |
+| `status` | text | Estado (ex.: `Com Exploração`) |
+| `parish` | text | Freguesia |
+| `municipality` | text | Município (MAIÚSCULAS na fonte, ex.: `OVAR`) → chave Município |
+| `district` | text | Distrito (ex.: `AVEIRO`) |
+| `lat` | double precision | NULL (sem geometria no XLSX) |
+| `lng` | double precision | NULL |
+| `raw` | jsonb | linha crua (header→valor) — independência de terceiros |
+| `ingested_at` | timestamptz | momento da ingestão |
+
+**Índices:** `kind`, `line`, `municipality`, GIN trigram `name` e `municipality`.
+- **Arquivo cru:** `source_files` com `source="infraestruturas-portugal"`: `kind="xlsx"` (estações) e `kind="shapefile-zip"` (rede rodoviária/ferroviária/ecopistas — bytes preservados, geometria **não** parseada). Ficheiros em `data/raw/infraestruturas-portugal/YYYY-MM-DD/`.
+- **Script de ingestão:** `bun run ingest:infra-pt` (`apps/api/src/ingest-infra-pt.ts`). Lock `ingest:infra-pt`.
+- **Estado:** schema + parser puro (TDD em fixture REAL — head do XLSX oficial) + repo (round-trip) + conetor (fetch injectado) **implementados e testados em isolamento** (23 testes verdes nos 3 ficheiros próprios: 11 parser + 8 repo + 4 connector). **Run live nacional EXECUTADO** (2026-06-06): **571 nós em `infra_network` + 3 shapefiles arquivados**. Shapefiles/WFS/rodoviária ficam por parsear (geometria) — arquivados para extração futura.
+
 ### `parliamentary_attendance` — Presenças às Reuniões Plenárias (Assembleia da República)
 - **Objetivo (HIGH VALUE):** ligar **DEPUTADO ↔ REUNIÃO PLENÁRIA ↔ ESTADO** (presente / falta / ausência em missão / …) para **métricas de absentismo por pessoa e por partido** — ranking de faltas, deteção de deputados "fantasma", cruzamento com atividade legislativa (quem falta muito vs. quem apresenta iniciativas).
 - **Linhagem (recon ao vivo 2026-06-05):**
