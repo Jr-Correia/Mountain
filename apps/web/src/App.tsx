@@ -20,6 +20,7 @@ import { IndicadoresPage } from "./pages/IndicadoresPage";
 import { PerguntarPage } from "./pages/PerguntarPage";
 import { CoberturaPage } from "./pages/CoberturaPage";
 import { CatalogoPage } from "./pages/CatalogoPage";
+import { LeadsPage } from "./pages/LeadsPage";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
 const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
@@ -36,6 +37,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<CommandCenterPage />} />
             <Route path="/sinais" element={<InsightsPage />} />
+            <Route path="/leads" element={<LeadsPage />} />
             <Route path="/situacao" element={<SituacaoPage />} />
             <Route path="/sociedade" element={<SocietyPage />} />
             <Route path="/rede" element={<GraphPage />} />

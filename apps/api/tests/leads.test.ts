@@ -1,0 +1,101 @@
+/**
+ * Leads de cruzamento — round-trip: insere fixtures mínimas em entities +
+ * lei_entities/sanctions_pep/ted_notices, refresca as MVs (migração 046) e
+ * verifica que getLeads() devolve um lead por cada tipo, com a forma correta.
+ */
+import { describe, test, expect, beforeEach } from "bun:test";
+import { sql } from "../src/db/client";
+import { refreshLeadMatViews } from "../src/matviews";
+import { getLeads, getLeadsSummary } from "../src/analysis/leads";
+import { upsertLeiEntities } from "../src/repo/lei-entities";
+import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
+import { upsertTedNotices } from "../src/repo/ted";
+import { resetEntities, resetLeiEntities, resetSanctionsPep, resetTedNotices } from "./helpers/db";
+
+const NIF = "500900900";
+
+async function seedEntity() {
+  await sql`
+    INSERT INTO entities (id, nif, name, num_contracts, as_contractor_count, as_contractor_value, as_authority_count, as_authority_value, source, raw)
+    VALUES ('ENTLEAD1', ${NIF}, 'IDRONAUT TESTE, LDA', 4, 4, 250000, 0, 0, 'test', ${sql.json({})})`;
+}
+
+async function seed() {
+  await seedEntity();
+  // LEI exato por NIF (registration_id = nif).
+  await upsertLeiEntities([{
+    id: "LEILEAD1", lei: "TESTLEI00000000LEAD1", legalName: "Idronaut Teste, Lda",
+    country: "PT", legalForm: "USOG", status: "ACTIVE",
+    registrationAuthority: "RA000487", registrationId: NIF, raw: {},
+  }]);
+  // Sancionado (empresa) com nome quase-igual.
+  await upsertSanctionsPep([{
+    id: "SANCLEAD1", schema: "Company", name: "Idronaut Teste Lda", aliases: [],
+    countries: ["it"], topics: ["sanction"], datasets: ["us_ofac_sdn"],
+    birthDate: null, url: "https://os/x", raw: {},
+  }]);
+  // Adjudicatário TED com nome igual.
+  await upsertTedNotices([{
+    id: "ted:LEAD1", noticeId: "LEAD1", title: "t", buyerName: "Câmara X",
+    buyerCountry: "PRT", supplierName: "IDRONAUT TESTE, LDA", valueEur: 90000,
+    currency: "EUR", cpv: "45000000", procedureType: "open",
+    publicationDate: "2026-01-01", url: "https://ted/x", raw: {},
+  }]);
+  await refreshLeadMatViews();
+}
+
+describe("leads de cruzamento", () => {
+  beforeEach(async () => {
+    await resetEntities();
+    await resetLeiEntities();
+    await resetSanctionsPep();
+    await resetTedNotices();
+  });
+
+  test("getLeads devolve um lead por cada tipo (sancao, ted, lei)", async () => {
+    await seed();
+    const leads = await getLeads();
+    const kinds = leads.map((l) => l.kind).sort();
+    expect(kinds).toEqual(["lei", "sancao", "ted"]);
+    for (const l of leads) {
+      expect(l.entityId).toBe("ENTLEAD1");
+      expect(l.entityName).toBe("IDRONAUT TESTE, LDA");
+      expect(l.score).toBeGreaterThan(0);
+      expect(["alto", "medio", "baixo"]).toContain(l.severity);
+    }
+  });
+
+  test("o lead de sanção liga à fonte e à semelhança", async () => {
+    await seed();
+    const sanc = (await getLeads()).find((l) => l.kind === "sancao")!;
+    expect(sanc.source).toBe("OpenSanctions");
+    expect(sanc.similarity).toBeGreaterThanOrEqual(0.82);
+    expect(sanc.detail).toContain("Idronaut Teste Lda");
+    expect(sanc.severity).toBe("alto"); // sancionado ↔ contratante é red flag
+  });
+
+  test("o lead LEI é exato (sem similaridade) e aponta ao GLEIF", async () => {
+    await seed();
+    const lei = (await getLeads()).find((l) => l.kind === "lei")!;
+    expect(lei.similarity).toBeNull();
+    expect(lei.matched).toBe("TESTLEI00000000LEAD1");
+    expect(lei.source).toBe("GLEIF");
+  });
+
+  test("resumo agrega por tipo", async () => {
+    await seed();
+    const summary = await getLeadsSummary();
+    const byKind = Object.fromEntries(summary.map((s) => [s.kind, s.count]));
+    expect(byKind.sancao).toBe(1);
+    expect(byKind.ted).toBe(1);
+    expect(byKind.lei).toBe(1);
+  });
+
+  test("entidade sem cruzamento não gera leads", async () => {
+    await sql`INSERT INTO entities (id, nif, name, num_contracts, as_contractor_value, source, raw)
+      VALUES ('ENTNONE', '111222333', 'EMPRESA SEM CRUZAMENTO XYZ, LDA', 2, 1000, 'test', ${sql.json({})})`;
+    await refreshLeadMatViews();
+    const leads = await getLeads();
+    expect(leads.length).toBe(0);
+  });
+});
