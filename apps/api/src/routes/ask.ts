@@ -14,8 +14,11 @@ ask.post("/", async (c) => {
   if (question.length > 500) return c.json({ error: "pergunta demasiado longa" }, 400);
 
   const norm = normalizeQuestion(question);
-  const fresh = await findFreshByNorm(norm, CACHE_TTL);
-  if (fresh) return c.json({ jobId: fresh.id, status: "done", cached: true, result: fresh.result });
+  const noCache = body.noCache === true;
+  if (!noCache) {
+    const fresh = await findFreshByNorm(norm, CACHE_TTL);
+    if (fresh) return c.json({ jobId: fresh.id, status: "done", cached: true, result: fresh.result });
+  }
 
   const id = crypto.randomUUID();
   await createJob(id, question, norm);

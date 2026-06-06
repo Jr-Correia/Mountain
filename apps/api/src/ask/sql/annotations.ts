@@ -15,6 +15,10 @@ export const ANNOTATIONS: Record<string, TableAnnotation> = {
   jurisprudence: { description: "Acórdãos de tribunais superiores (corrupção/peculato/…).", categorical: ["court"] },
   mandates: { description: "Mandatos autárquicos (quem presidia à câmara e quando).", categorical: ["party"] },
   cases: { description: "Casos catalogados (corrupção/política).", categorical: ["status"] },
+  mv_pair_totals: { description: "PRÉ-AGREGADO por par adjudicante↔adjudicatário (n contratos, total €, máx, ajuste direto). Usa para 'top fornecedores/pares' sem varrer contracts." },
+  mv_authority_totals: { description: "PRÉ-AGREGADO por adjudicante (n, total €, ajuste, concentração em dezembro). Usa para agregações por entidade adjudicante." },
+  mv_authority_cpv: { description: "PRÉ-AGREGADO por adjudicante: contratos ≥50k sem CPV válido." },
+  mv_geo_contractor: { description: "PRÉ-AGREGADO por zona×fornecedor (n, total €) — monopólio territorial." },
 };
 
 export function annotationFor(table: string): TableAnnotation | undefined {

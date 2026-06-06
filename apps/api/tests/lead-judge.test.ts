@@ -7,10 +7,11 @@ import { sql } from "../src/db/client";
 import { FakeLlm } from "../src/ask/llm";
 import { refreshLeadMatViews } from "../src/matviews";
 import { getLeads } from "../src/analysis/leads";
-import { buildSanctionJudgeUser, judgeSanctionLead, VerdictSchema } from "../src/analysis/lead-judge";
+import { buildSanctionJudgeUser, judgeSanctionLead, buildTedJudgeUser, judgeTedLead, VerdictSchema } from "../src/analysis/lead-judge";
 import { upsertLeadVerdicts } from "../src/repo/lead-verdicts";
 import { resetEntities, resetSanctionsPep, resetLeiEntities, resetTedNotices } from "./helpers/db";
 import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
+import { upsertTedNotices } from "../src/repo/ted";
 
 const INPUT = {
   entityName: "Hotel do Caracol",
@@ -47,6 +48,53 @@ describe("judgeSanctionLead (FakeLlm)", () => {
     const v = await judgeSanctionLead(boom, INPUT);
     expect(v.verdict).toBe("incerto");
     expect(v.confidence).toBe(0);
+  });
+});
+
+describe("juiz TED", () => {
+  const TED_INPUT = {
+    entityName: "TEIXEIRA DUARTE - ENGENHARIA E CONSTRUÇÕES S.A.",
+    nif: "500097488", cae: "42990 — construção", tedSupplier: "Teixeira Duarte - Engenharia e Construções S.A",
+    tedNotices: 5, tedValueEur: 7220135848, similarity: 0.99,
+  };
+  test("buildTedJudgeUser inclui as duas entidades + valor + semelhança", () => {
+    const u = buildTedJudgeUser(TED_INPUT);
+    expect(u).toContain("TEIXEIRA DUARTE");
+    expect(u).toContain("Teixeira Duarte - Engenharia");
+    expect(u).toContain("99%");
+    expect(u).toContain("5");
+  });
+  test("judgeTedLead devolve o veredicto do modelo", async () => {
+    const llm = new FakeLlm({ complete: { verdict: "provavel", confidence: 0.97, reasoning: "Mesma firma, nome próprio distintivo." } });
+    const v = await judgeTedLead(llm, TED_INPUT);
+    expect(v.verdict).toBe("provavel");
+    expect(() => VerdictSchema.parse(v)).not.toThrow();
+  });
+  test("erro do modelo → 'incerto'", async () => {
+    const v = await judgeTedLead({ complete: async () => { throw new Error("x"); } } as any, TED_INPUT);
+    expect(v.verdict).toBe("incerto");
+  });
+});
+
+describe("applyVerdict é kind-aware (via getLeads)", () => {
+  const NIF = "500900900";
+  beforeEach(async () => {
+    await resetEntities(); await resetSanctionsPep(); await resetLeiEntities(); await resetTedNotices();
+    await sql`TRUNCATE lead_verdicts`;
+  });
+  test("'provavel' num lead TED confirma identidade mas NÃO força severity alto", async () => {
+    await sql`INSERT INTO entities (id, nif, name, num_contracts, as_contractor_value, source, raw)
+      VALUES ('ENTTED1', ${NIF}, 'CONSTRUTORA EXEMPLO, S.A.', 3, 5000, 'test', ${sql.json({})})`;
+    await upsertTedNotices([{
+      id: "ted:JT1", noticeId: "JT1", title: "t", buyerName: "Câmara", buyerCountry: "PRT",
+      supplierName: "CONSTRUTORA EXEMPLO, S.A.", valueEur: 8000, currency: "EUR", cpv: "45000000",
+      procedureType: "open", publicationDate: "2026-01-01", url: null, raw: {},
+    }]);
+    await refreshLeadMatViews();
+    await upsertLeadVerdicts([{ leadId: "ted:ENTTED1", kind: "ted", entityId: "ENTTED1", verdict: "provavel", confidence: 0.95, reasoning: "mesma", model: "test" }]);
+    const ted = (await getLeads()).find((l) => l.kind === "ted")!;
+    expect(ted.verdict).toBe("provavel");
+    expect(ted.severity).not.toBe("alto"); // TED confirmado não é red flag de severidade
   });
 });
 

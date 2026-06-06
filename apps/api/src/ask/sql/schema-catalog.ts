@@ -2,7 +2,11 @@ import type { Sql } from "postgres";
 import { annotationFor } from "./annotations";
 import { ASK_CATALOG_RICH } from "./constants";
 
-const HIDDEN = new Set(["_migrations", "ask_jobs", "ask_gaps", "ingestion_runs"]);
+const HIDDEN = new Set([
+  "_migrations", "ask_jobs", "ask_gaps", "ingestion_runs",
+  "pg_stat_statements", "pg_stat_statements_info",
+  "spatial_ref_sys", "geography_columns", "geometry_columns",
+]);
 
 /** Top valores de uma coluna categórica via pg_stats (sem varrer a tabela). */
 async function topValues(client: Sql, table: string, col: string): Promise<string | null> {
@@ -18,6 +22,31 @@ async function topValues(client: Sql, table: string, col: string): Promise<strin
   } catch {
     return null;
   }
+}
+
+/** Linhas de vistas materializadas (pg_catalog — information_schema não as inclui). */
+async function matviewLines(client: Sql): Promise<string[]> {
+  const rows = (await client`
+    SELECT c.relname AS mv, a.attname, format_type(a.atttypid, a.atttypmod) AS data_type
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relkind = 'm' AND n.nspname = 'public' AND a.attnum > 0 AND NOT a.attisdropped
+    ORDER BY c.relname, a.attnum
+  `) as Array<{ mv: string; attname: string; data_type: string }>;
+  const byMv = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!byMv.has(r.mv)) byMv.set(r.mv, []);
+    byMv.get(r.mv)!.push(`${r.attname} ${r.data_type}`);
+  }
+  const lines: string[] = [];
+  for (const [mv, cols] of byMv) {
+    const ann = annotationFor(mv);
+    let line = `${mv}(${cols.join(", ")})  -- VISTA MATERIALIZADA (pré-agregada: usa para agregações grandes em vez de varrer a tabela)`;
+    if (ann?.description) line = `# ${ann.description}\n${line}`;
+    lines.push(line);
+  }
+  return lines;
 }
 
 /**
@@ -53,5 +82,6 @@ export async function buildSchemaCatalog(client: Sql): Promise<string> {
     }
     lines.push(line);
   }
+  lines.push(...(await matviewLines(client)));
   return lines.join("\n");
 }

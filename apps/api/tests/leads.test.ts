@@ -6,7 +6,7 @@
 import { describe, test, expect, beforeEach } from "bun:test";
 import { sql } from "../src/db/client";
 import { refreshLeadMatViews } from "../src/matviews";
-import { getLeads, getLeadsSummary } from "../src/analysis/leads";
+import { getLeads, getLeadsSummary, leadsForEntity } from "../src/analysis/leads";
 import { upsertLeiEntities } from "../src/repo/lei-entities";
 import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
 import { upsertTedNotices } from "../src/repo/ted";
@@ -50,6 +50,16 @@ describe("leads de cruzamento", () => {
     await resetLeiEntities();
     await resetSanctionsPep();
     await resetTedNotices();
+  });
+
+  test("leadsForEntity devolve os leads da entidade (sancao, ted, lei)", async () => {
+    await seed();
+    const leads = await leadsForEntity("ENTLEAD1");
+    expect(leads.map((l) => l.kind).sort()).toEqual(["lei", "sancao", "ted"]);
+    expect(leads.every((l) => l.entityId === "ENTLEAD1")).toBe(true);
+    const ted = leads.find((l) => l.kind === "ted")!;
+    expect(ted.matched).toBe("IDRONAUT TESTE, LDA"); // supplier_sample da MV
+    expect(await leadsForEntity("ENTNAO_EXISTE")).toEqual([]);
   });
 
   test("getLeads devolve um lead por cada tipo (sancao, ted, lei)", async () => {
