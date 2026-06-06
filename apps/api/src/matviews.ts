@@ -19,9 +19,12 @@ export async function refreshMatViews(): Promise<void> {
  * próprias MVs. mv_lead_lei é um join exato (NIF) e não precisa de threshold.
  */
 export async function refreshLeadMatViews(): Promise<void> {
+  // Junções EXATAS por NIF (rápidas, sem threshold).
   await sql`REFRESH MATERIALIZED VIEW mv_lead_lei`;
-  await sql`REFRESH MATERIALIZED VIEW mv_lead_subsidio`; // junção exata por NIF, rápida
+  await sql`REFRESH MATERIALIZED VIEW mv_lead_subsidio`;
+  await sql`REFRESH MATERIALIZED VIEW mv_lead_certificada`;
 
+  // Junções por NOME (pg_trgm) — threshold fixado por SET LOCAL (transação-scoped).
   await sql.begin(async (tx) => {
     await tx`SET LOCAL pg_trgm.similarity_threshold = 0.82`;
     await tx`REFRESH MATERIALIZED VIEW mv_lead_sanction`;
@@ -29,6 +32,12 @@ export async function refreshLeadMatViews(): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`SET LOCAL pg_trgm.similarity_threshold = 0.85`;
     await tx`REFRESH MATERIALIZED VIEW mv_lead_ted`;
+  });
+  await sql.begin(async (tx) => {
+    await tx`SET LOCAL pg_trgm.similarity_threshold = 0.9`;
+    await tx`REFRESH MATERIALIZED VIEW mv_lead_media`;
+    await tx`REFRESH MATERIALIZED VIEW mv_lead_interesses`;
+    await tx`REFRESH MATERIALIZED VIEW mv_lead_eleito`;
   });
 }
 
