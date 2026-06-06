@@ -7,9 +7,9 @@ import { sql } from "../src/db/client";
 import { FakeLlm } from "../src/ask/llm";
 import { refreshLeadMatViews } from "../src/matviews";
 import { getLeads } from "../src/analysis/leads";
-import { buildSanctionJudgeUser, judgeSanctionLead, buildTedJudgeUser, judgeTedLead, VerdictSchema } from "../src/analysis/lead-judge";
+import { buildSanctionJudgeUser, judgeSanctionLead, buildTedJudgeUser, judgeTedLead, buildNameJudgeUser, judgeNameMatchLead, VerdictSchema } from "../src/analysis/lead-judge";
 import { upsertLeadVerdicts } from "../src/repo/lead-verdicts";
-import { resetEntities, resetSanctionsPep, resetLeiEntities, resetTedNotices } from "./helpers/db";
+import { resetEntities, resetSanctionsPep, resetLeiEntities, resetTedNotices, resetElectedOfficials, resetMediaOwnership, resetMpInterests, resetCertifiedEntities, resetEuGrants } from "./helpers/db";
 import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
 import { upsertTedNotices } from "../src/repo/ted";
 
@@ -95,6 +95,60 @@ describe("applyVerdict é kind-aware (via getLeads)", () => {
     const ted = (await getLeads()).find((l) => l.kind === "ted")!;
     expect(ted.verdict).toBe("provavel");
     expect(ted.severity).not.toBe("alto"); // TED confirmado não é red flag de severidade
+  });
+});
+
+describe("juiz por nome (media/interesses/eleito)", () => {
+  const ELEITO_INPUT = {
+    entityName: "JOSÉ MANUEL SILVA PEREIRA", nif: null, cae: null,
+    context: "ELEITO LOCAL (SGMAI): JOSÉ MANUEL SILVA PEREIRA — cargo presidente junta freguesia · Lisboa (PS)",
+    similarity: 1.0,
+  };
+  test("buildNameJudgeUser inclui contexto + entidade + semelhança", () => {
+    const u = buildNameJudgeUser(ELEITO_INPUT);
+    expect(u).toContain("JOSÉ MANUEL SILVA PEREIRA");
+    expect(u).toContain("ELEITO LOCAL");
+    expect(u).toContain("100%");
+  });
+  test("judgeNameMatchLead devolve o veredicto do modelo", async () => {
+    const llm = new FakeLlm({ complete: { verdict: "coincidencia", confidence: 0.7, reasoning: "nome comum, pessoas diferentes" } });
+    const v = await judgeNameMatchLead(llm, "eleito", ELEITO_INPUT);
+    expect(v.verdict).toBe("coincidencia");
+    expect(() => VerdictSchema.parse(v)).not.toThrow();
+  });
+  test("erro do modelo → 'incerto'", async () => {
+    const v = await judgeNameMatchLead({ complete: async () => { throw new Error("x"); } } as any, "media",
+      { entityName: "X", nif: null, cae: null, context: "c", similarity: 0.9 });
+    expect(v.verdict).toBe("incerto");
+  });
+});
+
+describe("applyVerdict: eleito é red-flag-on-confirm (via getLeads)", () => {
+  const NM = "JOAQUIM TESTE EXEMPLO COMPLETO";
+  beforeEach(async () => {
+    await resetEntities(); await resetSanctionsPep(); await resetLeiEntities(); await resetTedNotices();
+    await resetEuGrants(); await resetMediaOwnership(); await resetMpInterests(); await resetCertifiedEntities(); await resetElectedOfficials();
+    await sql`TRUNCATE lead_verdicts`;
+  });
+  async function seedEleito() {
+    await sql`INSERT INTO entities (id, nif, name, num_contracts, as_contractor_value, source, raw)
+      VALUES ('ENTEL', '566777888', ${NM}, 4, 50000, 'test', ${sql.json({})})`;
+    await sql`INSERT INTO elected_officials (id, person_name, office, municipality, party, raw)
+      VALUES ('EL1', ${NM}, 'presidente_camara_municipal', 'Évora', 'PS', ${sql.json({})})`;
+    await refreshLeadMatViews();
+  }
+  test("'provavel' num eleito sobe a severity ALTO (conflito confirmado)", async () => {
+    await seedEleito();
+    await upsertLeadVerdicts([{ leadId: "eleito:ENTEL", kind: "eleito", entityId: "ENTEL", verdict: "provavel", confidence: 0.9, reasoning: "mesma pessoa", model: "test" }]);
+    const e = (await getLeads()).find((l) => l.kind === "eleito")!;
+    expect(e.verdict).toBe("provavel");
+    expect(e.severity).toBe("alto");
+  });
+  test("'coincidencia' afunda o eleito para baixo", async () => {
+    await seedEleito();
+    await upsertLeadVerdicts([{ leadId: "eleito:ENTEL", kind: "eleito", entityId: "ENTEL", verdict: "coincidencia", confidence: 0.8, reasoning: "homónimo", model: "test" }]);
+    const e = (await getLeads()).find((l) => l.kind === "eleito")!;
+    expect(e.severity).toBe("baixo");
   });
 });
 
