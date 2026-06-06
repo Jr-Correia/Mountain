@@ -20,3 +20,9 @@ test("inclui CSP restritiva", () => {
   expect(s).toContain("Content-Security-Policy");
   expect(s).toContain("default-src 'none'");
 });
+
+test("injeta script de auto-resize (postMessage de altura)", () => {
+  const s = buildSrcdoc([{ n: 1 }], "<div>x</div>");
+  expect(s).toContain("mtn-resize");
+  expect(s).toContain("postMessage");
+});

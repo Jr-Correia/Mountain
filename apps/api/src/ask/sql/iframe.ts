@@ -31,5 +31,6 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #1b2333;
 </style></head><body>
 <script>window.DATA=${safeJson(rows)};</script>
 ${aiHtml}
+<script>(function(){function p(){try{parent.postMessage({type:'mtn-resize',height:Math.ceil(document.documentElement.scrollHeight)},'*')}catch(e){}}window.addEventListener('load',p);if(window.ResizeObserver){try{new ResizeObserver(p).observe(document.documentElement)}catch(e){}}setTimeout(p,60);setTimeout(p,500)})();</script>
 </body></html>`;
 }

@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { render } from "@testing-library/react";
-import { AnswerPanel } from "../src/components/AnswerPanel";
+import { AnswerPanel, resizeHeightFromMessage } from "../src/components/AnswerPanel";
 
 const base = {
   question: "q",
@@ -24,4 +24,14 @@ test("iframe da apresentação é sandbox='allow-scripts' SEM allow-same-origin"
 test("sem iframe quando não há presentation", () => {
   const { container } = render(<AnswerPanel result={base} />);
   expect(container.querySelector("iframe")).toBeNull();
+});
+
+const win = {} as Window;
+test("resizeHeightFromMessage: aceita só do iframe certo, clampa altura", () => {
+  expect(resizeHeightFromMessage({ source: win, data: { type: "mtn-resize", height: 500 } } as any, win)).toBe(508);
+  expect(resizeHeightFromMessage({ source: {}, data: { type: "mtn-resize", height: 500 } } as any, win)).toBeNull();       // source errado
+  expect(resizeHeightFromMessage({ source: win, data: { type: "outro", height: 500 } } as any, win)).toBeNull();          // tipo errado
+  expect(resizeHeightFromMessage({ source: win, data: { type: "mtn-resize", height: NaN } } as any, win)).toBeNull();     // não numérico
+  expect(resizeHeightFromMessage({ source: win, data: { type: "mtn-resize", height: 99999 } } as any, win)).toBe(2000);   // clampa máx
+  expect(resizeHeightFromMessage({ source: win, data: { type: "mtn-resize", height: 10 } } as any, win)).toBe(120);       // clampa mín
 });
