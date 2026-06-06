@@ -1,8 +1,15 @@
 import { Hono } from "hono";
-import { getLeads, getLeadsSummary, type Lead } from "../analysis/leads";
+import { getLeads, getLeadsSummary, leadsForEntity, type Lead } from "../analysis/leads";
 import { cached, ANALYSIS_TTL } from "../cache";
 
 export const leads = new Hono();
+
+// Leads de UMA entidade — para a ficha /entidades/:id (red flags em contexto).
+leads.get("/entity/:id", async (c) => {
+  const id = c.req.param("id");
+  const list = await cached(`leads:entity:${id}`, ANALYSIS_TTL, () => leadsForEntity(id));
+  return c.json(list);
+});
 
 // Resumo por tipo (contagem + exposição) — para KPIs/badges sem transferir tudo.
 leads.get("/summary", async (c) => {
