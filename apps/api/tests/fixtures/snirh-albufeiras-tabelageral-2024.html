@@ -1,0 +1,734 @@
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+<title>SNIRH :: Armazenamento Mensal nas Albufeiras</title>
+
+<style type="text/css">
+<!--
+#menu_seleccao { display: inline; float: none; height: 50px; margin: 0; padding: 0; text-align: left; }
+#menu_seleccao ul, #menu_seleccao li { display: inline; list-style-type: none; margin: 0; padding: 0; }
+#menu_seleccao a, #menu_seleccao a:link { height:27px; background:#f3f3e7; border: 1px solid #40a3de; color: #001D88; cursor: pointer; display: inline; font: bold 12px Arial, Helvetica, sans-serif; margin: 0 0 0 2px; padding: 2px 5px; text-decoration: none; }
+#menu_seleccao a.active, #menu_seleccao a:link.active, #menu_seleccao a:hover.active, #menu_seleccao a:active { background: #FFFFFF; border-bottom: 1px solid #FFFFFF; color: #000000; }
+#menu_seleccao a:hover { background: #FFFFFF; border: 1px solid #0000ff; }
+#menu_seleccao li span { font-family:Arial, Helvetica, sans-serif; font-size:16px; margin-left:80px}
+
+.div_tit {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:14px;
+	font-weight:bolder;
+	text-align:center;
+	border-bottom:1px solid #c8d7f2;
+	margin-top:20px
+}
+
+.tbl_tit1 {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:12px;
+	font-weight:bolder;
+	text-align:center;
+	border-right:1px solid #c8d7f2;
+}
+.tbl_tit2 {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:11px;
+	font-weight:bolder;
+	text-align:center;
+}
+.tbl_tit3 {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:xx-small;
+	text-align:center;
+	color:#999999;
+	border-right:1px solid #c8d7f2;
+	border-bottom:1px solid #c8d7f2;
+}
+.tbl_val1 {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:11px;
+	text-align:left;
+	border-bottom:1px solid #c8d7f2;
+}
+.tbl_val2 {
+	font-family:Arial, Helvetica, sans-serif;
+	font-size:xx-small;
+	text-align:right;
+	white-space:nowrap;
+	border-right:1px solid #c8d7f2;
+	border-bottom:1px solid #c8d7f2;
+
+}
+
+body {
+	background:none !important;
+	background-color:#eeeeee !important;
+}
+
+-->
+</style>
+
+
+<script type="text/javascript">
+function ActivaLinkSeccao(link_id) {
+	document.getElementById(link_id).className += "active";
+}
+</script>
+
+<link href="/main.css" rel="stylesheet" type="text/css">
+
+</head>
+
+<body topmargin="2px" leftmargin="2px" bottommargin="2px" rightmargin="5px">
+
+<div class='mainjanela_header'></div><div class='mainjanela_header_print'><img src='/snirh/_level0/imagens2/logo_SNIRH200px_v1.png' width='190'></div><div class='mainjanela_title'>Armazenamento Mensal nas Albufeiras</div>
+<div align="left" style="margin:0px">
+<ul id="menu_seleccao">
+
+	    
+        <li><a id="link_seleccao_1" href="?albuftblgeralopcao=1&percOUvolum=1&anohi=2024&mes=&bacia=&albuf=">Resumo por bacia (%)</a></li>
+        <li><a id="link_seleccao_2" href="?albuftblgeralopcao=2&percOUvolum=2&anohi=2024&mes=&bacia=&albuf=">Resumo por bacia (10<sup>6</sup> m<sup>3</sup>)</a></li>
+        <li><a id="link_seleccao_3" href="?albuftblgeralopcao=3&percOUvolum=1&anohi=2024&mes=&bacia=&albuf=">Detalhe por bacia (%)</a></li>
+        <li><a id="link_seleccao_4" href="?albuftblgeralopcao=4&percOUvolum=2&anohi=2024&mes=&bacia=&albuf=">Detalhe por bacia (10<sup>6</sup> m<sup>3</sup>)</a></li>
+    </ul>
+</div>
+
+	<table width="100%" border="0" cellspacing="0" cellpadding="2px">
+	 <tr>
+		<td></td>
+		<td></td>
+					<td class="tbl_tit1">ARADE</td>
+					<td class="tbl_tit1">AVE</td>
+					<td class="tbl_tit1">CÁVADO/RIBEIRAS COSTEIRAS</td>
+					<td class="tbl_tit1">DOURO</td>
+					<td class="tbl_tit1">GUADIANA</td>
+					<td class="tbl_tit1">LIMA</td>
+					<td class="tbl_tit1">MIRA</td>
+					<td class="tbl_tit1">MONDEGO</td>
+					<td class="tbl_tit1">RIBEIRAS DO ALGARVE</td>
+					<td class="tbl_tit1">RIBEIRAS DO OESTE</td>
+					<td class="tbl_tit1">SADO</td>
+					<td class="tbl_tit1">TEJO</td>
+			
+	 </tr>
+	
+	<!-- Capacidade total -->
+	 <tr>
+		 <td colspan="2" class="tbl_tit2">Capacidade Total 10<sup>6</sup>m<sup>3</sup></td>
+					<td class="tbl_val2">233.1 </td>
+					<td class="tbl_val2">21.1 </td>
+					<td class="tbl_val2">1 169.6 </td>
+					<td class="tbl_val2">297.2 </td>
+					<td class="tbl_val2">4 603.5 </td>
+					<td class="tbl_val2">405.5 </td>
+					<td class="tbl_val2">486.6 </td>
+					<td class="tbl_val2">508.2 </td>
+					<td class="tbl_val2">34.8 </td>
+					<td class="tbl_val2">7.9 </td>
+					<td class="tbl_val2">618.4 </td>
+					<td class="tbl_val2">2 546.4 </td>
+			
+	 </tr>
+	
+	<!-- Média -->
+		 <tr bgcolor="#E3EEF4"> 
+				 <td rowspan="12" class="tbl_tit2">Média<br>
+	   (%)</td>
+      		<td class="tbl_val2">OUT</td>	
+					<td class="tbl_val2">37.5</td>
+					<td class="tbl_val2">58.1</td>
+					<td class="tbl_val2">59.9</td>
+					<td class="tbl_val2">61.1</td>
+					<td class="tbl_val2">71.8</td>
+					<td class="tbl_val2">53.5</td>
+					<td class="tbl_val2">65.5</td>
+					<td class="tbl_val2">63.5</td>
+					<td class="tbl_val2">52.1</td>
+					<td class="tbl_val2">50.7</td>
+					<td class="tbl_val2">42.3</td>
+					<td class="tbl_val2">62.1</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">NOV</td>	
+					<td class="tbl_val2">38.1</td>
+					<td class="tbl_val2">64.0</td>
+					<td class="tbl_val2">63.6</td>
+					<td class="tbl_val2">62.3</td>
+					<td class="tbl_val2">73.9</td>
+					<td class="tbl_val2">55.6</td>
+					<td class="tbl_val2">67.4</td>
+					<td class="tbl_val2">66.7</td>
+					<td class="tbl_val2">55.1</td>
+					<td class="tbl_val2">56.4</td>
+					<td class="tbl_val2">45.0</td>
+					<td class="tbl_val2">65.2</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">DEZ</td>	
+					<td class="tbl_val2">53.1</td>
+					<td class="tbl_val2">70.4</td>
+					<td class="tbl_val2">67.9</td>
+					<td class="tbl_val2">68.8</td>
+					<td class="tbl_val2">76.4</td>
+					<td class="tbl_val2">59.5</td>
+					<td class="tbl_val2">69.3</td>
+					<td class="tbl_val2">69.2</td>
+					<td class="tbl_val2">61.5</td>
+					<td class="tbl_val2">61.0</td>
+					<td class="tbl_val2">51.7</td>
+					<td class="tbl_val2">71.7</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JAN</td>	
+					<td class="tbl_val2">55.5</td>
+					<td class="tbl_val2">74.4</td>
+					<td class="tbl_val2">70.4</td>
+					<td class="tbl_val2">69.9</td>
+					<td class="tbl_val2">78.1</td>
+					<td class="tbl_val2">60.7</td>
+					<td class="tbl_val2">72.0</td>
+					<td class="tbl_val2">71.0</td>
+					<td class="tbl_val2">66.6</td>
+					<td class="tbl_val2">65.6</td>
+					<td class="tbl_val2">57.3</td>
+					<td class="tbl_val2">74.2</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">FEV</td>	
+					<td class="tbl_val2">47.6</td>
+					<td class="tbl_val2">76.0</td>
+					<td class="tbl_val2">72.2</td>
+					<td class="tbl_val2">72.5</td>
+					<td class="tbl_val2">82.0</td>
+					<td class="tbl_val2">64.5</td>
+					<td class="tbl_val2">73.6</td>
+					<td class="tbl_val2">74.1</td>
+					<td class="tbl_val2">70.1</td>
+					<td class="tbl_val2">67.5</td>
+					<td class="tbl_val2">60.8</td>
+					<td class="tbl_val2">77.3</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">MAR</td>	
+					<td class="tbl_val2">59.4</td>
+					<td class="tbl_val2">71.5</td>
+					<td class="tbl_val2">73.8</td>
+					<td class="tbl_val2">74.7</td>
+					<td class="tbl_val2">82.5</td>
+					<td class="tbl_val2">70.1</td>
+					<td class="tbl_val2">75.3</td>
+					<td class="tbl_val2">77.7</td>
+					<td class="tbl_val2">72.5</td>
+					<td class="tbl_val2">70.1</td>
+					<td class="tbl_val2">64.7</td>
+					<td class="tbl_val2">78.4</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">ABR</td>	
+					<td class="tbl_val2">59.5</td>
+					<td class="tbl_val2">76.4</td>
+					<td class="tbl_val2">74.0</td>
+					<td class="tbl_val2">74.2</td>
+					<td class="tbl_val2">83.2</td>
+					<td class="tbl_val2">74.4</td>
+					<td class="tbl_val2">74.8</td>
+					<td class="tbl_val2">88.1</td>
+					<td class="tbl_val2">73.1</td>
+					<td class="tbl_val2">71.9</td>
+					<td class="tbl_val2">66.0</td>
+					<td class="tbl_val2">79.5</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">MAI</td>	
+					<td class="tbl_val2">54.7</td>
+					<td class="tbl_val2">77.9</td>
+					<td class="tbl_val2">74.6</td>
+					<td class="tbl_val2">73.8</td>
+					<td class="tbl_val2">82.8</td>
+					<td class="tbl_val2">74.8</td>
+					<td class="tbl_val2">74.0</td>
+					<td class="tbl_val2">89.7</td>
+					<td class="tbl_val2">71.0</td>
+					<td class="tbl_val2">69.4</td>
+					<td class="tbl_val2">63.2</td>
+					<td class="tbl_val2">80.1</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JUN</td>	
+					<td class="tbl_val2">53.6</td>
+					<td class="tbl_val2">69.3</td>
+					<td class="tbl_val2">71.6</td>
+					<td class="tbl_val2">72.4</td>
+					<td class="tbl_val2">79.7</td>
+					<td class="tbl_val2">71.5</td>
+					<td class="tbl_val2">72.1</td>
+					<td class="tbl_val2">86.6</td>
+					<td class="tbl_val2">66.7</td>
+					<td class="tbl_val2">65.7</td>
+					<td class="tbl_val2">58.2</td>
+					<td class="tbl_val2">76.3</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JUL</td>	
+					<td class="tbl_val2">47.7</td>
+					<td class="tbl_val2">58.6</td>
+					<td class="tbl_val2">68.2</td>
+					<td class="tbl_val2">69.8</td>
+					<td class="tbl_val2">75.8</td>
+					<td class="tbl_val2">64.6</td>
+					<td class="tbl_val2">67.8</td>
+					<td class="tbl_val2">78.2</td>
+					<td class="tbl_val2">61.1</td>
+					<td class="tbl_val2">59.3</td>
+					<td class="tbl_val2">51.1</td>
+					<td class="tbl_val2">71.7</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">AGO</td>	
+					<td class="tbl_val2">38.8</td>
+					<td class="tbl_val2">54.4</td>
+					<td class="tbl_val2">63.5</td>
+					<td class="tbl_val2">65.6</td>
+					<td class="tbl_val2">74.0</td>
+					<td class="tbl_val2">59.3</td>
+					<td class="tbl_val2">67.3</td>
+					<td class="tbl_val2">68.8</td>
+					<td class="tbl_val2">55.5</td>
+					<td class="tbl_val2">56.5</td>
+					<td class="tbl_val2">44.4</td>
+					<td class="tbl_val2">66.1</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">SET</td>	
+					<td class="tbl_val2">36.7</td>
+					<td class="tbl_val2">50.3</td>
+					<td class="tbl_val2">59.8</td>
+					<td class="tbl_val2">62.2</td>
+					<td class="tbl_val2">72.6</td>
+					<td class="tbl_val2">53.2</td>
+					<td class="tbl_val2">66.0</td>
+					<td class="tbl_val2">62.8</td>
+					<td class="tbl_val2">51.5</td>
+					<td class="tbl_val2">51.5</td>
+					<td class="tbl_val2">41.1</td>
+					<td class="tbl_val2">62.3</td>
+			
+	 </tr>
+		 
+	
+	<!-- Anoh anterior -->
+		 <tr> 
+				 <td rowspan="12" class="tbl_tit2">2023/24<br>(%)</td>
+				<td class="tbl_val2">OUT</td>	
+					<td class="tbl_val2">25.5</td>
+					<td class="tbl_val2">99.6</td>
+					<td class="tbl_val2">83.3</td>
+					<td class="tbl_val2">84.0</td>
+					<td class="tbl_val2">67.7</td>
+					<td class="tbl_val2">75.5</td>
+					<td class="tbl_val2">31.0</td>
+					<td class="tbl_val2">66.7</td>
+					<td class="tbl_val2">7.6</td>
+					<td class="tbl_val2">66.9</td>
+					<td class="tbl_val2">36.8</td>
+					<td class="tbl_val2">73.4</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">NOV</td>	
+					<td class="tbl_val2">24.7</td>
+					<td class="tbl_val2">81.0</td>
+					<td class="tbl_val2">88.4</td>
+					<td class="tbl_val2">79.5</td>
+					<td class="tbl_val2">68.5</td>
+					<td class="tbl_val2">69.6</td>
+					<td class="tbl_val2">30.8</td>
+					<td class="tbl_val2">63.6</td>
+					<td class="tbl_val2">7.6</td>
+					<td class="tbl_val2">68.1</td>
+					<td class="tbl_val2">39.5</td>
+					<td class="tbl_val2">75.4</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">DEZ</td>	
+					<td class="tbl_val2">24.6</td>
+					<td class="tbl_val2">67.3</td>
+					<td class="tbl_val2">90.1</td>
+					<td class="tbl_val2">79.9</td>
+					<td class="tbl_val2">70.5</td>
+					<td class="tbl_val2">70.4</td>
+					<td class="tbl_val2">30.8</td>
+					<td class="tbl_val2">64.0</td>
+					<td class="tbl_val2">7.7</td>
+					<td class="tbl_val2">71.5</td>
+					<td class="tbl_val2">40.5</td>
+					<td class="tbl_val2">78.6</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">JAN</td>	
+					<td class="tbl_val2">28.1</td>
+					<td class="tbl_val2">77.0</td>
+					<td class="tbl_val2">88.9</td>
+					<td class="tbl_val2">82.9</td>
+					<td class="tbl_val2">81.2</td>
+					<td class="tbl_val2">78.9</td>
+					<td class="tbl_val2">32.4</td>
+					<td class="tbl_val2">72.8</td>
+					<td class="tbl_val2">9.5</td>
+					<td class="tbl_val2">78.1</td>
+					<td class="tbl_val2">55.3</td>
+					<td class="tbl_val2">86.5</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">FEV</td>	
+					<td class="tbl_val2">32.0</td>
+					<td class="tbl_val2">71.4</td>
+					<td class="tbl_val2">87.6</td>
+					<td class="tbl_val2">88.5</td>
+					<td class="tbl_val2">84.4</td>
+					<td class="tbl_val2">84.1</td>
+					<td class="tbl_val2">33.5</td>
+					<td class="tbl_val2">87.8</td>
+					<td class="tbl_val2">12.5</td>
+					<td class="tbl_val2">81.4</td>
+					<td class="tbl_val2">58.2</td>
+					<td class="tbl_val2">88.5</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">MAR</td>	
+					<td class="tbl_val2">40.9</td>
+					<td class="tbl_val2">69.9</td>
+					<td class="tbl_val2">93.8</td>
+					<td class="tbl_val2">88.1</td>
+					<td class="tbl_val2">91.4</td>
+					<td class="tbl_val2">89.0</td>
+					<td class="tbl_val2">40.3</td>
+					<td class="tbl_val2">82.9</td>
+					<td class="tbl_val2">19.7</td>
+					<td class="tbl_val2">89.4</td>
+					<td class="tbl_val2">73.3</td>
+					<td class="tbl_val2">95.5</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">ABR</td>	
+					<td class="tbl_val2">44.4</td>
+					<td class="tbl_val2">71.4</td>
+					<td class="tbl_val2">91.0</td>
+					<td class="tbl_val2">83.5</td>
+					<td class="tbl_val2">93.1</td>
+					<td class="tbl_val2">77.1</td>
+					<td class="tbl_val2">42.2</td>
+					<td class="tbl_val2">88.2</td>
+					<td class="tbl_val2">22.6</td>
+					<td class="tbl_val2">93.2</td>
+					<td class="tbl_val2">74.9</td>
+					<td class="tbl_val2">92.3</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">MAI</td>	
+					<td class="tbl_val2">42.7</td>
+					<td class="tbl_val2">94.0</td>
+					<td class="tbl_val2">89.7</td>
+					<td class="tbl_val2">86.6</td>
+					<td class="tbl_val2">90.5</td>
+					<td class="tbl_val2">76.1</td>
+					<td class="tbl_val2">41.4</td>
+					<td class="tbl_val2">94.2</td>
+					<td class="tbl_val2">22.3</td>
+					<td class="tbl_val2">89.4</td>
+					<td class="tbl_val2">72.3</td>
+					<td class="tbl_val2">87.5</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">JUN</td>	
+					<td class="tbl_val2">40.8</td>
+					<td class="tbl_val2">77.6</td>
+					<td class="tbl_val2">87.0</td>
+					<td class="tbl_val2">80.0</td>
+					<td class="tbl_val2">87.4</td>
+					<td class="tbl_val2">53.5</td>
+					<td class="tbl_val2">40.5</td>
+					<td class="tbl_val2">91.3</td>
+					<td class="tbl_val2">20.8</td>
+					<td class="tbl_val2">85.7</td>
+					<td class="tbl_val2">66.7</td>
+					<td class="tbl_val2">77.9</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">JUL</td>	
+					<td class="tbl_val2">37.7</td>
+					<td class="tbl_val2">76.1</td>
+					<td class="tbl_val2">82.2</td>
+					<td class="tbl_val2">72.4</td>
+					<td class="tbl_val2">83.3</td>
+					<td class="tbl_val2">49.1</td>
+					<td class="tbl_val2">39.4</td>
+					<td class="tbl_val2">84.5</td>
+					<td class="tbl_val2">19.0</td>
+					<td class="tbl_val2">81.8</td>
+					<td class="tbl_val2">59.4</td>
+					<td class="tbl_val2">71.9</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">AGO</td>	
+					<td class="tbl_val2">34.8</td>
+					<td class="tbl_val2">63.2</td>
+					<td class="tbl_val2">75.7</td>
+					<td class="tbl_val2">68.1</td>
+					<td class="tbl_val2">79.5</td>
+					<td class="tbl_val2">53.4</td>
+					<td class="tbl_val2">38.4</td>
+					<td class="tbl_val2">73.6</td>
+					<td class="tbl_val2">16.7</td>
+					<td class="tbl_val2">76.9</td>
+					<td class="tbl_val2">49.3</td>
+					<td class="tbl_val2">65.8</td>
+			
+	 </tr>
+		 <tr> 
+				<td class="tbl_val2">SET</td>	
+					<td class="tbl_val2">32.3</td>
+					<td class="tbl_val2">59.1</td>
+					<td class="tbl_val2">73.4</td>
+					<td class="tbl_val2">70.1</td>
+					<td class="tbl_val2">76.6</td>
+					<td class="tbl_val2">61.0</td>
+					<td class="tbl_val2">37.5</td>
+					<td class="tbl_val2">65.8</td>
+					<td class="tbl_val2">14.2</td>
+					<td class="tbl_val2">72.8</td>
+					<td class="tbl_val2">44.5</td>
+					<td class="tbl_val2">61.0</td>
+			
+	 </tr>
+		 
+	
+	<!-- Anoh actual -->
+		 <tr bgcolor="#E3EEF4"> 
+				 <td rowspan="12" class="tbl_tit2">2024/25<br>(%)</td>
+				<td class="tbl_val2">OUT</td>	
+					<td class="tbl_val2">31.0</td>
+					<td class="tbl_val2">76.2</td>
+					<td class="tbl_val2">78.0</td>
+					<td class="tbl_val2">72.4</td>
+					<td class="tbl_val2">76.6</td>
+					<td class="tbl_val2">71.3</td>
+					<td class="tbl_val2">37.2</td>
+					<td class="tbl_val2">71.9</td>
+					<td class="tbl_val2">12.6</td>
+					<td class="tbl_val2">71.6</td>
+					<td class="tbl_val2">47.3</td>
+					<td class="tbl_val2">64.4</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">NOV</td>	
+					<td class="tbl_val2">30.4</td>
+					<td class="tbl_val2">58.8</td>
+					<td class="tbl_val2">69.5</td>
+					<td class="tbl_val2">71.7</td>
+					<td class="tbl_val2">77.8</td>
+					<td class="tbl_val2">50.6</td>
+					<td class="tbl_val2">37.0</td>
+					<td class="tbl_val2">74.6</td>
+					<td class="tbl_val2">12.6</td>
+					<td class="tbl_val2">70.7</td>
+					<td class="tbl_val2">48.2</td>
+					<td class="tbl_val2">66.9</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">DEZ</td>	
+					<td class="tbl_val2">29.7</td>
+					<td class="tbl_val2">55.9</td>
+					<td class="tbl_val2">69.4</td>
+					<td class="tbl_val2">71.9</td>
+					<td class="tbl_val2">76.6</td>
+					<td class="tbl_val2">49.5</td>
+					<td class="tbl_val2">36.4</td>
+					<td class="tbl_val2">73.8</td>
+					<td class="tbl_val2">12.6</td>
+					<td class="tbl_val2">68.6</td>
+					<td class="tbl_val2">48.4</td>
+					<td class="tbl_val2">66.0</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JAN</td>	
+					<td class="tbl_val2">37.5</td>
+					<td class="tbl_val2">98.0</td>
+					<td class="tbl_val2">83.0</td>
+					<td class="tbl_val2">84.4</td>
+					<td class="tbl_val2">81.7</td>
+					<td class="tbl_val2">81.9</td>
+					<td class="tbl_val2">39.4</td>
+					<td class="tbl_val2">79.9</td>
+					<td class="tbl_val2">15.4</td>
+					<td class="tbl_val2">74.5</td>
+					<td class="tbl_val2">58.0</td>
+					<td class="tbl_val2">89.6</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">FEV</td>	
+					<td class="tbl_val2">41.8</td>
+					<td class="tbl_val2">67.4</td>
+					<td class="tbl_val2">77.6</td>
+					<td class="tbl_val2">82.8</td>
+					<td class="tbl_val2">84.5</td>
+					<td class="tbl_val2">75.9</td>
+					<td class="tbl_val2">40.4</td>
+					<td class="tbl_val2">74.8</td>
+					<td class="tbl_val2">20.7</td>
+					<td class="tbl_val2">74.7</td>
+					<td class="tbl_val2">61.9</td>
+					<td class="tbl_val2">86.7</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">MAR</td>	
+					<td class="tbl_val2">82.1</td>
+					<td class="tbl_val2">76.9</td>
+					<td class="tbl_val2">83.5</td>
+					<td class="tbl_val2">89.8</td>
+					<td class="tbl_val2">96.9</td>
+					<td class="tbl_val2">82.2</td>
+					<td class="tbl_val2">57.9</td>
+					<td class="tbl_val2">92.7</td>
+					<td class="tbl_val2">57.5</td>
+					<td class="tbl_val2">92.5</td>
+					<td class="tbl_val2">82.6</td>
+					<td class="tbl_val2">97.3</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">ABR</td>	
+					<td class="tbl_val2">87.4</td>
+					<td class="tbl_val2">91.3</td>
+					<td class="tbl_val2">90.4</td>
+					<td class="tbl_val2">91.0</td>
+					<td class="tbl_val2">97.4</td>
+					<td class="tbl_val2">93.3</td>
+					<td class="tbl_val2">58.8</td>
+					<td class="tbl_val2">99.5</td>
+					<td class="tbl_val2">60.9</td>
+					<td class="tbl_val2">96.6</td>
+					<td class="tbl_val2">84.1</td>
+					<td class="tbl_val2">96.1</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">MAI</td>	
+					<td class="tbl_val2">86.1</td>
+					<td class="tbl_val2">90.7</td>
+					<td class="tbl_val2">90.7</td>
+					<td class="tbl_val2">84.8</td>
+					<td class="tbl_val2">96.1</td>
+					<td class="tbl_val2">90.8</td>
+					<td class="tbl_val2">58.3</td>
+					<td class="tbl_val2">92.4</td>
+					<td class="tbl_val2">59.7</td>
+					<td class="tbl_val2">94.0</td>
+					<td class="tbl_val2">79.3</td>
+					<td class="tbl_val2">92.8</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JUN</td>	
+					<td class="tbl_val2">83.1</td>
+					<td class="tbl_val2">70.3</td>
+					<td class="tbl_val2">86.7</td>
+					<td class="tbl_val2">81.7</td>
+					<td class="tbl_val2">92.8</td>
+					<td class="tbl_val2">83.9</td>
+					<td class="tbl_val2">57.1</td>
+					<td class="tbl_val2">88.8</td>
+					<td class="tbl_val2">56.4</td>
+					<td class="tbl_val2">88.6</td>
+					<td class="tbl_val2">71.9</td>
+					<td class="tbl_val2">88.9</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">JUL</td>	
+					<td class="tbl_val2">79.6</td>
+					<td class="tbl_val2">67.3</td>
+					<td class="tbl_val2">82.9</td>
+					<td class="tbl_val2">76.2</td>
+					<td class="tbl_val2">88.8</td>
+					<td class="tbl_val2">81.4</td>
+					<td class="tbl_val2">55.8</td>
+					<td class="tbl_val2">78.1</td>
+					<td class="tbl_val2">52.5</td>
+					<td class="tbl_val2">82.8</td>
+					<td class="tbl_val2">61.6</td>
+					<td class="tbl_val2">84.9</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">AGO</td>	
+					<td class="tbl_val2">75.7</td>
+					<td class="tbl_val2">57.3</td>
+					<td class="tbl_val2">79.3</td>
+					<td class="tbl_val2">77.0</td>
+					<td class="tbl_val2">84.9</td>
+					<td class="tbl_val2">69.6</td>
+					<td class="tbl_val2">54.5</td>
+					<td class="tbl_val2">67.1</td>
+					<td class="tbl_val2">48.4</td>
+					<td class="tbl_val2">77.0</td>
+					<td class="tbl_val2">51.9</td>
+					<td class="tbl_val2">78.1</td>
+			
+	 </tr>
+		 <tr bgcolor="#E3EEF4"> 
+				<td class="tbl_val2">SET</td>	
+					<td class="tbl_val2">72.7</td>
+					<td class="tbl_val2">48.3</td>
+					<td class="tbl_val2">75.5</td>
+					<td class="tbl_val2">74.0</td>
+					<td class="tbl_val2">82.0</td>
+					<td class="tbl_val2">58.2</td>
+					<td class="tbl_val2">53.4</td>
+					<td class="tbl_val2">57.0</td>
+					<td class="tbl_val2">45.3</td>
+					<td class="tbl_val2">72.4</td>
+					<td class="tbl_val2">46.8</td>
+					<td class="tbl_val2">72.6</td>
+			
+	 </tr>
+		 
+	</table>
+    
+	
+
+
+
+
+
+
+<div class='mainjanela_footer'>(c) SNIRH 2005-2026 <a href='https://snirh.apambiente.pt' target='_blank'>https://snirh.apambiente.pt</a>&nbsp;</div>
+	<script language="javascript">
+		ActivaLinkSeccao("link_seleccao_1");
+	</script>
+
+</body>
+</html>

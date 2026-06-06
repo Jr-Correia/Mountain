@@ -15,6 +15,7 @@ import {
   Siren,
   TrendingUp,
   MessageCircle,
+  Library,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,6 +63,7 @@ export const RAIL_GROUPS: RailGroup[] = [
     items: [
       { to: "/cobertura", label: "Cobertura", icon: Activity },
       { to: "/estrategias", label: "Estratégias", icon: ListChecks },
+      { to: "/catalogo", label: "Catálogo", icon: Library },
       { to: "/fontes", label: "Fontes", icon: Database },
     ],
   },

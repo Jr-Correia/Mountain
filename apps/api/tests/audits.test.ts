@@ -88,6 +88,35 @@ const FIXTURE_DATE_EXTENSO = `
 </body></html>
 `;
 
+// Fixture que replica a estrutura "tc-item" actual do tcontas.pt (2025).
+// Dois itens: um relatório de auditoria e um parecer.
+const FIXTURE_TC_ITEM = `
+<html><body>
+<div class="tc-items">
+  <div class="tc-item">
+    <article>
+      <h4><a href="/pt-pt/ProdutosTC/Relatorios/RelatoriosAuditoria/Pages/Documentos/2025/relat_07_2025.pdf">1ª Secção<br/>Relatório nº 07/2025-FC<br/>de 2025-04-30</a></h4>
+      <p>Auditoria ao Sistema de Gestão de Subvenções do IEFP</p>
+      <footer>
+        <span class="tc-date"><span>2025.05.20</span></span>
+        <span class="tc-info">Auditoria Financeira</span>
+      </footer>
+    </article>
+  </div>
+  <div class="tc-item">
+    <article>
+      <h4><a href="/pt-pt/ProdutosTC/Relatorios/RelatoriosAuditoria/Pages/Documentos/2025/relat_08_2025.pdf">2ª Secção<br/>Relatório nº 08/2025<br/>de 2025-05-10</a></h4>
+      <p>Auditoria de Desempenho ao Serviço Nacional de Saúde</p>
+      <footer>
+        <span class="tc-date"><span>2025.06.01</span></span>
+        <span class="tc-info">Auditoria de Desempenho</span>
+      </footer>
+    </article>
+  </div>
+</div>
+</body></html>
+`;
+
 // ─── Testes ───────────────────────────────────────────────────────────────────
 
 describe("parseReports", () => {
@@ -181,5 +210,47 @@ describe("parseReports", () => {
     for (const r of rows) {
       if (r.url) expect(r.url).toMatch(/^https?:\/\//);
     }
+  });
+
+  describe("estratégia tc-item (estrutura actual 2025)", () => {
+    it("extrai exactamente 2 registos da fixture tc-item", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      expect(rows.length).toBe(2);
+    });
+
+    it("primeiro registo: título extraído do <p>, reportNum do h4, url absoluta", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      const r = rows.find((r) => r.reportNum === "07/2025");
+      expect(r).toBeDefined();
+      expect(r!.title).toContain("IEFP");
+      expect(r!.url).toMatch(/^https:\/\/www\.tcontas\.pt/);
+    });
+
+    it("data tc-date '2025.05.20' → ISO '2025-05-20'", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      const r = rows.find((r) => r.reportNum === "07/2025");
+      expect(r).toBeDefined();
+      expect(r!.date).toBe("2025-05-20");
+    });
+
+    it("categoria vem do span.tc-info", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      const r1 = rows.find((r) => r.reportNum === "07/2025");
+      const r2 = rows.find((r) => r.reportNum === "08/2025");
+      expect(r1!.category).toBe("Auditoria Financeira");
+      expect(r2!.category).toBe("Auditoria de Desempenho");
+    });
+
+    it("segundo registo: data tc-date '2025.06.01' → ISO '2025-06-01'", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      const r = rows.find((r) => r.reportNum === "08/2025");
+      expect(r).toBeDefined();
+      expect(r!.date).toBe("2025-06-01");
+    });
+
+    it("ids distintos para os dois registos", () => {
+      const rows = parseReports(FIXTURE_TC_ITEM);
+      expect(rows[0]!.id).not.toBe(rows[1]!.id);
+    });
   });
 });

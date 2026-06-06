@@ -87,7 +87,9 @@ function mapRow(r: any): Contract {
 }
 
 // Colunas das listagens — exclui o jsonb `raw` (pesado e não usado nas listas).
-const LIST_COLS = sql`id, source, publication_date, signing_date, contract_type, procedure_type,
+// Exportado para reuso (ex.: contratos de uma entidade) — nenhuma listagem deve
+// trazer o `raw`, que só é servido no detalhe (/contracts/:id).
+export const CONTRACT_LIST_COLS = sql`id, source, publication_date, signing_date, contract_type, procedure_type,
   contracting_authority, contracting_authority_nif, contractor, contractor_nif,
   object_description, cpv, value_eur, final_value_eur, price_change_reason, execution_location`;
 
@@ -95,7 +97,7 @@ export async function searchContracts(f: ContractFilters): Promise<Contract[]> {
   const where = buildWhere(f);
   const limit = Math.min(f.limit ?? 50, 500);
   const offset = f.offset ?? 0;
-  const rows = await sql`SELECT ${LIST_COLS} FROM contracts ${where}
+  const rows = await sql`SELECT ${CONTRACT_LIST_COLS} FROM contracts ${where}
     ORDER BY publication_date DESC NULLS LAST, value_eur DESC NULLS LAST
     LIMIT ${limit} OFFSET ${offset}`;
   return rows.map(mapRow);

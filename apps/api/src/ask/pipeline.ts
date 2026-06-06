@@ -4,6 +4,14 @@ import type { AskResult } from "./types";
 import { planQuestion } from "./planner";
 import { executePlan } from "./executor";
 import { narrate } from "./narrator";
+import { answerFreeQuery, AskDataGapError, AskLowConfidenceError } from "./sql/free-query";
+import { buildSchemaCatalog } from "./sql/schema-catalog";
+import { getSqlRo } from "./runtime";
+import { recordGap } from "../repo/ask-gaps";
+
+function suggestionsFrom(registry: CapabilityRegistry): string[] {
+  return registry.list().flatMap((c) => c.examples ?? []).slice(0, 6);
+}
 
 /** AskResult de "não consigo responder" (sem dados, com razão e nota). */
 function unanswerable(
@@ -11,11 +19,12 @@ function unanswerable(
   capabilityId: string | null,
   reason: string,
   note: string,
+  suggestions: string[] = [],
 ): AskResult {
   return {
     question, capabilityId, narrative: "",
     summary: null, sources: [], viz: { kind: "kpi", data: null },
-    unanswerable: { reason }, notes: [note],
+    unanswerable: { reason }, notes: [note], suggestions,
   };
 }
 
@@ -27,11 +36,31 @@ export async function answerQuestion(
 ): Promise<AskResult> {
   const plan = await planQuestion(question, registry, llm);
 
+  if (plan.mode === "generic" && !plan.capabilityId) {
+    const roSql = getSqlRo();
+    const catalogText = await buildSchemaCatalog(roSql);
+    try {
+      const result = await answerFreeQuery({ question, llm, sql: roSql, catalogText });
+      const { narrative } = await narrate({ question, summary: result.summary, llm });
+      return { question, capabilityId: "consulta_livre", summary: result.summary, sources: result.sources, viz: result.viz, narrative, notes: result.notes ?? [], presentation: result.presentation };
+    } catch (err) {
+      if (err instanceof AskLowConfidenceError) {
+        return unanswerable(question, null, "Percebi a pergunta mas não tenho confiança suficiente numa consulta correta — reformula (indica ano, entidade ou região).", "Verificação interna não validou a query gerada.", suggestionsFrom(registry));
+      }
+      if (err instanceof AskDataGapError) {
+        await recordGap(err.topic, question);
+        return unanswerable(question, null, `Não temos dados sobre ${err.topic}.`, "Sem fonte para este tópico — candidato a nova fonte de dados.", suggestionsFrom(registry));
+      }
+      throw err;
+    }
+  }
+
   if (!plan.capabilityId) {
     return unanswerable(
       question, null,
       plan.unanswerableReason ?? "Sem capacidade para esta pergunta.",
       "Ainda não consigo responder a isto. Vê as capacidades em /ask/capabilities.",
+      suggestionsFrom(registry),
     );
   }
 
@@ -47,6 +76,7 @@ export async function answerQuestion(
         question, plan.capabilityId,
         `Percebi a pergunta mas não consegui extrair os parâmetros certos para "${plan.capabilityId}". Tenta reformular (ex.: indica o ano, a data ou a entidade).`,
         "Parâmetros insuficientes para esta análise.",
+        suggestionsFrom(registry),
       );
     }
     throw err;

@@ -4,3 +4,4 @@ dist/
 .env
 apps/api/data/*
 !apps/api/data/.gitkeep
+data/raw/

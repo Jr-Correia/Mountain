@@ -69,6 +69,19 @@ export const INE_INDICATORS: IneEntry[] = [
 
   // Educação (complementar)
   { varcd: "0001452", theme: "educação", unit: "%" },           // Taxa de abandono precoce de educação e formação por sexo
+
+  // Finanças autárquicas — câmaras municipais (validado ao vivo 2026-06-04)
+  { varcd: "0013901", theme: "finanças públicas", unit: "%" },  // Relação receitas/despesas correntes operações não financeiras das câmaras municipais
+  { varcd: "0013899", theme: "finanças públicas", unit: "€/hab." }, // Receitas das operações não financeiras das câmaras municipais por habitante
+  { varcd: "0009156", theme: "finanças públicas", unit: "€/hab." }, // Dívida das câmaras municipais por habitante
+  { varcd: "0009482", theme: "finanças públicas", unit: "€" },  // Dívida (€) das câmaras municipais por natureza da dívida
+  { varcd: "0013903", theme: "finanças públicas", unit: "%" },  // Proporção dos impostos nas receitas das operações não financeiras das câmaras municipais
+
+  // Proteção social — RSI e desemprego (validado ao vivo 2026-06-04)
+  { varcd: "0013418", theme: "proteção social", unit: "N.º" },  // Beneficiários do rendimento social de inserção (N.º) por sexo
+  { varcd: "0008339", theme: "proteção social", unit: "‰" },    // Beneficiários do RSI por 1000 habitantes em idade ativa
+  { varcd: "0013421", theme: "proteção social", unit: "€" },    // Valor processado do rendimento social de inserção da seg. social
+  { varcd: "0013383", theme: "proteção social", unit: "N.º" },  // Beneficiários de subsídios de desemprego da seg. social (N.º) por sexo
 ];
 
 // ── inferência de geoLevel pelo comprimento do geocod ────────────────────────
@@ -134,6 +147,14 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
           ? String(p["dim_2_t"])
           : "";
 
+      // Recolher TODAS as dimensões (dim_1, dim_1_t, dim_2, dim_2_t, …) — preservação máxima.
+      const dims: Record<string, string> = {};
+      for (const key of Object.keys(p)) {
+        if (key.startsWith("dim")) {
+          dims[key] = String(p[key]);
+        }
+      }
+
       const value = parseNum(p["valor"]);
 
       if (geoLevelSample === null && geocod) {
@@ -148,6 +169,7 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
         periodYear,
         category,
         value,
+        dims: Object.keys(dims).length > 0 ? dims : null,
       });
     }
   }
@@ -163,6 +185,144 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
 const INE_BASE =
   "https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&lang=PT&varcd=";
 
+export interface FetchPindicaOpts {
+  retries?: number;
+  timeoutMs?: number;
+  /** Pausa em ms entre tentativas (default 1500). Pode ser reduzido nos testes. */
+  backoffMs?: number;
+}
+
+/**
+ * Faz fetch ao endpoint pindica op=2 do INE para o varcd dado.
+ * - Usa AbortSignal.timeout para limitar o tempo de espera.
+ * - Em HTTP 5xx, 429, ou erro de rede/timeout: aguarda backoffMs e retenta
+ *   até `retries` vezes extra (total = 1 + retries tentativas).
+ * - Devolve o array JSON parseado em caso de sucesso, ou null se falhar
+ *   definitivamente ou a resposta não for um array válido.
+ * Nunca lança — erros esperados são absorvidos e devolvidos como null.
+ */
+export async function fetchPindicaJson(
+  varcd: string,
+  opts: FetchPindicaOpts = {},
+): Promise<unknown[] | null> {
+  const retries = opts.retries ?? 1;
+  const timeoutMs = opts.timeoutMs ?? 45_000;
+  const backoffMs = opts.backoffMs ?? 1_500;
+  const url = `${INE_BASE}${varcd}`;
+  const maxAttempts = 1 + retries;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, backoffMs));
+    }
+
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      if (!res.ok) {
+        // Retriable: 5xx, 429
+        if (res.status === 429 || res.status >= 500) {
+          console.warn(`[INE] varcd=${varcd} HTTP ${res.status} (tentativa ${attempt + 1}/${maxAttempts})`);
+          continue; // vai para a próxima tentativa
+        }
+        // Outro erro de cliente (4xx) — não vai melhorar com retry
+        console.warn(`[INE] varcd=${varcd} HTTP ${res.status} — sem retry`);
+        return null;
+      }
+
+      const json = await res.json();
+
+      if (!Array.isArray(json)) {
+        console.warn(`[INE] varcd=${varcd} resposta não é array`);
+        return null;
+      }
+
+      return json as unknown[];
+    } catch (err) {
+      // TimeoutError, AbortError, TypeError (network), etc.
+      const name = (err as Error)?.name ?? "";
+      const msg = (err as Error)?.message ?? String(err);
+      console.warn(`[INE] varcd=${varcd} erro (tentativa ${attempt + 1}/${maxAttempts}): ${name} ${msg}`);
+      // Continua para próxima tentativa
+    }
+  }
+
+  console.warn(`[INE] varcd=${varcd} falhou após ${maxAttempts} tentativas — ignorado`);
+  return null;
+}
+
+/**
+ * Deriva unidade a partir do título do indicador quando não está no entry.
+ * Procura parênteses no fim do título: "(N.º)", "(%)", "(€)", "(‰)", etc.
+ * Devolve null se não conseguir derivar.
+ */
+export function deriveUnit(title: string): string | null {
+  // Procura o último grupo entre parênteses no título
+  const m = /\(([^)]+)\)\s*$/.exec(title.trim());
+  if (!m) return null;
+  const candidate = m[1].trim();
+  // Aceita apenas unidades razoáveis (curtas, sem espaços internos salvo "/ ")
+  if (candidate.length > 20) return null;
+  return candidate || null;
+}
+
+export interface IngestOneEntry {
+  varcd: string;
+  theme?: string;
+  unit?: string;
+}
+
+/**
+ * Faz fetch, valida, mapeia e faz upsert de UM indicador INE.
+ * Usa fetchPindicaJson (com retry em 503/timeout).
+ * Devolve { values: number } com o número de linhas inseridas/actualizadas.
+ * Devolve { values: 0 } se o fetch falhar (null) — sem lançar exceção.
+ */
+export async function ingestOneIne(
+  entry: IngestOneEntry,
+): Promise<{ values: number }> {
+  const json = await fetchPindicaJson(entry.varcd);
+
+  if (json === null) {
+    return { values: 0 };
+  }
+
+  // Validação mínima: array não-vazio com Dados
+  if (
+    json.length === 0 ||
+    typeof json[0] !== "object" ||
+    json[0] == null ||
+    !("Dados" in (json[0] as object))
+  ) {
+    console.warn(`[INE] varcd=${entry.varcd} resposta inesperada (sem Dados) — ignorado`);
+    return { values: 0 };
+  }
+
+  // Se unit não foi fornecida, tentar derivar do título da resposta da API
+  let unit = entry.unit;
+  if (!unit) {
+    const raw0 = json[0] as Record<string, unknown>;
+    const apiTitle = raw0["IndicadorDsg"] != null ? String(raw0["IndicadorDsg"]) : "";
+    unit = deriveUnit(apiTitle) ?? undefined;
+  }
+
+  const ineEntry: IneEntry = {
+    varcd: entry.varcd,
+    theme: entry.theme ?? "geral",
+    unit: unit ?? "",
+  };
+
+  const { indicator, values } = mapIneIndicator(json, ineEntry);
+
+  await upsertIndicator(indicator);
+  const n = await upsertIndicatorValues(values);
+
+  return { values: n };
+}
+
 /**
  * Itera INE_INDICATORS, faz fetch à API INE, valida, mapeia e faz upsert.
  * Erros num indicador individual são logged mas não interrompem os restantes.
@@ -174,38 +334,10 @@ export async function ingestINE(): Promise<{ indicators: number; values: number 
 
   for (const entry of INE_INDICATORS) {
     try {
-      const url = `${INE_BASE}${entry.varcd}`;
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0" },
-      });
-
-      if (!res.ok) {
-        console.warn(`[INE] ${entry.varcd} HTTP ${res.status} — ignorado`);
-        continue;
-      }
-
-      const json = (await res.json()) as unknown[];
-
-      // Validação mínima: array não-vazio com Dados
-      if (
-        !Array.isArray(json) ||
-        json.length === 0 ||
-        typeof json[0] !== "object" ||
-        json[0] == null ||
-        !("Dados" in (json[0] as object))
-      ) {
-        console.warn(`[INE] ${entry.varcd} resposta inesperada — ignorado`);
-        continue;
-      }
-
-      const { indicator, values } = mapIneIndicator(json, entry);
-
-      await upsertIndicator(indicator);
-      const n = await upsertIndicatorValues(values);
-
+      const { values } = await ingestOneIne(entry);
       totalIndicators++;
-      totalValues += n;
-      console.log(`[INE] ${entry.varcd} OK — ${n} valores (${indicator.name.slice(0, 60)})`);
+      totalValues += values;
+      console.log(`[INE] ${entry.varcd} OK — ${values} valores`);
     } catch (err) {
       console.warn(`[INE] ${entry.varcd} erro:`, err);
     }

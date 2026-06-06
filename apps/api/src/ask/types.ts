@@ -1,5 +1,5 @@
 export interface Source {
-  kind: "contract" | "entity" | "government" | "initiative" | "signal";
+  kind: "contract" | "entity" | "government" | "initiative" | "signal" | "query";
   id: string;
   label: string;
   href?: string;
@@ -17,10 +17,12 @@ export interface CapabilityResult {
   sources: Source[];
   viz: VizSpec;
   notes?: string[];
+  presentation?: { html: string };
 }
 
 export interface Plan {
   capabilityId: string | null;     // null ⇒ unanswerable
+  mode?: "specific" | "generic";   // "generic" ⇒ consulta livre (SQL read-only)
   params: unknown;
   unanswerableReason?: string;
   confidence?: number;
@@ -31,6 +33,8 @@ export interface AskResult extends CapabilityResult {
   narrative: string;
   capabilityId: string | null;
   unanswerable?: { reason: string };
+  suggestions?: string[];
+  presentation?: { html: string };
 }
 
 export type AskJobStatus = "pending" | "running" | "done" | "failed";

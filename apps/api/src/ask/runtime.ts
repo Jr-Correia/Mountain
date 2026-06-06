@@ -1,6 +1,8 @@
 import { CapabilityRegistry } from "./registry";
 import { makeLlm } from "./llm";
 import type { LlmClient } from "./llm";
+import { sqlRo } from "../db/client";
+export function getSqlRo() { return sqlRo; }
 import { quemGovernava, gastoPorGoverno } from "./capabilities/power";
 import { sinais } from "./capabilities/signals";
 import { coligacoes } from "./capabilities/coalitions";

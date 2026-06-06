@@ -1,0 +1,385 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE html>
+<html lang="pt" xmlns="http://www.w3.org/1999/xhtml"><head id="j_idt2"><meta http-equiv="X-UA-Compatible" content="IE=Edge" /><link type="text/css" rel="stylesheet" href="/idigital.consultarFundos/javax.faces.resource/theme.css.xhtml?ln=primefaces-bootstrap&amp;v=12.0.0" /><link type="text/css" rel="stylesheet" href="/idigital.consultarFundos/javax.faces.resource/primeicons/primeicons.css.xhtml?ln=primefaces&amp;v=12.0.0" /><script type="text/javascript" src="/idigital.consultarFundos/javax.faces.resource/jquery/jquery.js.xhtml?ln=primefaces&amp;v=12.0.0"></script><script type="text/javascript" src="/idigital.consultarFundos/javax.faces.resource/jquery/jquery-plugins.js.xhtml?ln=primefaces&amp;v=12.0.0"></script><script type="text/javascript" src="/idigital.consultarFundos/javax.faces.resource/core.js.xhtml?ln=primefaces&amp;v=12.0.0"></script><link type="text/css" rel="stylesheet" href="/idigital.consultarFundos/javax.faces.resource/components.css.xhtml?ln=primefaces&amp;v=12.0.0" /><script type="text/javascript" src="/idigital.consultarFundos/javax.faces.resource/jsf.js.xhtml?ln=javax.faces&amp;stage=Development"></script><script type="text/javascript">if(window.PrimeFaces){PrimeFaces.settings.locale='pt_PT';PrimeFaces.settings.viewId='/pub/procurar.xhtml';PrimeFaces.settings.contextPath='/idigital.consultarFundos';PrimeFaces.settings.cookiesSecure=false;PrimeFaces.settings.projectStage='Development';}</script>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta charset="UTF-8" />
+        <meta http-equiv="Expires" content="0" />
+        <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+        <meta http-equiv="Pragma" content="no-cache" />
+        <meta name="description" content="Aplicação web do IFAP" />
+        <meta name="author" content="IFAP" />
+
+        
+        <script>
+        //<![CDATA[        
+            var CONTEXT_PATH = "/idigital.consultarFundos";
+            var VIEW_ID = "/pub/procurar.xhtml";
+        //]]>
+        </script>
+
+            
+            <script>
+            //<![CDATA[        
+                window.dataLayer = window.dataLayer || [];
+                window.dataLayer.push({'customPagePath': '/idigital.consultarFundos/pub/procurar.xhtml'});
+                window.dataLayer.push({'userId': '633a705f89742566445fa3182d89ce69'});
+                window.dataLayer.push({'env': 'P'});
+            //]]>
+            </script>
+    
+            
+            <script>
+            //<![CDATA[
+                (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+                new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+                j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+                'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+                })(window,document,'script','dataLayer','GTM-NB922NW');
+            //]]>
+            </script>
+
+        <title>Critério | Consultar Fundos</title>
+    
+    <meta name="theme-color" content="#439dbe" />
+
+    
+    <link rel="icon" type="image/png" href="/idigital.weblib/resources/idigital/2.0/ico/favicon-16x16.png" sizes="16x16" />
+    <link rel="icon" type="image/png" href="/idigital.weblib/resources/idigital/2.0/ico/favicon-32x32.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/idigital.weblib/resources/idigital/2.0/ico/favicon-64x64.png" sizes="64x64" />
+    <link rel="shortcut icon" type="image/x-icon" href="/idigital.weblib/resources/idigital/2.0/ico/favicon.ico" />
+
+    
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+
+    
+    <link rel="apple-touch-icon" href="/idigital.weblib/resources/idigital/2.0/ico/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/idigital.weblib/resources/idigital/2.0/ico/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/idigital.weblib/resources/idigital/2.0/ico/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/idigital.weblib/resources/idigital/2.0/ico/apple-touch-icon-144x144.png" />
+
+    
+    <link type="text/css" rel="stylesheet" href="/idigital.weblib/resources/idigital/2.0/css/default.css" />    
+    <link type="text/css" rel="stylesheet" href="/idigital.weblib/resources/bootstrap-datepicker/css/datepicker.css" />       
+    <link type="text/css" rel="stylesheet" href="/idigital.weblib/resources/bootstrap-tabdrop/css/tabdrop.css" />
+
+    
+    <link type="text/css" rel="stylesheet" href="/idigital.consultarFundos/resources/css/application.css?48519483" />
+    
+    
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v6.1.1/css/all.css" />
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v6.1.1/css/v4-shims.css" />
+
+	
+	
+
+	
+	<script type="text/javascript" src="/idigital.weblib/resources/jquery/jquery.blockUI.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/bootstrap/js/bootstrap.min.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/bootstrap-datepicker/js/bootstrap-datepicker.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/bootstrap-datepicker/js/locales/bootstrap-datepicker.pt.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/bootstrap-tabdrop/js/bootstrap-tabdrop.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/idigital/2.0/js/utils.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/idigital/2.0/js/sessionKeepAlive.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/idigital/2.0/js/application.js"></script>
+	<script type="text/javascript" src="/idigital.weblib/resources/idigital/2.0/js/disableBrowserBackButton.js"></script><!--[if lt IE 9]>
+		<script type="text/javascript" src="/idigital.consultarFundos/resources/js/html5shiv.js"></script>
+		<script type="text/javascript" src="/idigital.consultarFundos/resources/js/respond.min.js"></script><![endif]-->
+
+	
+	<script type="text/javascript" src="/idigital.consultarFundos/resources/js/application.js?3.2.2"></script>
+
+	
+	<script type="text/javascript">
+	//<![CDATA[
+            $(document).ready(function() { 
+                    sessionKeepAlive.initService("/idigital.consultarFundos/sessionKeepAlive");
+                    messaging.initService("/idigital.consultarFundos".replace("/", ""), "", "apldig");
+            }); 
+	//]]>
+	</script>
+        
+        
+        <link type="text/css" rel="stylesheet" href="/idigital.weblib/components/bootstrap-ext/css/tables.css" />
+        <script src="/idigital.weblib/components/bootstrap-ext/js/tables.js"></script></head><body>
+    
+        
+        <div class="blockUI" style="display:none"></div>
+        <div class="blockUI blockOverlay" style="z-index: 10000; border: none; margin: 0px; padding: 0px; width: 100%; height: 100%; top: 0px; left: 0px; opacity: 0.9; cursor: wait; position: fixed; background-color: rgb(255, 255, 255);"></div>
+        
+            
+            <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-NB922NW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript><div id="j_idt19"></div><script id="j_idt19_s" type="text/javascript">$(function(){PrimeFaces.cw("AjaxStatus","widget_j_idt19",{id:"j_idt19",delay:0,start:function(){idigital.app.onAjaxStart()},success:function(){idigital.app.onAjaxSuccess()}});});</script><span id="j_idt20"></span><script type="text/javascript">$(function(){PrimeFaces.focus(null, 'content');});</script>
+<form id="content" name="content" method="post" action="/idigital.consultarFundos/pub/procurar.xhtml" enctype="multipart/form-data" onsubmit="block()">
+<input type="hidden" name="content" value="content" />
+
+    <div class="env-P"></div>
+    <div class="fixed-x">
+        <div class="app-banner hidden-phone">
+            <div class="app-banner-left"></div>
+            <div class="app-banner-right"></div>
+        </div>
+        <div class="navbar navbar-idigital">
+            <div class="navbar-inner">
+                <div class="container-fluid">
+                    <span class="brand">Consultar Fundos</span>
+                    <div class="container-fluid">
+                        <ul class="nav pull-right">
+                                <li class="dropdown">
+                                    <a class="dropdown-toggle" data-toggle="dropdown">
+                                        <i class="fa-solid fa-globe"></i>
+                                        pt-PT
+                                        <b class="caret"></b>
+                                    </a>
+                                    <ul class="dropdown-menu">
+                                            <li><a id="content:locales:0:locale-" href="#" onclick="mojarra.jsfcljs(document.getElementById('content'),{'content:locales:0:locale-':'content:locales:0:locale-'},'');return false">
+                                                    <span>
+                                                        português (pt)
+                                                    </span></a>
+                                            </li>
+                                            <li><a id="content:locales:1:locale-" href="#" onclick="mojarra.jsfcljs(document.getElementById('content'),{'content:locales:1:locale-':'content:locales:1:locale-'},'');return false">
+                                                    <span>
+                                                        inglês (en)
+                                                    </span></a>
+                                            </li>
+                                    </ul>
+                                </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div> 
+    </div>
+                <div class="container-fluid"><div id="content:msgs" class="ui-messages ui-widget" aria-live="polite"><div class="ui-messages-warn ui-corner-all"><a href="#" class="ui-messages-close" onclick="$(this).parent().slideUp();return false;" aria-label="Fechar"><span class="ui-icon ui-icon-close"></span></a><span class="ui-messages-warn-icon"></span><ul><li role="alert" aria-atomic="true"><span class="ui-messages-warn-detail">Não foram encontrados quaisquer dados que satisfaçam este critério.</span></li></ul></div></div><script id="content:msgs_s" type="text/javascript">$(function(){PrimeFaces.cw("Messages","widget_content_msgs",{id:"content:msgs"});});</script>
+
+        <iframe id="download_iframe" style="display:none;"></iframe>
+        
+        <div class="bordered fixed-x"> 
+            <h3>Critério</h3>
+            <div id="info-procurar" class="alert alert-info">
+                <a class="close" data-dismiss="alert">×</a><strong>Instruções:</strong> Indique o critério que pretende para a sua pesquisa e prima o botão &quot;Procurar&quot;. O Resultado irá surgir numa tabela abaixo. Se pretende consultar todos os dados relativos a um exercício deverá deixar os restantes campos do critério vazios e premir o botão &quot;Procurar&quot;. Pode também consultar uma ajuda mais detalhada premindo o botão &quot;Ajuda&quot;.
+            </div>
+            <div class="row-fluid">
+            
+                
+                <div class="span12"><label for="content:exercicio">Exercício</label>
+                    <div class="form-inline"><select id="content:exercicio" name="content:exercicio" class="input-small" size="1">	<option value="2025">2025</option>
+	<option value="2024" selected="selected">2024</option>
+</select>
+                        <a class="btn" href="#" title="Transferir um ficheiro contendo a lista completa para o Exercício Financeiro selecionado" onclick="return onDownloadListaCompletaClick();"><i class="fa-solid fa-arrow-up-from-bracket"></i> Lista Completa</a>
+                    </div>
+                </div>
+            </div>
+            <hr />
+            <div class="row-fluid"> 
+            
+                
+                <div class="span4"><label for="content:denominacao">Denominação</label><input id="content:denominacao" type="text" name="content:denominacao" value="ZZZQXWVNOTEXIST999" class="input-block-level" />
+                </div>
+
+                
+                <div class="span4"><label for="content:nomeGrupo">Nome do Grupo de Empresas</label><input id="content:nomeGrupo" type="text" name="content:nomeGrupo" value="" class="input-block-level" />
+                </div>
+
+                
+                <div class="span4"><label for="content:nifGrupo">NIF do Grupo de Empresas</label><input id="content:nifGrupo" type="text" name="content:nifGrupo" value="" class="input-medium" />
+                </div>
+            </div>
+            
+            <div class="row-fluid"> 
+            
+                
+                <div class="span12"><label for="content:distrito">Distrito e Concelho</label>
+                    <div class="controls">
+                        <div class="input-append"><input id="content:distrito" type="text" name="content:distrito" value="" class="input-xxxsmall" maxlength="2" onchange="mojarra.ab(this,event,'valueChange','content:distrito content:concelho','content:distrito content:concelho content:descricaoRegiao')" />
+                            <a id="content:escolherDistrito" class="btn" href="" onclick="escolherDistrito(); return false;" title="Procurar e escolher o distrito">
+                                <i class="fa fa-search"></i>
+                            </a>
+                        </div>
+                        <div class="input-append"><input id="content:concelho" type="text" name="content:concelho" value="" class="input-xxxsmall" maxlength="2" onchange="mojarra.ab(this,event,'valueChange','content:distrito content:concelho','content:distrito content:concelho content:descricaoRegiao')" />
+                            <a id="content:escolherConcelho" class="btn" href="" onclick="escolherConcelho(); return false;" title="Procurar e escolher o concelho">
+                                <i class="fa fa-search"></i>
+                            </a>                            
+                        </div>
+                        <span class="help-inline"><span id="content:descricaoRegiao"></span>  
+                        </span>    
+                    </div>
+                </div>
+            </div>
+            <div class="row-fluid">
+            
+                
+                <div class="span12"><label for="content:medida">Medida</label>
+                    <div class="controls">
+                        <div class="input-append"><input id="content:medida" type="text" name="content:medida" value="" class="input-small" maxlength="20" onchange="mojarra.ab(this,event,'valueChange','content:medida','content:medida content:descricaoMedida')" />
+                            <a id="content:escolherMedida" class="btn" href="" onclick="escolherMedida(); return false;" title="Procurar e escolher a Medida">
+                                <i class="fa fa-search"></i>
+                            </a>
+                        </div>
+                        <span class="help-inline"><span id="content:descricaoMedida"></span>  
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="row-fluid">  
+            
+                
+                <div class="span12"><label for="content:montanteMinimo">Montante (€)</label>
+                    <div class="controls">
+                        <div class="input-append"><input id="content:montanteMinimo" type="text" name="content:montanteMinimo" class="input-small" maxlength="14" />
+                            <span class="add-on">€</span>             
+                        </div>
+                        a
+                        <div class="input-append"><input id="content:montanteMaximo" type="text" name="content:montanteMaximo" class="input-small" maxlength="14" />
+                            <span class="add-on">€</span>
+                        </div>
+                    </div>
+                </div>
+            </div> 
+            
+            <div class="form-actions">
+                <div class="controls"><a id="content:procurar" href="#" onmouseup="block()" title="Efetuar a pesquisa com o critério definido" onclick="mojarra.jsfcljs(document.getElementById('content'),{'content:procurar':'content:procurar'},'');return false" class="btn highlighted">
+                        <i class="fa fa-search"></i> Procurar
+                    </a><a id="content:limpar" href="#" onmouseup="block()" title="Limpar todos os campos do critério" onclick="mojarra.jsfcljs(document.getElementById('content'),{'content:limpar':'content:limpar'},'');return false" class="btn btn-link">
+                        Limpar
+                    </a><a id="content:ajuda" href="#" title="Consultar a ajuda desta página." onclick="jsf.util.chain(this,event,'if(onConsultarAjudaClick()) return true; return false;','mojarra.jsfcljs(document.getElementById(\'content\'),{\'content:ajuda\':\'content:ajuda\'},\'\')');return false" class="btn btn-link pull-right">
+                            <i class="fa fa-question-circle"></i> Ajuda
+                        </a>
+                </div>
+            </div>
+        </div>              
+                </div>
+    <div class="fixed-x">
+        <div class="footer">
+            <div class="container-fluid">    
+                <p>
+                    <strong>
+                        <span id="app-full-name">Consultar Fundos</span>@<span id="app-environment-id">P</span> versão <span id="app-version-id">3.2.2</span> [397-3]
+                    </strong>
+                </p>
+                <p>
+                    <small>
+                        Release <span id="app-release-id" data-app-release-id-full="d6b010b7a72aee469e7b1f3a06e24d5d33105e22">d6b010b7</span> 
+                        |
+                        <span id="app-release-date">2026-05-25 17:34:23</span>
+                        <span id="app-build-date" class="hidden">2026-05-25 17:36:02</span>
+                    </small>
+                </p><p>Copyright &copy; 2019 IFAP. Todos os direitos reservados.</p><ul class="footer-links"><li><a href="https://www.ifap.pt/web/guest/privacidade" title="Advertência jurídica e política de privacidade do IFAP" target="_blank">Privacidade</a></li><li class="muted">&#183;</li><li><a href="https://www.ifap.pt/pt/web/guest/helpdesk-form" title="Abrir pedido de suporte no helpdesk." target="_blank">Suporte</a></li><li class="muted">&#183;</li><li><a href="https://www.ifap.pt/web/guest/certificacao27001" title="Certificação em conformidade com a Norma ISO/IEC 27001:2013" target="_blank">ISO/IEC 27001:2013</a></li></ul>
+            </div>
+        </div>
+    </div><input type="hidden" name="javax.faces.ViewState" id="j_id1:javax.faces.ViewState:0" value="5390637158197582050:5992386459760654669" autocomplete="off" />
+</form>
+        <script type="text/javascript">
+        //<![CDATA[
+            function onProcurarClick() {
+                block();
+                return true;
+            }
+            
+            function onVisualizarPdfClick(url) {
+                return false;
+            }
+            
+            function onVisualizarXlsClick() {
+                setTimeout(function() { pause(2500, "Por favor aguarde enquanto o seu documento XLS está a ser gerado..."); }, 500);
+                $('#exportarModal').modal('hide');
+                return false;
+            }
+            
+            function onVisualizarCsvClick() {
+                setTimeout(function() { pause(2500, "Por favor aguarde enquanto o seu documento CSV está a ser gerado..."); }, 500);
+                $('#exportarModal').modal('hide');
+                return false;
+            }
+                                    
+            function escolherDistrito() {
+                var q = "";
+                var y = $("#content\\:exercicio").val();
+                app.popup.distritos(q, 'disConCallback', y);
+                return false;
+            }
+            
+            function escolherConcelho() {
+                var d = $("#content\\:distrito").val();
+                var q = "";
+                var y = $("#content\\:exercicio").val();
+                if (d) {
+                    q = encodeURIComponent("^" + d);
+                }
+                app.popup.concelhos(q, 'disConCallback', y);
+                return false;
+            }
+            
+            function disConCallback(o) {
+                $("#content\\:distrito").val(o.disCodigo);
+                $("#content\\:concelho").val(o.conCodigo);
+                $("#content\\:distrito").change();
+                $("#content\\:concelho").change();
+            }
+            
+            function escolherMedida() {               
+                var q = "";
+                var y = $("#content\\:exercicio").val();
+                app.popup.medidas(q, 'medidasCallback', y);
+                return false;
+            }
+            
+            function medidasCallback(o) {
+                $("#content\\:medida").val(o.medMedida);
+                $("#content\\:medida").change();
+            }
+            
+            function onConsultarAjudaClick() {
+                var url = "/idigital.consultarFundos/ajuda/pub/procurar.md";
+                showPopup(url, "Ajuda", 800, 600, true);
+                return false;
+            }
+            
+            function onDownloadListaCompletaClick() {
+                var exercicio = $("#content\\:exercicio").val();
+                var id = 'FEAGA_FEADER_' + exercicio;
+                var nomeFicheiro = "/idigital.consultarFundos/pub/" + id + '.zip';
+                
+                //showPopup(nomeFicheiro, id, 640, 480, true);
+
+                $.ajax({
+                    type : "HEAD",
+                    async : true,
+                    url : nomeFicheiro,
+                    success: function() {
+                        pause(4000, "A sua transferência foi iniciada. Por favor aguarde que a transferência seja concluída para então poder consultar o ficheiro na pasta de transferências.");
+                        document.getElementById('download_iframe').src = nomeFicheiro;
+                        
+                        // Adicionar pageview ao Analytics
+                        if (typeof dataLayer !== 'undefined') {
+                            dataLayer.push({
+                                'event': 'VirtualPageview',
+                                'virtualPageURL': nomeFicheiro,
+                                'virtualPageTitle': 'Lista completa de fundos para o exercício de ' + exercicio
+                            });
+                        }
+                    },
+                    error: function() {
+                        alert("Não foram encontrados quaisquer dados que satisfaçam este critério.")
+                    }
+                });
+
+                return false;
+            }
+        //]]>
+        </script>
+        
+        
+        <script type="text/javascript">
+        //<![CDATA[
+            $(document).ready(function(){
+                $(window).bind("beforeunload", function() { block(); });
+                unblock();
+            });
+        //]]>
+        </script>
+
+        
+        <a id="--top" class="scroll-to-top" href="#" title="Voltar ao início da página"></a></body>
+</html>

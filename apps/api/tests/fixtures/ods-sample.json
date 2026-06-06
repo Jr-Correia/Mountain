@@ -1,0 +1,90 @@
+{
+  "_meta": {
+    "source": "Opendatasoft v1 protocol sample",
+    "note": "Shape confirmed from live data.opendatasoft.com API. Fields represent a hypothetical PT municipal ODS portal dataset — protocol-correct fixture for adapter testing. ODS v1 format: records[].fields",
+    "protocol": "ODS v1 /api/records/1.0/search/",
+    "fetchedAt": "2026-06-04"
+  },
+  "nhits": 6,
+  "parameters": {
+    "dataset": "execucao-orcamental-despesa",
+    "rows": 6,
+    "start": 0,
+    "format": "json",
+    "timezone": "UTC"
+  },
+  "records": [
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc001",
+      "fields": {
+        "ano": "2021",
+        "rubrica": "Pessoal",
+        "valor_dotacao": 12500000,
+        "valor_executado": 11800000,
+        "percentagem_execucao": 94.4
+      },
+      "record_timestamp": "2022-03-15T00:00:00Z"
+    },
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc002",
+      "fields": {
+        "ano": "2021",
+        "rubrica": "Bens e Serviços",
+        "valor_dotacao": 4200000,
+        "valor_executado": 3950000,
+        "percentagem_execucao": 94.0
+      },
+      "record_timestamp": "2022-03-15T00:00:00Z"
+    },
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc003",
+      "fields": {
+        "ano": "2022",
+        "rubrica": "Pessoal",
+        "valor_dotacao": 13100000,
+        "valor_executado": 12600000,
+        "percentagem_execucao": 96.2
+      },
+      "record_timestamp": "2023-03-10T00:00:00Z"
+    },
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc004",
+      "fields": {
+        "ano": "2022",
+        "rubrica": "Bens e Serviços",
+        "valor_dotacao": 4600000,
+        "valor_executado": 4100000,
+        "percentagem_execucao": 89.1
+      },
+      "record_timestamp": "2023-03-10T00:00:00Z"
+    },
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc005",
+      "fields": {
+        "ano": "2023",
+        "rubrica": "Pessoal",
+        "valor_dotacao": 13800000,
+        "valor_executado": null,
+        "percentagem_execucao": null
+      },
+      "record_timestamp": "2024-01-20T00:00:00Z"
+    },
+    {
+      "datasetid": "execucao-orcamental-despesa",
+      "recordid": "abc006",
+      "fields": {
+        "ano": "2023",
+        "rubrica": "Investimento",
+        "valor_dotacao": 8500000,
+        "valor_executado": 6200000,
+        "percentagem_execucao": 72.9
+      },
+      "record_timestamp": "2024-01-20T00:00:00Z"
+    }
+  ]
+}

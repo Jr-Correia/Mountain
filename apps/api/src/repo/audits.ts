@@ -4,6 +4,9 @@
 import { sql } from "../db/client";
 import type { AuditRecord } from "../sources/tribunal-contas/reports";
 
+/** Alias público usado por ingestTC e testes. */
+export const upsertAuditReports = upsertAudits;
+
 export async function upsertAudits(rows: AuditRecord[]): Promise<number> {
   // Dedupe por id dentro do lote (bulk INSERT não pode afetar a mesma linha 2×).
   const byId = new Map<string, AuditRecord>();

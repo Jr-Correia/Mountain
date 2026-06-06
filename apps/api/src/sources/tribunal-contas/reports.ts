@@ -1,8 +1,17 @@
 /**
  * Conector para o Tribunal de Contas (tcontas.pt).
- * O site serve HTML; o parser extrai relatórios/auditorias da listagem.
- * Estado: [scraping/verificar] — seletores afinados contra snapshot real;
- * o fetch real é tolerante a falhas (try/catch → []).
+ * O site serve HTML SharePoint; o parser extrai relatórios/auditorias da listagem
+ * organizada por ano (estrutura com divs "tc-item" / "tc-items").
+ *
+ * URLs:
+ *   Anos.aspx  — lista os anos disponíveis com links para detalhe.aspx?dset=YYYY
+ *   detalhe.aspx?dset=YYYY — lista relatórios do ano com divs "tc-item"
+ *
+ * Estado: [scraping/funcional] — seletores afinados contra HTML real de 2025-06-04.
+ * Estratégia de fallback:
+ *   1. tc-item divs (estrutura atual, 2025)
+ *   2. tabela ms-listviewtable (estrutura anterior, mantida para fixtures/retrocompat)
+ *   3. blocos div/article genéricos com class "relatorio"/"report"/"item"
  */
 
 export interface AuditRecord {
@@ -17,57 +26,151 @@ export interface AuditRecord {
   raw: Record<string, unknown>;
 }
 
-// ── URL base ────────────────────────────────────────────────────────────────
+// ── URLs base ─────────────────────────────────────────────────────────────────
 const BASE_URL = "https://www.tcontas.pt";
-// Listagem de relatórios e pareceres — página paginável.
-const LIST_URL = `${BASE_URL}/pt-pt/PresentacaoOrganizacao/RelatoriosPareceresAcordaos/Relatorios/Pages/Relatorios.aspx`;
 
-// ── Parser puro (sem I/O) ─────────────────────────────────────────────────
+// Página de listagem por anos (relatórios de auditoria — principal categoria).
+export const ANOS_URL = `${BASE_URL}/pt-pt/ProdutosTC/Relatorios/RelatoriosAuditoria/Pages/Anos.aspx`;
+
+// Página de detalhe por ano — substituir YYYY pelo ano.
+const YEAR_URL = (year: number | string) =>
+  `${BASE_URL}/pt-pt/ProdutosTC/Relatorios/RelatoriosAuditoria/Pages/detalhe.aspx?dset=${year}`;
+
+// Mantida para compatibilidade com testes de fixture legacy.
+export const LIST_URL = ANOS_URL;
+
+// ── Parser puro (sem I/O) ─────────────────────────────────────────────────────
 
 /**
- * Extrai registos de auditoria a partir de HTML da listagem do Tribunal de Contas.
- * Defensivo: ignora linhas malformadas, nunca lança exceção.
+ * Extrai registos de auditoria a partir de HTML de uma página de listagem do TC.
+ * Tenta três estratégias em cascata — defensivo, nunca lança exceção.
+ *
+ * Estratégia 1: tc-item divs (estrutura atual).
+ * Estratégia 2: tabela ms-listviewtable (estrutura anterior / fixtures).
+ * Estratégia 3: blocos div/article com class "relatorio"/"report"/"item".
  */
 export function parseReports(html: string): AuditRecord[] {
-  const records: AuditRecord[] = [];
+  if (!html) return [];
 
-  // Estratégia 1: tabela de listagem (<table …>) com linhas de relatórios.
-  // O TC usa um SharePoint list view; cada <tr> tem células com título, data, etc.
+  // Estratégia 1: tc-item divs (estrutura atual do tcontas.pt, 2025).
+  const tcItems = parseTcItems(html);
+  if (tcItems.length > 0) return tcItems;
+
+  // Estratégia 2: tabela de listagem (<table …>) com linhas de relatórios.
+  const tableRows = parseTableRows(html);
+  if (tableRows.length > 0) return tableRows;
+
+  // Estratégia 3: blocos de artigo/div com classe de relatório.
+  return parseBlockDivs(html);
+}
+
+// ── Estratégia 1: tc-item divs ────────────────────────────────────────────────
+
+function parseTcItems(html: string): AuditRecord[] {
+  const records: AuditRecord[] = [];
+  // Cada tc-item contém um <article> com header/h4/a, <p>, e footer com tc-date/tc-info.
+  // Usamos a delimitação "</article>" + "</div>" como fim do bloco.
+  const itemRe = /<div[^>]*class="tc-item"[^>]*>([\s\S]*?)<\/article>\s*<\/div>/g;
+  let m: RegExpExecArray | null;
+  while ((m = itemRe.exec(html)) !== null) {
+    const block = m[1];
+    const rec = buildRecordFromTcItem(block);
+    if (rec) records.push(rec);
+  }
+  return records;
+}
+
+function buildRecordFromTcItem(block: string): AuditRecord | null {
+  // Link e conteúdo do h4 — usa aspas simples (href='...') ou duplas
+  const hrefM = block.match(/href='([^']+)'/) ?? block.match(/href="([^"]+)"/);
+  const url = hrefM ? resolveUrl(hrefM[1]) : null;
+
+  // h4: "1ª Secção\nRelatório nº 01/2025-FC\nde 2025-05-20" (com <br>)
+  const h4M = block.match(/<h4[^>]*>([\s\S]*?)<\/h4>/i);
+  const h4Text = h4M ? stripTags(h4M[1]).replace(/\s+/g, " ").trim() : "";
+
+  // Extrai número do relatório do h4 (padrão "nº DD/YYYY-XX" ou "n.º DD/YYYY")
+  const reportNum = extractReportNum(h4Text);
+
+  // <p> = descrição/título principal
+  const pM = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+  const desc = pM ? stripTags(pM[1]).replace(/\s+/g, " ").trim() : "";
+
+  // título = <p> se tiver conteúdo; fallback = h4 sem a parte de secção/data
+  const title = desc || h4Text;
+  if (!title || title.length < 5) return null;
+
+  // Data em tc-date: "YYYY.MM.DD" (data de publicação no site)
+  const tcDateM = block.match(/class="tc-date"[^>]*>[\s\S]*?<span>([\s\S]*?)<\/span>/);
+  let date: string | null = null;
+  if (tcDateM) {
+    const raw = tcDateM[1].trim().replace(/\./g, "-");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) date = raw;
+  }
+  // Fallback: extrair data do h4 ("de YYYY-MM-DD")
+  if (!date) {
+    const h4DateM = h4Text.match(/de\s+(20\d{2}-\d{2}-\d{2})/);
+    if (h4DateM) date = h4DateM[1];
+  }
+  if (!date) date = extractDate(h4Text + " " + desc);
+
+  // Categoria do tc-info
+  const tcInfoM = block.match(/class="tc-info"[^>]*>([\s\S]*?)<\/span>/);
+  const rawInfo = tcInfoM ? tcInfoM[1].trim() : "";
+  const category = rawInfo || inferCategory(title, []);
+
+  // Entidade auditada — extraída do título (parte após "–" ou "ao"/"à" + organismo)
+  const entity = extractEntityFromTitle(title);
+
+  const id = makeId(reportNum, title, date);
+  return {
+    id, title,
+    reportNum: reportNum ?? null,
+    date: date ?? null,
+    entity: entity ?? null,
+    category: category || null,
+    summary: null,
+    url,
+    raw: { h4: h4Text, info: rawInfo },
+  };
+}
+
+// ── Estratégia 2: tabela (legacy / fixtures) ──────────────────────────────────
+
+function parseTableRows(html: string): AuditRecord[] {
+  const records: AuditRecord[] = [];
   const rowRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
   let rowMatch: RegExpExecArray | null;
   while ((rowMatch = rowRe.exec(html)) !== null) {
     const rowHtml = rowMatch[1];
     const cells = extractCells(rowHtml);
     if (cells.length < 2) continue;
-
-    // Ignora linhas vazias
     if (cells.every((c) => c.trim() === "") || !cells.some((c) => c.trim().length >= 10)) continue;
-    // Ignora cabeçalhos — célula curta (< 30 chars) que é exatamente uma palavra de cabeçalho
     const first = cells[0].trim();
     const isHeader =
       first.length < 30 &&
       /^(título|numero|número|data|entidade|categoria|relatório|relatorio)$/i.test(first);
     if (isHeader) continue;
-
     const rec = buildRecordFromCells(cells, rowHtml);
     if (rec) records.push(rec);
   }
-
-  // Estratégia 2: blocos de artigo/div com classe de relatório (fallback para
-  // outras estruturas de página do TC).
-  if (records.length === 0) {
-    const blockRe = /<(?:div|article)[^>]*class="[^"]*(?:relatorio|report|item)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|article)>/gi;
-    let bm: RegExpExecArray | null;
-    while ((bm = blockRe.exec(html)) !== null) {
-      const rec = buildRecordFromBlock(bm[1]);
-      if (rec) records.push(rec);
-    }
-  }
-
   return records;
 }
 
-// ── Helpers de parse ──────────────────────────────────────────────────────
+// ── Estratégia 3: blocos genéricos ────────────────────────────────────────────
+
+function parseBlockDivs(html: string): AuditRecord[] {
+  const records: AuditRecord[] = [];
+  const blockRe = /<(?:div|article)[^>]*class="[^"]*(?:relatorio|report|item)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|article)>/gi;
+  let bm: RegExpExecArray | null;
+  while ((bm = blockRe.exec(html)) !== null) {
+    const rec = buildRecordFromBlock(bm[1]);
+    if (rec) records.push(rec);
+  }
+  return records;
+}
+
+// ── Helpers de parse ──────────────────────────────────────────────────────────
 
 function extractCells(rowHtml: string): string[] {
   const cells: string[] = [];
@@ -80,24 +183,14 @@ function extractCells(rowHtml: string): string[] {
 }
 
 function buildRecordFromCells(cells: string[], rowHtml: string): AuditRecord | null {
-  // Heurística: a célula mais longa costuma ser o título.
   const byLen = [...cells].sort((a, b) => b.length - a.length);
   const title = byLen[0];
   if (!title || title.length < 5) return null;
 
-  // Número do relatório — padrão "nn/YYYY" ou "Relatório nº nn/YYYY"
   const reportNum = extractReportNum(cells.join(" ")) ?? extractReportNum(title);
-
-  // Data — procura padrão dd/mm/aaaa ou aaaa-mm-dd
   const date = extractDate(cells.join(" "));
-
-  // Link
   const url = extractHref(rowHtml);
-
-  // Entidade auditada — célula após o título que não seja data/nº
   const entity = cells.find((c) => c !== title && !isDateLike(c) && !isNumLike(c) && c.length > 3) ?? null;
-
-  // Categoria — infere do título ou de célula dedicada
   const category = inferCategory(title, cells);
 
   const id = makeId(reportNum, title, date);
@@ -137,11 +230,19 @@ function buildRecordFromBlock(blockHtml: string): AuditRecord | null {
 }
 
 function stripTags(html: string): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ");
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#8220;|&#8221;|&ldquo;|&rdquo;/g, '"')
+    .replace(/&#8211;|&#8212;|&ndash;|&mdash;/g, "–")
+    .replace(/\s+/g, " ");
 }
 
 function extractHref(html: string): string | null {
-  const m = html.match(/href="([^"]+)"/i);
+  const m = html.match(/href="([^"]+)"/i) ?? html.match(/href='([^']+)'/i);
   return m ? m[1] : null;
 }
 
@@ -151,8 +252,11 @@ function extractFirstHeading(html: string): string | null {
 }
 
 function extractReportNum(text: string): string | null {
-  // "Relatório n.º 12/2023" | "12/2023" | "nº 5/2022"
-  const m = text.match(/n[º\.°]?\s*(\d{1,4}\/20\d{2})/i) ?? text.match(/\b(\d{1,4}\/20\d{2})\b/);
+  // "Relatório nº 01/2025-FC" | "n.º 12/2023" | "12/2023" | "nº 5/2022"
+  // Aceita sufixo "-FC", "-2s", etc. após o número
+  const m =
+    text.match(/n[º\.°]?\s*(\d{1,4}\/20\d{2})(?:-[A-Za-z0-9]+)?/i) ??
+    text.match(/\b(\d{1,4}\/20\d{2})\b/);
   return m ? m[1] : null;
 }
 
@@ -165,6 +269,10 @@ const MONTHS: Record<string, string> = {
 function extractDate(text: string): string | null {
   // aaaa-mm-dd
   let m = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+
+  // aaaa.mm.dd (formato tc-date)
+  m = text.match(/\b(20\d{2})\.(\d{2})\.(\d{2})\b/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
 
   // dd/mm/aaaa
@@ -205,9 +313,18 @@ function inferCategory(title: string, cells: string[]): string | null {
   return null;
 }
 
+function extractEntityFromTitle(title: string): string | null {
+  // "Auditoria à/ao <Entidade>" or "... – <Entidade>"
+  const mAo = title.match(/auditoria\s+(?:à|ao|aos|às|a)\s+(.+?)(?:\s+–|\s*$)/i);
+  if (mAo && mAo[1].length > 3) return mAo[1].trim();
+  const mDash = title.match(/–\s+(.+)$/);
+  if (mDash && mDash[1].length > 3 && mDash[1].length < 120) return mDash[1].trim();
+  return null;
+}
+
 function makeId(reportNum: string | null | undefined, title: string, date: string | null | undefined): string {
   if (reportNum) return `tc:${reportNum.replace(/\//g, "-")}`;
-  // hash simples (djb2) sobre título+data
+  // hash djb2 sobre título+data
   const s = (title + (date ?? "")).slice(0, 120);
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
@@ -220,30 +337,37 @@ function resolveUrl(href: string): string {
   return `${BASE_URL}/${href}`;
 }
 
-// ── Fetch real (tolerante a falhas) ──────────────────────────────────────
+// ── Fetch real (tolerante a falhas) ───────────────────────────────────────────
 
-/** Número máximo de páginas a tentar (defensivo). */
-const MAX_PAGES = 20;
+/** Número máximo de anos a tentar (defensivo). */
+const MAX_YEARS = 5;
 
 /**
- * Obtém relatórios do Tribunal de Contas.
- * Tolerante a falhas de rede/HTML inesperado — devolve [] em caso de erro.
- * Estado: [scraping/verificar]
+ * Obtém relatórios de auditoria do Tribunal de Contas.
+ * Fluxo: Anos.aspx → extrai anos disponíveis → detalhe.aspx?dset=YYYY para cada ano.
+ * Tolerante a falhas de rede/HTML inesperado — devolve [] em caso de erro total.
+ * Estado: [scraping/funcional]
  */
-export async function fetchReports(maxPages = MAX_PAGES): Promise<AuditRecord[]> {
+export async function fetchReports(maxYears = MAX_YEARS): Promise<AuditRecord[]> {
   const all: AuditRecord[] = [];
   try {
-    for (let page = 0; page < maxPages; page++) {
-      const url = page === 0 ? LIST_URL : `${LIST_URL}?Pagina=${page + 1}`;
-      const html = await fetchPage(url);
-      if (!html) break;
+    // 1. Obter lista de anos disponíveis
+    const anosHtml = await fetchPage(ANOS_URL);
+    if (!anosHtml) return [];
 
-      const batch = parseReports(html);
-      if (batch.length === 0) break;  // sem mais resultados
-      all.push(...batch);
+    const years = extractAvailableYears(anosHtml);
+    const yearsToFetch = years.slice(0, maxYears);
 
-      // Sem link para página seguinte → fim
-      if (!hasNextPage(html, page + 1)) break;
+    // 2. Para cada ano, buscar o detalhe
+    for (const year of yearsToFetch) {
+      try {
+        const html = await fetchPage(YEAR_URL(year));
+        if (!html) continue;
+        const batch = parseReports(html);
+        all.push(...batch);
+      } catch {
+        // falha num ano não derruba o resto
+      }
     }
   } catch {
     // Falha de rede — devolve o que tiver
@@ -251,10 +375,28 @@ export async function fetchReports(maxPages = MAX_PAGES): Promise<AuditRecord[]>
   return all;
 }
 
+/**
+ * Extrai anos disponíveis do HTML da página Anos.aspx.
+ * Procura padrões "dset=YYYY" e retorna por ordem descendente.
+ */
+export function extractAvailableYears(html: string): number[] {
+  const years = new Set<number>();
+  const re = /dset=(\d{4})/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const y = parseInt(m[1], 10);
+    if (y >= 2000 && y <= 2100) years.add(y);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
 async function fetchPage(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, {
-      headers: { "Accept": "text/html", "User-Agent": "Mountain-OSINT/1.0 (transparencia.pt)" },
+      headers: {
+        "Accept": "text/html",
+        "User-Agent": "Mountain-OSINT/1.0 (transparencia.pt)",
+      },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return null;
@@ -262,9 +404,4 @@ async function fetchPage(url: string): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-function hasNextPage(html: string, nextPageNum: number): boolean {
-  // Verifica se há link para a próxima página no HTML
-  return html.includes(`Pagina=${nextPageNum + 1}`) || html.includes("Próxima") || html.includes("Next");
 }

@@ -48,10 +48,15 @@ export const gastoPorGoverno: Capability<Record<string, never>> = {
   params: z.object({}),
   async run() {
     const govs = await cached("ask:gasto_por_governo", ANALYSIS_TTL, () => listGovernments());
+    // Só governos COM dados de contratação na BD, do maior gasto para o menor
+    // (governos pré-2008 não têm contratos no Portal BASE → gasto 0, ruído no gráfico).
+    const comDados = govs
+      .filter((g) => g.totalSpendingEur > 0)
+      .sort((a, b) => b.totalSpendingEur - a.totalSpendingEur);
     return {
-      summary: { governos: govs.map((g) => ({ governo: g.name, pm: g.pm, gasto: g.totalSpendingEur, contratos: g.contractCount })) },
-      sources: govs.map((g) => ({ kind: "government" as const, id: g.id, label: g.name, meta: { gasto: g.totalSpendingEur } })),
-      viz: { kind: "bar", data: govs.map((g) => ({ governo: g.name, gasto: g.totalSpendingEur })) },
+      summary: { governos: comDados.map((g) => ({ governo: g.name, pm: g.pm, gasto: g.totalSpendingEur, contratos: g.contractCount })) },
+      sources: comDados.map((g) => ({ kind: "government" as const, id: g.id, label: g.name, meta: { gasto: g.totalSpendingEur } })),
+      viz: { kind: "bar", data: comDados.map((g) => ({ governo: g.name, gasto: g.totalSpendingEur })) },
       notes: [],
     };
   },

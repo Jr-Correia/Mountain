@@ -1,0 +1,76 @@
+{
+  "_note": "Features de exemplo por dataset do Turismo de Portugal. Os NOMES DE CAMPOS são os REAIS, verificados ao vivo (2026-06-05) contra o feed DCAT + metadata ArcGIS Hub de cada dataset. Valores ilustrativos no formato real (LatLong com vírgula decimal e separador ';'). O dataset ET usa features REAIS (ver turismo-et-existentes-sample.json).",
+  "alojamento-local": {
+    "attributes": {
+      "OBJECTID": 101,
+      "NrRNAL": 123456,
+      "Denominacao": "Casa do Mirante",
+      "DataRegisto": 1612137600000,
+      "Modalidade": "Apartamento",
+      "NrUtentes": 6,
+      "Endereco": "Rua da Boavista, 12",
+      "CodigoPostal": "4050-110",
+      "LOCALIDADE": "Porto",
+      "LatLong": "41,14961 ; -8,61099",
+      "Freguesia": "Cedofeita",
+      "Concelho": "Porto",
+      "Distrito": "Porto",
+      "NUTSIII": "Área Metropolitana do Porto",
+      "ERT": "Turismo do Porto e Norte de Portugal"
+    },
+    "geometry": { "x": -959099.5, "y": 5039123.1 }
+  },
+  "casino": {
+    "attributes": {
+      "OBJECTID": 7,
+      "Denominacao": "Casino Estoril",
+      "EntidadeExploradora": "Estoril Sol III - Turismo, Animação e Jogo, S.A.",
+      "Lotacao": 3000,
+      "Maquinas": "Sim",
+      "JogosBancados": "Sim",
+      "Website": "https://www.casino-estoril.pt",
+      "Endereco": "Av. Dr. Stanley Ho",
+      "CodigoPostal": "2765-190",
+      "LocalidadeCP": "Estoril",
+      "LatLong": "38,70569 ; -9,39763",
+      "Freguesia": "Cascais e Estoril",
+      "Concelho": "Cascais",
+      "Distrito": "Lisboa",
+      "NUTSIII": "Área Metropolitana de Lisboa",
+      "ERT": "Turismo de Lisboa"
+    },
+    "geometry": { "x": -1045123.0, "y": 4677001.0 }
+  },
+  "agencia-viagens": {
+    "attributes": {
+      "OBJECTID": 55,
+      "NrRNAVT": 2345.0,
+      "Denominacao": "Viagens Abreu, S.A.",
+      "Marca": "Abreu",
+      "Website": "https://www.abreu.pt",
+      "Endereco": "Av. dos Aliados, 207",
+      "CodigoPostal": "4000-067",
+      "LocalidadeCP": "Porto",
+      "LatLong": "41,14894 ; -8,61089",
+      "Freguesia": "Santo Ildefonso",
+      "Concelho": "Porto",
+      "Distrito": "Porto",
+      "NUTSIII": "Área Metropolitana do Porto",
+      "ERT": "Turismo do Porto e Norte de Portugal"
+    },
+    "geometry": { "x": -959089.0, "y": 5039011.0 }
+  },
+  "bingo-sem-coordenadas": {
+    "attributes": {
+      "OBJECTID": 3,
+      "Denominacao": "Bingo da Figueira",
+      "EntidadeExploradora": "Sociedade Figueira Praia, S.A.",
+      "Lotacao": 400,
+      "Endereco": "Rua das Amoreiras",
+      "Concelho": "Figueira da Foz",
+      "Distrito": "Coimbra",
+      "LatLong": null
+    },
+    "geometry": { "x": -1011223.0, "y": 4895001.0 }
+  }
+}

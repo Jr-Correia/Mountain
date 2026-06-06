@@ -1,0 +1,81 @@
+{
+  "_source": "Dataset Estrutura de Missão PRR - Entidades (dados.gov.pt)",
+  "_slug": "dataset-estrutura-de-missao-prr-entidades-1",
+  "_url": "https://dados.gov.pt/s/resources/dataset-estrutura-de-missao-prr-entidades-1/20260602-153020/listagem-de-entidades-prr-20260602.xlsx",
+  "_fetched": "2026-06-04",
+  "_note": "cd_entidade == nif_entidade (9-digit NIF without leading zeros). localizacao_sede = município. No explicit start/end date at entity level — those live in the Projetos dataset.",
+  "headers": [
+    "cd_entidade",
+    "dt_referencia",
+    "nif_entidade",
+    "ds_entidade",
+    "papel_entidade",
+    "atividade_economica",
+    "localizacao_sede",
+    "valor_contratado",
+    "valor_pago",
+    "cd_projeto"
+  ],
+  "rows": [
+    [
+      "505305500",
+      "2026-06-02",
+      "505305500",
+      "INSTITUTO DA SEGURANÇA SOCIAL, I.P.",
+      "Beneficiário Intermediário",
+      84300,
+      "Chamusca",
+      222742,
+      0,
+      "15/C03-i01/2025.PPRR-RE-C03-i01-15-000240"
+    ],
+    [
+      "503489700",
+      "2026-06-02",
+      "503489700",
+      "CENTRO DE ACOLHIMENTO SOCIAL DE CHOUTO",
+      "Beneficiário Final",
+      0,
+      "Chamusca",
+      222742,
+      0,
+      "15/C03-i01/2025.PPRR-RE-C03-i01-15-000240"
+    ],
+    [
+      "501373357",
+      "2026-06-02",
+      "501373357",
+      "IAPMEI - AGÊNCIA PARA A COMPETITIVIDADE E INOVAÇÃO, I.P.",
+      "Beneficiário Intermediário",
+      84130,
+      "Braga",
+      12390,
+      12390,
+      "14/C16-i02/2023.P7482"
+    ],
+    [
+      "508188423",
+      "2026-06-02",
+      "508188423",
+      "ADMINISTRAÇÃO CENTRAL DO SISTEMA DE SAÚDE I.P.",
+      "Beneficiário Intermediário",
+      84121,
+      "Porto",
+      49947,
+      49947,
+      "01/C03-i06.01/2021.P420"
+    ],
+    [
+      "508188423",
+      "2026-06-02",
+      "508188423",
+      "ADMINISTRAÇÃO CENTRAL DO SISTEMA DE SAÚDE I.P.",
+      "Beneficiário Intermediário",
+      84121,
+      "Setúbal",
+      50000,
+      50000,
+      "01/C03-i06.01/2021.P454"
+    ]
+  ]
+}

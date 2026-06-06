@@ -23,4 +23,6 @@ export interface IndicatorValue {
   periodYear: number | null;
   category: string;         // dimensão extra; "" se n/a
   value: number | null;
+  // Todas as dimensões brutas do ponto (dim_1, dim_1_t, dim_2, dim_2_t, …) — preservação máxima.
+  dims?: Record<string, string> | null;
 }
