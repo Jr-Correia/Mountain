@@ -1,13 +1,20 @@
 import type { AskViz } from "../api";
 
+const isNumeric = (v: unknown) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+
+/** Escolhe a coluna de valor (numérica) e a de rótulo. Robusto a: (a) numéricos que o
+ *  Postgres devolve como STRING (typeof "number" falhava), e (b) a reordenação de chaves
+ *  do jsonb (a posição não é fiável). Valor = última coluna cujos valores são todos numéricos. */
+export function pickBarColumns(data: Record<string, unknown>[]): { labelKey: string; valueKey: string } {
+  const keys = Object.keys(data[0] ?? {});
+  const valueKey = [...keys].reverse().find((k) => data.every((d) => isNumeric(d[k]))) ?? keys[keys.length - 1];
+  const labelKey = keys.find((k) => k !== valueKey) ?? keys[0];
+  return { labelKey, valueKey };
+}
+
 function Bars({ data }: { data: any[] }) {
   if (!data?.length) return <p className="text-sm text-muted">Sem dados.</p>;
-  const sample = data[0];
-  const keys = Object.keys(sample);
-  // A ordem das chaves NÃO é fiável (o jsonb do Postgres reordena alfabeticamente).
-  // Identifica a coluna de valor pelo TIPO (numérica) e o rótulo pela outra chave.
-  const valueKey = keys.find((k) => typeof sample[k] === "number") ?? keys[keys.length - 1];
-  const labelKey = keys.find((k) => k !== valueKey) ?? keys[0];
+  const { labelKey, valueKey } = pickBarColumns(data);
   const max = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
   return (
     <div className="space-y-1">
