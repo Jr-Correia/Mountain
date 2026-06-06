@@ -1,4 +1,5 @@
 import { sql } from "../db/client";
+import { getLeadVerdicts } from "../repo/lead-verdicts";
 
 /**
  * Leads de cruzamento — ligações entre as fontes internacionais
@@ -31,6 +32,10 @@ export interface Lead {
   exposure: number; // € adjudicado como contratante (proxy de risco)
   detail: string; // tópicos/países/LEI/etc — contexto legível
   url: string | null;
+  // Veredicto do juiz-IA (só presente nos leads já julgados — sobretudo sanções).
+  verdict?: "provavel" | "coincidencia" | "incerto" | null;
+  confidence?: number | null; // 0..1
+  reasoning?: string | null;
 }
 
 const sev = (score: number): LeadSeverity => (score >= 70 ? "alto" : score >= 45 ? "medio" : "baixo");
@@ -138,12 +143,27 @@ export async function leadsLei(limit = MAX_PER_KIND): Promise<Lead[]> {
   });
 }
 
-/** Todos os leads, ordenados por score desc. Tolerante: uma MV vazia/em falta
- * não derruba as restantes (ex.: refresh ainda não corrido). */
+/**
+ * Aplica os veredictos do juiz-IA a um lead: anexa verdict/confidence/reasoning
+ * e RE-PRIORIZA — uma "coincidencia" afunda (severity baixo), um "provavel" sobe
+ * (severity alto). Sem veredicto, o lead fica inalterado.
+ */
+function applyVerdict(l: Lead, v?: { verdict: Lead["verdict"]; confidence: number; reasoning: string | null }): Lead {
+  if (!v) return l;
+  let { score, severity } = l;
+  if (v.verdict === "coincidencia") { score = Math.round(score * 0.35); severity = "baixo"; }
+  else if (v.verdict === "provavel") { score = Math.min(100, Math.max(score, 88)); severity = "alto"; }
+  return { ...l, score, severity, verdict: v.verdict, confidence: v.confidence, reasoning: v.reasoning };
+}
+
+/** Todos os leads, ordenados por score desc (após veredictos do juiz-IA).
+ * Tolerante: MV/tabela em falta não derruba as restantes. */
 export async function getLeads(): Promise<Lead[]> {
   const results = await Promise.allSettled([leadsSancoes(), leadsTed(), leadsLei()]);
-  const all: Lead[] = [];
+  let all: Lead[] = [];
   for (const r of results) if (r.status === "fulfilled") all.push(...r.value);
+  const verdicts = await getLeadVerdicts(all.map((l) => l.id));
+  all = all.map((l) => applyVerdict(l, verdicts.get(l.id)));
   return all.sort((a, b) => b.score - a.score);
 }
 

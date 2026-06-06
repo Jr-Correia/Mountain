@@ -16,6 +16,11 @@ const KIND_OPTS: [string, string][] = [
 ];
 const KIND_LABEL: Record<LeadKind, string> = { sancao: "Sanção", ted: "TED / UE", lei: "LEI global" };
 const KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", ted: "watch", lei: "neutral" };
+const VERDICT: Record<string, { label: string; chip: string }> = {
+  provavel: { label: "PROVÁVEL", chip: "hostile" },
+  coincidencia: { label: "COINCIDÊNCIA", chip: "neutral" },
+  incerto: { label: "INCERTO", chip: "watch" },
+};
 
 export function LeadsPage() {
   const navigate = useNavigate();
@@ -77,12 +82,18 @@ export function LeadsPage() {
                 <thead><tr><th>SEV</th><th>TIPO</th><th>ENTIDADE NACIONAL</th><th>CRUZA COM</th><th>FONTE</th><th>EXPOSIÇÃO</th></tr></thead>
                 <tbody>
                   {filtered.slice(0, page).map((l) => (
-                    <tr key={l.id} onClick={() => goLead(l)} style={{ cursor: "pointer" }}>
+                    <tr key={l.id} onClick={() => goLead(l)} style={{ cursor: "pointer" }} title={l.reasoning ?? undefined}>
                       <td><span className="tdot" style={{ background: sevColor(l.severity) }} /></td>
                       <td><span className={`chip ${KIND_CHIP[l.kind]}`}>{KIND_LABEL[l.kind]}</span></td>
                       <td style={{ maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis" }}>{entityLabel(l.entityName)}</td>
                       <td className="muted" style={{ maxWidth: 360 }}>
-                        <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.detail}</span>
+                        {l.verdict && (
+                          <span className={`chip ${VERDICT[l.verdict]?.chip ?? "neutral"}`} style={{ marginRight: 6 }}
+                            title={l.reasoning ?? undefined}>
+                            {VERDICT[l.verdict]?.label ?? l.verdict}{l.confidence != null ? ` ${Math.round(l.confidence * 100)}%` : ""}
+                          </span>
+                        )}
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.detail}</span>
                       </td>
                       <td className="m muted">{l.source}</td>
                       <td className="m">{l.exposure > 0 ? eur(l.exposure) : "—"}</td>
