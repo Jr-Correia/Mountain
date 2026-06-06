@@ -6,11 +6,11 @@ const ingest = { coverage: { byYear: [], total: 2170000, withoutDate: 0 }, entit
 const summary = [{ type: "fracionamento", count: 10, totalValue: 48_000_000_000 }];
 
 test("buildKpis devolve 4 KPIs com valores formatados", () => {
-  const k = buildKpis(ingest, [{} as Signal, {} as Signal], summary);
+  const k = buildKpis(ingest, summary); // assinatura nova: a contagem de sinais vem do summary.count
   expect(k).toHaveLength(4);
   expect(k.map((x) => x.label)).toEqual(["Contratos", "Valor total", "Entidades", "Sinais"]);
   expect(k[0].value).toContain("2");
-  expect(k[3].value).toBe("2");
+  expect(k[3].value).toBe("10"); // soma dos count do summary (fixture: count=10)
 });
 
 test("topSignals ordena por score desc e corta em n", () => {
