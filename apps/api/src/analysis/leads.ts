@@ -259,17 +259,23 @@ export async function leadsEleito(limit = MAX_PER_KIND): Promise<Lead[]> {
   return rows.map(mapEleito);
 }
 
+/** Tipos onde a identidade confirmada ('provavel') é, POR SI, um risco → sobem a
+ * ALTO: sanção (entidade sancionada) e eleito (político que adjudica em nome
+ * próprio). Em media/interesses o 'provavel' só confirma o match (a severidade
+ * fica pelo score base, que já despromove organismos públicos via is_public_org);
+ * em ted/lei/certificada/subsidio idem (confirmam identidade, não são red flag). */
+const REDFLAG_KINDS = new Set<LeadKind>(["sancao", "eleito"]);
+
 /**
  * Aplica os veredictos do juiz-IA a um lead: anexa verdict/confidence/reasoning
- * e RE-PRIORIZA. 'coincidencia' afunda sempre (severity baixo). 'provavel' só
- * sobe a severity ALTO nas SANÇÕES (red flag confirmada); em ted/lei confirma a
- * identidade mas mantém o score (não é, por si, um risco de severidade).
+ * e RE-PRIORIZA. 'coincidencia' afunda sempre (baixo); 'provavel' sobe a ALTO nos
+ * tipos de conflito (REDFLAG_KINDS), senão mantém o score.
  */
 function applyVerdict(l: Lead, v?: { verdict: Lead["verdict"]; confidence: number; reasoning: string | null }): Lead {
   if (!v) return l;
   let { score, severity } = l;
   if (v.verdict === "coincidencia") { score = Math.round(score * 0.35); severity = "baixo"; }
-  else if (v.verdict === "provavel" && l.kind === "sancao") { score = Math.min(100, Math.max(score, 88)); severity = "alto"; }
+  else if (v.verdict === "provavel" && REDFLAG_KINDS.has(l.kind)) { score = Math.min(100, Math.max(score, 88)); severity = "alto"; }
   return { ...l, score, severity, verdict: v.verdict, confidence: v.confidence, reasoning: v.reasoning };
 }
 

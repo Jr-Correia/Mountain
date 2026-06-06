@@ -112,3 +112,62 @@ export async function judgeTedLead(llm: LlmClient, input: TedJudgeInput): Promis
     return { verdict: "incerto", confidence: 0, reasoning: `juízo indisponível (${String(e?.message ?? e).slice(0, 80)})` };
   }
 }
+
+// ── Juiz de identidade para leads casados por NOME (media/interesses/eleito) ──
+// Estes leads vêm de junções trgm (sem NIF) → risco de homónimo. O LLM decide se
+// a entidade adjudicante é REALMENTE a contraparte (provavel) ou coincidência de
+// nome (coincidencia). Cada tipo tem o seu enquadramento; partilham o esquema.
+
+export type NameLeadKind = "media" | "interesses" | "eleito";
+
+const NAME_JUDGE_SYSTEM: Record<NameLeadKind, string> = {
+  media:
+    "És um analista OSINT anti-corrupção. Recebes uma ENTIDADE adjudicante de contratos públicos PORTUGUESES e a indicação de que (por correspondência de nome) controla órgãos de comunicação social no registo da ERC. " +
+    "Decide se a entidade adjudicante É REALMENTE a dona/operadora desses órgãos (provavel) ou uma COINCIDÊNCIA/homónimo de nome (coincidencia). " +
+    "Critérios: marcas/nomes próprios distintos de empresas de media que batem certo são fortes (ex.: MEO↔Sapo, SIC↔SIC Notícias); coerência entre a empresa e os órgãos listados; nomes genéricos coincidem por acaso. " +
+    "Responde APENAS JSON: {\"verdict\":\"provavel|coincidencia|incerto\",\"confidence\":0..1,\"reasoning\":\"1-2 frases em português\"}.",
+  interesses:
+    "És um analista OSINT anti-corrupção. Recebes uma ENTIDADE adjudicante de contratos públicos PORTUGUESES e a indicação de que (por correspondência de nome) está no Registo de Interesses de deputado(s) da Assembleia da República. " +
+    "Decide se a entidade adjudicante é REALMENTE a mesma entidade declarada no registo (provavel) ou um homónimo/coincidência (coincidencia). " +
+    "Critérios: firma específica (S.A./Lda com nome próprio) que bate certo é forte; coerência com a categoria do interesse (participação social/atividade/cargo); nomes genéricos coincidem. " +
+    "Responde APENAS JSON: {\"verdict\":\"provavel|coincidencia|incerto\",\"confidence\":0..1,\"reasoning\":\"1-2 frases em português\"}.",
+  eleito:
+    "És um analista OSINT anti-corrupção. Recebes uma ENTIDADE adjudicante de contratos públicos PORTUGUESES que ganhou contratos EM NOME PRÓPRIO (provavelmente pessoa singular/empresário) e um ELEITO local cujo nome é semelhante. " +
+    "Decide se são A MESMA PESSOA (provavel) ou HOMÓNIMOS/pessoas diferentes (coincidencia). " +
+    "Critérios: DISTINTIVIDADE do nome — nomes comuns ('José Silva', 'Maria Santos') são provavelmente pessoas diferentes; nomes completos raros são mais fortes. COERÊNCIA geográfica — reforça se os contratos forem na zona do mandato do eleito. " +
+    "Sê CONSERVADOR: na dúvida entre provável e coincidência, escolhe 'incerto'. " +
+    "Responde APENAS JSON: {\"verdict\":\"provavel|coincidencia|incerto\",\"confidence\":0..1,\"reasoning\":\"1-2 frases em português\"}.",
+};
+
+export interface NameJudgeInput {
+  entityName: string;
+  nif: string | null;
+  cae: string | null;
+  context: string; // linha(s) de contexto específicas do tipo (outlets / deputados / cargos)
+  similarity: number;
+}
+
+export function buildNameJudgeUser(input: NameJudgeInput): string {
+  return [
+    `ENTIDADE ADJUDICANTE (PT): "${input.entityName}"`,
+    input.nif ? `  NIF: ${input.nif}` : null,
+    input.cae ? `  Setor (CAE/firma): ${input.cae}` : null,
+    input.context,
+    `  Semelhança de nome: ${(input.similarity * 100).toFixed(0)}%`,
+    "",
+    "É a mesma entidade/pessoa ou uma coincidência de nome?",
+  ].filter(Boolean).join("\n");
+}
+
+/** Julga UM lead casado por nome (media/interesses/eleito). Tolerante → 'incerto'. */
+export async function judgeNameMatchLead(
+  llm: LlmClient,
+  kind: NameLeadKind,
+  input: NameJudgeInput,
+): Promise<Verdict> {
+  try {
+    return await llm.complete({ system: NAME_JUDGE_SYSTEM[kind], user: buildNameJudgeUser(input), schema: VerdictSchema });
+  } catch (e: any) {
+    return { verdict: "incerto", confidence: 0, reasoning: `juízo indisponível (${String(e?.message ?? e).slice(0, 80)})` };
+  }
+}
