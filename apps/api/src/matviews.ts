@@ -10,6 +10,27 @@ export async function refreshMatViews(): Promise<void> {
 }
 
 /**
+ * Recria as MVs de leads de cruzamento (GLEIF/OpenSanctions/TED ↔ entidades).
+ * Pesado (joins trgm a 208k entidades) — corre APENAS na ingestão dessas fontes
+ * ou via `bun run apps/api/src/refresh-leads.ts`, nunca num request.
+ *
+ * O threshold trgm é fixado com SET LOCAL (transação-scoped → não vaza para o
+ * pool) por velocidade; a precisão já é garantida pelo filtro similarity() nas
+ * próprias MVs. mv_lead_lei é um join exato (NIF) e não precisa de threshold.
+ */
+export async function refreshLeadMatViews(): Promise<void> {
+  await sql`REFRESH MATERIALIZED VIEW mv_lead_lei`;
+  await sql.begin(async (tx) => {
+    await tx`SET LOCAL pg_trgm.similarity_threshold = 0.82`;
+    await tx`REFRESH MATERIALIZED VIEW mv_lead_sanction`;
+  });
+  await sql.begin(async (tx) => {
+    await tx`SET LOCAL pg_trgm.similarity_threshold = 0.85`;
+    await tx`REFRESH MATERIALIZED VIEW mv_lead_ted`;
+  });
+}
+
+/**
  * Garante MVs frescas SEM custo em produção. Usa a estimativa do planeador
  * (pg_class.reltuples, instantânea) para distinguir testes (poucos contratos →
  * refresca on-the-fly) de produção (milhões → a MV já foi refrescada na ingestão,

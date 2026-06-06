@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -71,6 +71,12 @@ export async function getSignals(): Promise<Signal[]> {
 export async function getStrategies(): Promise<Strategy[]> {
   const r = await fetch(`${BASE}/signals/strategies`);
   return r.json();
+}
+export async function getLeads(): Promise<Lead[]> {
+  return asJson<Lead[]>(await fetch(`${BASE}/leads`), "leads");
+}
+export async function getLeadsSummary(): Promise<LeadSummary[]> {
+  return asJson<LeadSummary[]>(await fetch(`${BASE}/leads/summary`), "leads/summary");
 }
 export async function getSignalSummary(): Promise<{ type: string; count: number; totalValue: number }[]> {
   const r = await fetch(`${BASE}/signals/summary`);

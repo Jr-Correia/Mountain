@@ -13,6 +13,7 @@ import {
   ListChecks,
   Database,
   Siren,
+  Crosshair,
   TrendingUp,
   MessageCircle,
   Library,
@@ -31,7 +32,7 @@ export interface RailGroup {
 }
 
 export const RAIL_GROUPS: RailGroup[] = [
-  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }, { to: "/perguntar", label: "Perguntar", icon: MessageCircle }] },
+  { group: "Centro", items: [{ to: "/", label: "Comando", icon: LayoutDashboard, end: true }, { to: "/sinais", label: "Sinais", icon: Siren }, { to: "/leads", label: "Leads", icon: Crosshair }, { to: "/perguntar", label: "Perguntar", icon: MessageCircle }] },
   {
     group: "Investigar",
     items: [
