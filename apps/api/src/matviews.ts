@@ -20,6 +20,8 @@ export async function refreshMatViews(): Promise<void> {
  */
 export async function refreshLeadMatViews(): Promise<void> {
   await sql`REFRESH MATERIALIZED VIEW mv_lead_lei`;
+  await sql`REFRESH MATERIALIZED VIEW mv_lead_subsidio`; // junção exata por NIF, rápida
+
   await sql.begin(async (tx) => {
     await tx`SET LOCAL pg_trgm.similarity_threshold = 0.82`;
     await tx`REFRESH MATERIALIZED VIEW mv_lead_sanction`;

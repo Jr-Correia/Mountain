@@ -9,8 +9,8 @@ import { getEntityContracts, getEntitySignals, getNetworkEgo, getEntityLeads } f
 import { eur, num, dateLabel, entityLabel, signalTypeLabel } from "../format";
 import type { Entity, Contract, Signal, Lead, LeadKind } from "../types";
 
-const LEAD_KIND_LABEL: Record<LeadKind, string> = { sancao: "SANÇÃO", ted: "TED / UE", lei: "LEI" };
-const LEAD_KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", ted: "watch", lei: "neutral" };
+const LEAD_KIND_LABEL: Record<LeadKind, string> = { sancao: "SANÇÃO", subsidio: "SUBSÍDIO", ted: "TED / UE", lei: "LEI" };
+const LEAD_KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", subsidio: "watch", ted: "watch", lei: "neutral" };
 const LEAD_VERDICT: Record<string, { label: string; chip: string }> = {
   provavel: { label: "PROVÁVEL", chip: "hostile" },
   coincidencia: { label: "COINCIDÊNCIA", chip: "neutral" },

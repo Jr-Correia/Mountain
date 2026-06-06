@@ -11,6 +11,7 @@ const PAGE = 50;
 const KIND_OPTS: [string, string][] = [
   ["", "TODOS"],
   ["sancao", "SANÇÕES"],
+  ["subsidio", "SUBSÍDIOS"],
   ["ted", "TED / UE"],
   ["lei", "LEI GLOBAL"],
 ];
@@ -20,8 +21,8 @@ const VERDICT_OPTS: [string, string][] = [
   ["coincidencia", "COINCIDÊNCIA"],
   ["porjulgar", "POR JULGAR"],
 ];
-const KIND_LABEL: Record<LeadKind, string> = { sancao: "Sanção", ted: "TED / UE", lei: "LEI global" };
-const KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", ted: "watch", lei: "neutral" };
+const KIND_LABEL: Record<LeadKind, string> = { sancao: "Sanção", subsidio: "Subsídio", ted: "TED / UE", lei: "LEI global" };
+const KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", subsidio: "watch", ted: "watch", lei: "neutral" };
 const VERDICT: Record<string, { label: string; chip: string }> = {
   provavel: { label: "PROVÁVEL", chip: "hostile" },
   coincidencia: { label: "COINCIDÊNCIA", chip: "neutral" },
@@ -49,11 +50,11 @@ export function LeadsPage() {
 
   // Totais REAIS por tipo (do summary, contado nas MVs), não o que está carregado.
   const counts = useMemo(() => {
-    const c = { sancao: 0, ted: 0, lei: 0 } as Record<LeadKind, number>;
+    const c = { sancao: 0, subsidio: 0, ted: 0, lei: 0 } as Record<LeadKind, number>;
     for (const s of summary) c[s.kind] = s.count;
     return c;
   }, [summary]);
-  const totalReal = counts.sancao + counts.ted + counts.lei;
+  const totalReal = counts.sancao + counts.subsidio + counts.ted + counts.lei;
   // Sanções julgadas "prováveis" pelo juiz-IA (red flags reais após triagem).
   const provaveis = useMemo(() => leads.filter((l) => l.verdict === "provavel").length, [leads]);
   const filtered = useMemo(
@@ -79,6 +80,7 @@ export function LeadsPage() {
       <div className="kpis" style={{ marginBottom: 12 }}>
         <Kpi accent k="Total de leads" v={loading ? "…" : num(totalReal)} sub="cruzamentos detetados" />
         <Kpi k="Sanções (red flags)" v={loading ? "…" : num(counts.sancao)} sub={provaveis > 0 ? `${num(provaveis)} prováveis (juiz-IA)` : "nome ↔ lista OFAC/UE/ONU"} />
+        <Kpi k="Subsídios + contrato" v={loading ? "…" : num(counts.subsidio)} sub="recebe fundos e adjudica" />
         <Kpi k="TED / UE" v={loading ? "…" : num(counts.ted)} sub="também ganha na UE" />
         <Kpi k="LEI global" v={loading ? "…" : num(counts.lei)} sub="NIF ↔ LEI (GLEIF)" />
       </div>
