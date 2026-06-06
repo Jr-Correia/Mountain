@@ -90,6 +90,10 @@ export async function resetInfrastructurePoi() {
   await sql`TRUNCATE infrastructure_poi`;
 }
 
+export async function resetInfraNetwork() {
+  await sql`TRUNCATE infra_network`;
+}
+
 export async function resetParliamentaryAttendance() {
   await sql`TRUNCATE parliamentary_attendance`;
 }
