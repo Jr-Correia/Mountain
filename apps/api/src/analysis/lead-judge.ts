@@ -70,3 +70,45 @@ export async function judgeSanctionLead(
     };
   }
 }
+
+// ── Juiz TED: a mesma entidade ou homónimo? ──────────────────────────────────
+
+export interface TedJudgeInput {
+  entityName: string; // contratante PT (BASE.gov)
+  nif: string | null;
+  cae: string | null;
+  tedSupplier: string; // nome do adjudicatário no TED que casou
+  tedNotices: number; // nº de adjudicações UE
+  tedValueEur: number; // valor total UE
+  similarity: number; // 0..1 trgm
+}
+
+export const TED_JUDGE_SYSTEM =
+  "És um analista OSINT de contratação pública. Recebes uma ENTIDADE adjudicante de contratos públicos PORTUGUESES (BASE.gov) e o nome de um ADJUDICATÁRIO do TED (procurement da UE) cujo NOME é semelhante (match aproximado). " +
+  "Decide se são A MESMA entidade jurídica ou um HOMÓNIMO/coincidência. Critérios: " +
+  "(1) DISTINTIVIDADE — nomes próprios distintos (marcas, S.A./Lda com firma específica) que coincidem são fortes; nomes genéricos coincidem por acaso. " +
+  "(2) FORMA JURÍDICA e variações (S.A. vs SA, acentos, abreviaturas) NÃO impedem que seja a mesma. " +
+  "(3) Como ambos operam em contratação pública (PT e UE), uma firma portuguesa com nome próprio igual ao adjudicatário TED é tipicamente a MESMA empresa. " +
+  "Na dúvida, 'incerto'. Responde APENAS JSON: {\"verdict\":\"provavel|coincidencia|incerto\",\"confidence\":0..1,\"reasoning\":\"1-2 frases em português\"}.";
+
+export function buildTedJudgeUser(input: TedJudgeInput): string {
+  return [
+    `ENTIDADE PORTUGUESA (BASE.gov): "${input.entityName}"`,
+    input.nif ? `  NIF: ${input.nif}` : null,
+    input.cae ? `  Setor (CAE/firma): ${input.cae}` : null,
+    `ADJUDICATÁRIO TED (UE): "${input.tedSupplier}"`,
+    `  Adjudicações UE: ${input.tedNotices} · Valor total: ${Math.round(input.tedValueEur)} €`,
+    `  Semelhança de nome: ${(input.similarity * 100).toFixed(0)}%`,
+    "",
+    "São a mesma entidade jurídica ou homónimo?",
+  ].filter(Boolean).join("\n");
+}
+
+/** Julga UM lead TED via LLM. Tolerante: erro/timeout → 'incerto'. */
+export async function judgeTedLead(llm: LlmClient, input: TedJudgeInput): Promise<Verdict> {
+  try {
+    return await llm.complete({ system: TED_JUDGE_SYSTEM, user: buildTedJudgeUser(input), schema: VerdictSchema });
+  } catch (e: any) {
+    return { verdict: "incerto", confidence: 0, reasoning: `juízo indisponível (${String(e?.message ?? e).slice(0, 80)})` };
+  }
+}

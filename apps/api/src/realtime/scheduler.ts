@@ -3,6 +3,7 @@ import { upsertEvents } from "./store";
 import { sql } from "../db/client";
 import { runIndicatorsIngest } from "../ingest-indicators";
 import { ingestIneCatalogWave } from "../sources/ine/catalog";
+import { runLeadsPipeline } from "../leads-pipeline";
 
 /** Scheduler in-process: corre cada fonte ao arranque e depois no seu intervalo. */
 export function startScheduler() {
@@ -98,10 +99,49 @@ export function startCatalogDrainSchedule(
   return setInterval(run, intervalMs);
 }
 
+/** True se os leads ainda não foram processados ou o último juízo é antigo. */
+async function leadsAreStale(maxAgeHours = 12): Promise<boolean> {
+  try {
+    const [row] = await sql`SELECT max(judged_at) AS last FROM lead_verdicts`;
+    if (!(row as any)?.last) return true;
+    return Date.now() - new Date((row as any).last).getTime() > maxAgeHours * 3_600_000;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Agenda o pipeline de leads (refresh das MVs de cruzamento + juiz-IA incremental).
+ * Pesado (refresh ~60s) → corre 1×/12h e, no arranque, só se estiver "stale"
+ * (evita re-refrescar a cada reinício em dev). O withLock dentro do pipeline
+ * evita corridas; um guard de re-entrada evita sobreposição entre ticks.
+ */
+export function startLeadsSchedule(
+  intervalMs = Number(process.env.LEADS_SCHEDULE_MS) || 12 * 3_600_000,
+): ReturnType<typeof setInterval> {
+  let running = false;
+  const run = async (force = false) => {
+    if (running) { console.log("[leads-pipeline] corrida anterior em curso — saltado"); return; }
+    if (!force && !(await leadsAreStale())) { console.log("[leads-pipeline] leads frescos — saltado"); return; }
+    running = true;
+    try {
+      const r = await runLeadsPipeline();
+      console.log("[leads-pipeline] ok:", JSON.stringify(r?.judge ?? r ?? {}));
+    } catch (e: any) {
+      console.error("[leads-pipeline] erro:", e?.message ?? e);
+    } finally {
+      running = false;
+    }
+  };
+  void run();                              // arranque (guardado por staleness)
+  return setInterval(() => void run(true), intervalMs); // tick periódico: força
+}
+
 // Entrypoint standalone de produção: `bun run apps/api/src/realtime/scheduler.ts`
 if (import.meta.main) {
-  console.log("[scheduler] a arrancar (realtime + indicadores + catalog-drain)…");
+  console.log("[scheduler] a arrancar (realtime + indicadores + catalog-drain + leads)…");
   startScheduler();
   startIndicatorsSchedule();
   startCatalogDrainSchedule();
+  startLeadsSchedule();
 }
