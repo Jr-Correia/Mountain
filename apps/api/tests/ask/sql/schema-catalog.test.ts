@@ -20,3 +20,9 @@ test("catálogo rico inclui descrição e valores categóricos (via pg_stats)", 
   expect(text).toMatch(/Contratos públicos/);            // descrição anotada
   expect(text).toMatch(/Ajuste Direto|Concurso público/); // valor categórico real
 });
+
+test("catálogo inclui vistas materializadas e esconde ruído de extensões", async () => {
+  const text = await buildSchemaCatalog(sql);
+  expect(text).toMatch(/mv_authority_totals|mv_pair_totals/); // matview presente
+  expect(text).not.toContain("pg_stat_statements");          // ruído escondido
+});
