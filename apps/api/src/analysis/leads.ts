@@ -7,14 +7,16 @@ import { getLeadVerdicts } from "../repo/lead-verdicts";
  * em mv_lead_lei / mv_lead_sanction / mv_lead_ted (migração 046, populadas por
  * refresh-leads.ts). São PISTAS para investigação, não veredictos.
  *
- *  · sancao — adjudicatário nacional cujo nome casa (trgm ≥ 0.82) com uma
- *             empresa/organização SANCIONADA (OFAC/UE/ONU/…). Red flag forte.
- *  · ted    — adjudicatário nacional que também ganha procurement UE no TED.
- *  · lei    — entidade nacional com Legal Entity Identifier global (NIF↔LEI
- *             exato) → âncora para propriedade transfronteiriça.
+ *  · sancao   — adjudicatário nacional cujo nome casa (trgm ≥ 0.82) com uma
+ *               empresa/organização SANCIONADA (OFAC/UE/ONU/…). Red flag forte.
+ *  · ted      — adjudicatário nacional que também ganha procurement UE no TED.
+ *  · lei      — entidade nacional com Legal Entity Identifier global (NIF↔LEI
+ *               exato) → âncora para propriedade transfronteiriça.
+ *  · subsidio — recebe subsídios EU/PAC (eu_grants) E ganha contratos públicos
+ *               (NIF exato) → concentração/captura de dinheiro público.
  */
 
-export type LeadKind = "sancao" | "ted" | "lei";
+export type LeadKind = "sancao" | "ted" | "lei" | "subsidio";
 export type LeadSeverity = "alto" | "medio" | "baixo";
 
 export interface Lead {
@@ -84,6 +86,25 @@ function mapLei(r: any): Lead {
     url: r.lei ? `https://search.gleif.org/#/record/${r.lei}` : null,
   };
 }
+function mapSubsidio(r: any): Lead {
+  const paid = Number(r.subsidy_paid) || 0;
+  const approved = Number(r.subsidy_approved) || 0;
+  const subsidy = paid || approved;
+  const contracts = Number(r.exposure) || 0;
+  // "Captura" = AMBOS altos. Pontua/ordena pelo mínimo dos dois → um organismo que
+  // só gere fundos (subsídio enorme, ~0 contratos) afunda; quem soma os dois canais sobe.
+  const both = Math.min(subsidy, contracts);
+  const s = Math.min(100, Math.round(30 + expoBoost(both) * 2.5));
+  const progs = (r.programmes ?? []).filter(Boolean).join(", ");
+  return {
+    id: `subsidio:${r.entity_id}`, kind: "subsidio", severity: sev(s), score: s,
+    title: "Recebe subsídios públicos e ganha contratos", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: `${r.grant_count} subsídios`, source: "eu_grants", similarity: null, exposure: contracts,
+    detail: `${r.grant_count} subsídios (${eur0(subsidy)} ${paid ? "pagos" : "aprovados"}` +
+      (progs ? `, ${progs}` : "") + `) + ${eur0(contracts)} em contratos — concentração de fundos públicos`,
+    url: null,
+  };
+}
 
 /** Sancionados ↔ contratantes nacionais (red flag forte). */
 export async function leadsSancoes(limit = MAX_PER_KIND): Promise<Lead[]> {
@@ -117,6 +138,20 @@ export async function leadsLei(limit = MAX_PER_KIND): Promise<Lead[]> {
   return rows.map(mapLei);
 }
 
+/** Subsídio + contrato (NIF exato) — concentração de fundos públicos. Só
+ * entidades que ganham contratos COMO ADJUDICATÁRIO (exposure>0), ordenadas pelo
+ * mínimo entre subsídio e contratos (a magnitude da "captura"). */
+export async function leadsSubsidio(limit = MAX_PER_KIND): Promise<Lead[]> {
+  const rows = (await sql`
+    SELECT entity_id, entity_name, nif, grant_count, subsidy_approved::float AS subsidy_approved,
+           subsidy_paid::float AS subsidy_paid, programmes, exposure::float AS exposure
+    FROM mv_lead_subsidio
+    WHERE exposure > 0
+    ORDER BY LEAST(GREATEST(subsidy_paid, subsidy_approved), exposure) DESC NULLS LAST
+    LIMIT ${limit}`) as any[];
+  return rows.map(mapSubsidio);
+}
+
 /**
  * Aplica os veredictos do juiz-IA a um lead: anexa verdict/confidence/reasoning
  * e RE-PRIORIZA. 'coincidencia' afunda sempre (severity baixo). 'provavel' só
@@ -137,12 +172,13 @@ export async function leadsForEntity(entityId: string): Promise<Lead[]> {
   const safe = async (q: Promise<any>, map: (r: any) => Lead): Promise<Lead[]> => {
     try { return ((await q) as any[]).map(map); } catch { return []; }
   };
-  const [sanc, ted, lei] = await Promise.all([
+  const [sanc, ted, lei, subs] = await Promise.all([
     safe(sql`SELECT entity_id, entity_name, nif, sanction_id, sanction_name, topics, countries, datasets, sanction_url, sim::float AS sim, exposure::float AS exposure FROM mv_lead_sanction WHERE entity_id = ${entityId}`, mapSancao),
     safe(sql`SELECT entity_id, entity_name, nif, ted_notices, ted_value::float AS ted_value, supplier_sample, sim::float AS sim, exposure::float AS exposure FROM mv_lead_ted WHERE entity_id = ${entityId}`, mapTed),
     safe(sql`SELECT entity_id, entity_name, nif, lei, legal_name, legal_form, lei_status, exposure::float AS exposure FROM mv_lead_lei WHERE entity_id = ${entityId}`, mapLei),
+    safe(sql`SELECT entity_id, entity_name, nif, grant_count, subsidy_approved::float AS subsidy_approved, subsidy_paid::float AS subsidy_paid, programmes, exposure::float AS exposure FROM mv_lead_subsidio WHERE entity_id = ${entityId}`, mapSubsidio),
   ]);
-  let all = [...sanc, ...ted, ...lei];
+  let all = [...sanc, ...ted, ...lei, ...subs];
   const verdicts = await getLeadVerdicts(all.map((l) => l.id));
   all = all.map((l) => applyVerdict(l, verdicts.get(l.id)));
   return all.sort((a, b) => b.score - a.score);
@@ -151,7 +187,7 @@ export async function leadsForEntity(entityId: string): Promise<Lead[]> {
 /** Todos os leads, ordenados por score desc (após veredictos do juiz-IA).
  * Tolerante: MV/tabela em falta não derruba as restantes. */
 export async function getLeads(): Promise<Lead[]> {
-  const results = await Promise.allSettled([leadsSancoes(), leadsTed(), leadsLei()]);
+  const results = await Promise.allSettled([leadsSancoes(), leadsTed(), leadsLei(), leadsSubsidio()]);
   let all: Lead[] = [];
   for (const r of results) if (r.status === "fulfilled") all.push(...r.value);
   const verdicts = await getLeadVerdicts(all.map((l) => l.id));
@@ -163,10 +199,10 @@ export async function getLeads(): Promise<Lead[]> {
  * isso reflete os totais REAIS (não o cap de MAX_PER_KIND da lista). Tolerante a
  * MV vazia/em falta. */
 export async function getLeadsSummary(): Promise<{ kind: LeadKind; count: number; exposure: number }[]> {
-  const q = async (kind: LeadKind, table: string, expoCol: string) => {
+  const q = async (kind: LeadKind, table: string, expoCol: string, where = "") => {
     try {
       const [r] = (await sql.unsafe(
-        `SELECT count(*)::int AS count, COALESCE(sum(${expoCol}),0)::float AS exposure FROM ${table}`,
+        `SELECT count(*)::int AS count, COALESCE(sum(${expoCol}),0)::float AS exposure FROM ${table} ${where}`,
       )) as any[];
       return { kind, count: r.count as number, exposure: r.exposure as number };
     } catch {
@@ -177,6 +213,7 @@ export async function getLeadsSummary(): Promise<{ kind: LeadKind; count: number
     q("sancao", "mv_lead_sanction", "exposure"),
     q("ted", "mv_lead_ted", "ted_value"),
     q("lei", "mv_lead_lei", "exposure"),
+    q("subsidio", "mv_lead_subsidio", "subsidy_paid", "WHERE exposure > 0"),
   ]);
   return out.sort((a, b) => b.count - a.count);
 }

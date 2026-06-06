@@ -10,7 +10,7 @@ import { getLeads, getLeadsSummary, leadsForEntity } from "../src/analysis/leads
 import { upsertLeiEntities } from "../src/repo/lei-entities";
 import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
 import { upsertTedNotices } from "../src/repo/ted";
-import { resetEntities, resetLeiEntities, resetSanctionsPep, resetTedNotices } from "./helpers/db";
+import { resetEntities, resetLeiEntities, resetSanctionsPep, resetTedNotices, resetEuGrants } from "./helpers/db";
 
 const NIF = "500900900";
 
@@ -50,6 +50,19 @@ describe("leads de cruzamento", () => {
     await resetLeiEntities();
     await resetSanctionsPep();
     await resetTedNotices();
+    await resetEuGrants();
+  });
+
+  test("subsidio: entidade com subsídio + contrato gera lead", async () => {
+    await seedEntity();
+    await sql`INSERT INTO eu_grants (id, programme, fund, beneficiary_name, beneficiary_nif, operation_title, approved_amount, paid_amount, raw)
+      VALUES ('GLEAD1', 'PRR', 'FEDER', 'Idronaut', ${NIF}, 'op', 100000, 80000, ${sql.json({})})`;
+    await refreshLeadMatViews();
+    const subs = (await leadsForEntity("ENTLEAD1")).find((l) => l.kind === "subsidio")!;
+    expect(subs).toBeDefined();
+    expect(subs.matched).toContain("subsídios");
+    expect(subs.detail).toContain("PRR");
+    expect(subs.source).toBe("eu_grants");
   });
 
   test("leadsForEntity devolve os leads da entidade (sancao, ted, lei)", async () => {
