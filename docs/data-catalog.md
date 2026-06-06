@@ -263,6 +263,26 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - `region`/`region_code` = município → liga ao eixo geográfico municipal via `muni_crosswalk` (cruza com séries municipais INE, contratos/entidades por município, autarcas/eleitos, e mortalidade SICO-eVM).
 - `dims.distrito` → eixo distrital. `period_year` → eixo temporal (cruza com "quem governava" e séries INE).
 
+### `indicators` / `indicator_values` — SNIRH (armazenamento mensal nas albufeiras)
+
+- **Linhagem:** SNIRH / Agência Portuguesa do Ambiente (APAmbiente) → secção **"Dados Sintetizados" → Albufeiras** → página HTML estável `tabelageral.php` → `sources/snirh/{parse,connector}` → `archiveRaw` + upsert em `indicators` + `indicator_values`. Orquestrado por script próprio `ingest-snirh.ts` (lock `ingest:snirh`, `bun run ingest:snirh`). SEM migração nova — mapeia para o backbone `indicators`/`indicator_values`.
+- **VALOR (porquê esta fonte):** primeira série **ambiental/hídrica** da plataforma — % de armazenamento das albufeiras por bacia hidrográfica, mensal, com ~16 anos de histórico. Cruza secas/cheias com "quem governava", catástrofes (PROCIV/IPMA) e contratos de obras hidráulicas.
+- **Fonte (confirmada ao vivo 2026-06-05):** `https://snirh.apambiente.pt/snirh/_dadossintese/albufeiras/tabelas/tabelageral.php?percOUvolum=0&anohi={ANO}` (HTTP 200, ~23 KB, charset **ISO-8859-1** → decodificado como latin1). Cada `anohi=Y` devolve uma matriz com: cabeçalho de **12 bacias** (ARADE, AVE, CÁVADO/RIBEIRAS COSTEIRAS, DOURO, GUADIANA, LIMA, MIRA, MONDEGO, RIBEIRAS DO ALGARVE, RIBEIRAS DO OESTE, SADO, TEJO), linha de **capacidade total** (hm³ = 10⁶ m³) por bacia, e **3 blocos** de 12 meses (OUT→SET): `Média` (climatologia, ignorada), ano hidrológico `Y-1/Y` e `Y/Y+1`. Âncoras de 2 em 2 anos (2010..2024) cobrem 2009/10–2024/25 sem lacunas (upsert idempotente absorve sobreposições).
+- **Mapeamento (parser puro `mapSnirhArmazenamento`, import-free):** "despivota" a matriz → 1 `IndicatorValue` por célula (bacia × mês). Ano hidrológico português Out→Set → período **civil** `YYYY-MM` (OUT/NOV/DEZ no 1.º ano; JAN..SET no 2.º). `indicator.id="snirh:armazenamento-albufeiras-pct"`, `source="SNIRH"`, `theme="ambiente"`, `unit="%"`, `geo_level="bacia hidrográfica"`, `periodicity="mensal"`.
+
+| `indicator.id` | code | nome | unit | geo_level | periodicity |
+|---|---|---|---|---|---|
+| `snirh:armazenamento-albufeiras-pct` | `armazenamento-albufeiras-pct` | Armazenamento mensal nas albufeiras por bacia hidrográfica (% da capacidade) | % | bacia hidrográfica | mensal |
+
+- **`region_code` / `region`:** nome canónico da bacia hidrográfica em maiúsculas (ex. `DOURO`, `TEJO`, `GUADIANA`). `category=""` (a região carrega a bacia).
+- **`period` / `period_year`:** civil `YYYY-MM` (ex. `2024-10`); série mensal 2009-10 → 2025-09.
+- **`dims` (jsonb):** `{ bacia, mes, ano_hidrologico, capacidade_hm3 }` — `mes` = mês hidrológico original (`OUT`…`SET`), `ano_hidrologico` = rótulo do bloco (`2024/2025`), `capacidade_hm3` = capacidade total da bacia (preservação máxima).
+- **Run ao vivo executado (2026-06-05):** **2304 valores** (12 bacias × 192 meses = 16 anos hidrológicos), 8 snapshots HTML arquivados (`data/raw/snirh-albufeiras/YYYY-MM-DD/snirh-albufeiras-tabelageral-{ANO}.html`). Spot-checks vs fixture: DOURO 2024-10 = 72.4 %, GUADIANA 2025-04 = 97.4 %, ARADE 2023-10 = 25.5 %.
+
+**Chaves de ligação (JOIN região↔`muni_crosswalk`):**
+- A granularidade pública **estável** é a **bacia hidrográfica** (12), não a albufeira/concelho. O JOIN a `muni_crosswalk` é por **bacia → distritos dominantes** (1:N), não 1:1. Mapa indicativo (distritos predominantes por bacia, para cruzar com `muni_crosswalk.distrito`): DOURO→{Bragança, Vila Real, Viseu, Guarda, Porto}; TEJO→{Santarém, Lisboa, Portalegre, Castelo Branco}; GUADIANA→{Beja, Évora, Portalegre}; SADO→{Setúbal, Beja}; MONDEGO→{Coimbra, Viseu, Guarda}; AVE→{Braga, Porto}; CÁVADO/RIBEIRAS COSTEIRAS→{Braga, Viana do Castelo}; LIMA→{Viana do Castelo}; MIRA→{Beja}; ARADE + RIBEIRAS DO ALGARVE→{Faro}; RIBEIRAS DO OESTE→{Leiria, Lisboa, Santarém}.
+- **GAP honesto (limite da fonte):** os **níveis hidrométricos por estação de rio** e as séries **por albufeira individual** (com concelho) ficam atrás da UI interativa stateful "Dados de Base" (`_dadosbase/…/janela_verdados.php`), cujo export depende do estado de filtros guardado na `PHPSESSID` — **sem URL de export estável/parametrizável** (verificado ao vivo: pedidos diretos devolvem "sessão terminou"). A granularidade albufeira→concelho e os níveis de rio são fast-follow (requerem replay do fluxo de sessão ou um canal open-data alternativo).
+
 ### `eu_grants` — Beneficiários/Operações Fundos Europeus (PRR)
 
 - **Linhagem:** Estrutura de Missão PRR / dados.gov.pt → `sources/fundos-eu/connector` (`ingestFundosEu`) → `archiveRaw` + `upsertEuGrants` → tabela.

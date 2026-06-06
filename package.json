@@ -35,6 +35,7 @@
     "ingest:interesses": "bun run apps/api/src/ingest-interesses.ts",
     "ingest:financiamento": "bun run apps/api/src/ingest-financiamento.ts",
     "ingest:prociv": "bun run apps/api/src/ingest-prociv.ts",
+    "ingest:snirh": "bun run apps/api/src/ingest-snirh.ts",
     "ingest:jurisprudence": "bun run apps/api/scripts/ingest-jurisprudence.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
