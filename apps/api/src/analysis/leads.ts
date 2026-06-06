@@ -14,9 +14,17 @@ import { getLeadVerdicts } from "../repo/lead-verdicts";
  *               exato) → âncora para propriedade transfronteiriça.
  *  · subsidio — recebe subsídios EU/PAC (eu_grants) E ganha contratos públicos
  *               (NIF exato) → concentração/captura de dinheiro público.
+ *  · media    — dono/operador de órgão de comunicação (ERC) que adjudica
+ *               (nome trgm) → captura mediática / conflito de imprensa.
+ *  · interesses — entidade no registo de interesses de deputado que adjudica
+ *               (nome trgm) → conflito de interesse.
+ *  · certificada — formadora certificada DGERT que adjudica (NIF exato).
+ *  · eleito   — eleito local cujo nome casa com um adjudicatário (nome trgm)
+ *               → possível conflito de interesses; PISTA p/ juiz-IA.
  */
 
-export type LeadKind = "sancao" | "ted" | "lei" | "subsidio";
+export type LeadKind =
+  | "sancao" | "ted" | "lei" | "subsidio" | "media" | "interesses" | "certificada" | "eleito";
 export type LeadSeverity = "alto" | "medio" | "baixo";
 
 export interface Lead {
@@ -105,6 +113,72 @@ function mapSubsidio(r: any): Lead {
     url: null,
   };
 }
+function mapMedia(r: any): Lead {
+  const sim = Number(r.sim) || 0;
+  const outlets = (r.media_outlets ?? []).filter(Boolean);
+  const roles = (r.roles ?? []).filter(Boolean).join("/");
+  let s = Math.min(100, Math.round(35 + expoBoost(r.exposure) * 2.5 + Math.min(Number(r.media_count) || 0, 10) * 1.5));
+  if (sim < 1) s = Math.round(s * 0.9);
+  return {
+    id: `media:${r.entity_id}`, kind: "media", severity: sev(s), score: s,
+    title: "Controla órgãos de comunicação e ganha contratos", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: `${r.media_count} órgão(s) de media`, source: "ERC (media)", similarity: sim, exposure: Number(r.exposure) || 0,
+    detail: `dono/${roles || "operador"} de ${r.media_count} órgão(s) de comunicação` +
+      (outlets.length ? ` (${outlets.slice(0, 3).join(", ")}${Number(r.media_count) > 3 ? ", …" : ""})` : "") +
+      ` + ${eur0(Number(r.exposure) || 0)} em contratos — possível captura mediática` + (sim < 1 ? ` · match por nome ${(sim * 100).toFixed(0)}%` : ""),
+    url: null,
+  };
+}
+function mapInteresses(r: any): Lead {
+  const sim = Number(r.sim) || 0;
+  const deputies = (r.deputies ?? []).filter(Boolean);
+  const cats = (r.categories ?? []).filter(Boolean);
+  const isPub = !!r.is_public_org;
+  const isBiz = cats.some((c: string) => c === "participacao-social" || c === "atividade");
+  let s = 30 + expoBoost(r.exposure) * 2.5;
+  if (isBiz) s += 15;
+  if (isPub) s -= 25;
+  if (sim < 1) s -= 5;
+  s = Math.max(5, Math.min(100, Math.round(s)));
+  return {
+    id: `interesses:${r.entity_id}`, kind: "interesses", severity: sev(s), score: s,
+    title: "No registo de interesses de deputado e ganha contratos", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: `${r.deputy_count} deputado(s)`, source: "Registo de Interesses (AR)", similarity: sim, exposure: Number(r.exposure) || 0,
+    detail: `${r.deputy_count} deputado(s)` + (deputies.length ? ` (${deputies.slice(0, 2).join(", ")})` : "") +
+      ` declara(m) interesse${cats.length ? ` [${cats.join("/")}]` : ""} + ${eur0(Number(r.exposure) || 0)} em contratos` +
+      (isPub ? " · organismo público (cargo, não interesse privado)" : ""),
+    url: null,
+  };
+}
+function mapCertificada(r: any): Lead {
+  const areas = (r.areas ?? []).filter(Boolean);
+  const s = Math.min(100, Math.round(28 + expoBoost(r.exposure) * 2.2));
+  return {
+    id: `certificada:${r.entity_id}`, kind: "certificada", severity: sev(s), score: s,
+    title: "Entidade formadora certificada (DGERT) que ganha contratos", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: r.certifier || "DGERT", source: "DGERT", similarity: null, exposure: Number(r.exposure) || 0,
+    detail: `entidade certificada (${r.certifier || "DGERT"}${r.cert_status ? `, ${r.cert_status}` : ""}` +
+      (areas.length ? `, áreas ${areas.slice(0, 3).join("/")}` : "") +
+      `) + ${eur0(Number(r.exposure) || 0)} em contratos — formação financiada por fundos públicos`,
+    url: null,
+  };
+}
+function mapEleito(r: any): Lead {
+  const sim = Number(r.sim) || 0;
+  const person = (r.matched_names ?? [])[0] ?? "";
+  const office = ((r.offices ?? [])[0] ?? "").replace(/_/g, " ");
+  const muni = (r.municipalities ?? [])[0] ?? "";
+  const party = (r.parties ?? [])[0] ?? "";
+  const s = Math.min(100, Math.round(40 + expoBoost(r.exposure) * 2.0 + (sim >= 0.999 ? 8 : 0)));
+  return {
+    id: `eleito:${r.entity_id}`, kind: "eleito", severity: sev(s), score: s,
+    title: "Eleito local com nome de adjudicatário (possível conflito)", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: person || `${r.official_count} eleito(s)`, source: "Eleitos (SGMAI)", similarity: sim, exposure: Number(r.exposure) || 0,
+    detail: `${person}${office || muni || party ? ` (${[office, muni, party].filter(Boolean).join(" · ")})` : ""}` +
+      ` casa (${(sim * 100).toFixed(0)}%) com adjudicatário de ${eur0(Number(r.exposure) || 0)} — pista de conflito, confirmar identidade`,
+    url: null,
+  };
+}
 
 /** Sancionados ↔ contratantes nacionais (red flag forte). */
 export async function leadsSancoes(limit = MAX_PER_KIND): Promise<Lead[]> {
@@ -152,6 +226,39 @@ export async function leadsSubsidio(limit = MAX_PER_KIND): Promise<Lead[]> {
   return rows.map(mapSubsidio);
 }
 
+/** Captura mediática — dono de media que adjudica (nome trgm ≥0.9). */
+export async function leadsMedia(limit = MAX_PER_KIND): Promise<Lead[]> {
+  const rows = (await sql`
+    SELECT entity_id, entity_name, nif, media_count, media_outlets, roles, sim::float AS sim,
+           exposure::float AS exposure, num_contracts FROM mv_lead_media
+    ORDER BY exposure DESC NULLS LAST LIMIT ${limit}`) as any[];
+  return rows.map(mapMedia);
+}
+/** Conflito de interesse — entidade no registo de interesses de deputado (nome trgm). */
+export async function leadsInteresses(limit = MAX_PER_KIND): Promise<Lead[]> {
+  const rows = (await sql`
+    SELECT entity_id, entity_name, nif, deputy_count, deputies, categories, is_public_org,
+           sim::float AS sim, exposure::float AS exposure, num_contracts FROM mv_lead_interesses
+    ORDER BY exposure DESC NULLS LAST LIMIT ${limit}`) as any[];
+  return rows.map(mapInteresses);
+}
+/** Formadora certificada DGERT que adjudica (NIF exato). */
+export async function leadsCertificada(limit = MAX_PER_KIND): Promise<Lead[]> {
+  const rows = (await sql`
+    SELECT entity_id, entity_name, nif, certifier, cert_status, areas, cert_count,
+           exposure::float AS exposure, num_contracts FROM mv_lead_certificada
+    WHERE exposure > 0 ORDER BY exposure DESC NULLS LAST LIMIT ${limit}`) as any[];
+  return rows.map(mapCertificada);
+}
+/** Eleito local com nome de adjudicatário (nome trgm; PISTA, homónimos). */
+export async function leadsEleito(limit = MAX_PER_KIND): Promise<Lead[]> {
+  const rows = (await sql`
+    SELECT entity_id, entity_name, nif, official_count, sim::float AS sim, matched_names,
+           offices, municipalities, parties, exposure::float AS exposure, num_contracts
+    FROM mv_lead_eleito ORDER BY exposure DESC NULLS LAST LIMIT ${limit}`) as any[];
+  return rows.map(mapEleito);
+}
+
 /**
  * Aplica os veredictos do juiz-IA a um lead: anexa verdict/confidence/reasoning
  * e RE-PRIORIZA. 'coincidencia' afunda sempre (severity baixo). 'provavel' só
@@ -172,13 +279,17 @@ export async function leadsForEntity(entityId: string): Promise<Lead[]> {
   const safe = async (q: Promise<any>, map: (r: any) => Lead): Promise<Lead[]> => {
     try { return ((await q) as any[]).map(map); } catch { return []; }
   };
-  const [sanc, ted, lei, subs] = await Promise.all([
+  const [sanc, ted, lei, subs, media, inter, cert, eleito] = await Promise.all([
     safe(sql`SELECT entity_id, entity_name, nif, sanction_id, sanction_name, topics, countries, datasets, sanction_url, sim::float AS sim, exposure::float AS exposure FROM mv_lead_sanction WHERE entity_id = ${entityId}`, mapSancao),
     safe(sql`SELECT entity_id, entity_name, nif, ted_notices, ted_value::float AS ted_value, supplier_sample, sim::float AS sim, exposure::float AS exposure FROM mv_lead_ted WHERE entity_id = ${entityId}`, mapTed),
     safe(sql`SELECT entity_id, entity_name, nif, lei, legal_name, legal_form, lei_status, exposure::float AS exposure FROM mv_lead_lei WHERE entity_id = ${entityId}`, mapLei),
     safe(sql`SELECT entity_id, entity_name, nif, grant_count, subsidy_approved::float AS subsidy_approved, subsidy_paid::float AS subsidy_paid, programmes, exposure::float AS exposure FROM mv_lead_subsidio WHERE entity_id = ${entityId}`, mapSubsidio),
+    safe(sql`SELECT entity_id, entity_name, nif, media_count, media_outlets, roles, sim::float AS sim, exposure::float AS exposure, num_contracts FROM mv_lead_media WHERE entity_id = ${entityId}`, mapMedia),
+    safe(sql`SELECT entity_id, entity_name, nif, deputy_count, deputies, categories, is_public_org, sim::float AS sim, exposure::float AS exposure, num_contracts FROM mv_lead_interesses WHERE entity_id = ${entityId}`, mapInteresses),
+    safe(sql`SELECT entity_id, entity_name, nif, certifier, cert_status, areas, cert_count, exposure::float AS exposure, num_contracts FROM mv_lead_certificada WHERE entity_id = ${entityId}`, mapCertificada),
+    safe(sql`SELECT entity_id, entity_name, nif, official_count, sim::float AS sim, matched_names, offices, municipalities, parties, exposure::float AS exposure, num_contracts FROM mv_lead_eleito WHERE entity_id = ${entityId}`, mapEleito),
   ]);
-  let all = [...sanc, ...ted, ...lei, ...subs];
+  let all = [...sanc, ...ted, ...lei, ...subs, ...media, ...inter, ...cert, ...eleito];
   const verdicts = await getLeadVerdicts(all.map((l) => l.id));
   all = all.map((l) => applyVerdict(l, verdicts.get(l.id)));
   return all.sort((a, b) => b.score - a.score);
@@ -187,7 +298,10 @@ export async function leadsForEntity(entityId: string): Promise<Lead[]> {
 /** Todos os leads, ordenados por score desc (após veredictos do juiz-IA).
  * Tolerante: MV/tabela em falta não derruba as restantes. */
 export async function getLeads(): Promise<Lead[]> {
-  const results = await Promise.allSettled([leadsSancoes(), leadsTed(), leadsLei(), leadsSubsidio()]);
+  const results = await Promise.allSettled([
+    leadsSancoes(), leadsTed(), leadsLei(), leadsSubsidio(),
+    leadsMedia(), leadsInteresses(), leadsCertificada(), leadsEleito(),
+  ]);
   let all: Lead[] = [];
   for (const r of results) if (r.status === "fulfilled") all.push(...r.value);
   const verdicts = await getLeadVerdicts(all.map((l) => l.id));
@@ -214,6 +328,10 @@ export async function getLeadsSummary(): Promise<{ kind: LeadKind; count: number
     q("ted", "mv_lead_ted", "ted_value"),
     q("lei", "mv_lead_lei", "exposure"),
     q("subsidio", "mv_lead_subsidio", "subsidy_paid", "WHERE exposure > 0"),
+    q("media", "mv_lead_media", "exposure"),
+    q("interesses", "mv_lead_interesses", "exposure"),
+    q("certificada", "mv_lead_certificada", "exposure", "WHERE exposure > 0"),
+    q("eleito", "mv_lead_eleito", "exposure"),
   ]);
   return out.sort((a, b) => b.count - a.count);
 }

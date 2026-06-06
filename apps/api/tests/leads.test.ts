@@ -10,7 +10,8 @@ import { getLeads, getLeadsSummary, leadsForEntity } from "../src/analysis/leads
 import { upsertLeiEntities } from "../src/repo/lei-entities";
 import { upsertSanctionsPep } from "../src/repo/sanctions-pep";
 import { upsertTedNotices } from "../src/repo/ted";
-import { resetEntities, resetLeiEntities, resetSanctionsPep, resetTedNotices, resetEuGrants } from "./helpers/db";
+import { resetEntities, resetLeiEntities, resetSanctionsPep, resetTedNotices, resetEuGrants,
+  resetMediaOwnership, resetMpInterests, resetCertifiedEntities, resetElectedOfficials } from "./helpers/db";
 
 const NIF = "500900900";
 
@@ -51,6 +52,27 @@ describe("leads de cruzamento", () => {
     await resetSanctionsPep();
     await resetTedNotices();
     await resetEuGrants();
+    await resetMediaOwnership();
+    await resetMpInterests();
+    await resetCertifiedEntities();
+    await resetElectedOfficials();
+  });
+
+  test("novos cruzamentos: media/interesses/certificada/eleito na ficha da entidade", async () => {
+    const NM = "MARIA SILVA TESTE EXEMPLO";
+    await sql`INSERT INTO entities (id, nif, name, num_contracts, as_contractor_value, source, raw)
+      VALUES ('ENTX', '599888777', ${NM}, 5, 100000, 'test', ${sql.json({})})`;
+    await sql`INSERT INTO media_ownership (id, media_outlet, owner_name, role, raw)
+      VALUES ('M1', 'Jornal Teste', ${NM}, 'operador', ${sql.json({})})`;
+    await sql`INSERT INTO mp_interests (id, deputy_name, category, entity_name, raw)
+      VALUES ('I1', 'Deputado Y', 'participacao-social', ${NM}, ${sql.json({})})`;
+    await sql`INSERT INTO certified_entities (id, nif, name, certifier, status, areas, raw)
+      VALUES ('C1', '599888777', ${NM}, 'DGERT', 'ativa', ${sql.array(["Formação"])}, ${sql.json({})})`;
+    await sql`INSERT INTO elected_officials (id, person_name, office, municipality, party, raw)
+      VALUES ('E1', ${NM}, 'presidente_junta_freguesia', 'Lisboa', 'PS', ${sql.json({})})`;
+    await refreshLeadMatViews();
+    const kinds = (await leadsForEntity("ENTX")).map((l) => l.kind).sort();
+    expect(kinds).toEqual(["certificada", "eleito", "interesses", "media"]);
   });
 
   test("subsidio: entidade com subsídio + contrato gera lead", async () => {

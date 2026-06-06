@@ -63,7 +63,8 @@ export interface Signal {
   contractIds?: string[]; // omitido nas listas; carregado on-demand via /signals/contracts
 }
 
-export type LeadKind = "sancao" | "ted" | "lei" | "subsidio";
+export type LeadKind =
+  | "sancao" | "ted" | "lei" | "subsidio" | "media" | "interesses" | "certificada" | "eleito";
 export interface Lead {
   id: string;
   kind: LeadKind;
