@@ -79,6 +79,9 @@ export interface Lead {
   exposure: number;
   detail: string;
   url: string | null;
+  verdict?: "provavel" | "coincidencia" | "incerto" | null;
+  confidence?: number | null;
+  reasoning?: string | null;
 }
 export interface LeadSummary { kind: LeadKind; count: number; exposure: number; }
 
