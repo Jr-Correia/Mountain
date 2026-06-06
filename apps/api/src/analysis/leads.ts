@@ -46,6 +46,45 @@ const eur0 = (v: number) =>
 
 const MAX_PER_KIND = 500;
 
+// ── Mappers puros (linha da MV → Lead) ───────────────────────────────────────
+function mapSancao(r: any): Lead {
+  const sim = Number(r.sim);
+  const score = Math.round(75 + ((sim - 0.82) / 0.18) * 15 + expoBoost(r.exposure) * 0.5);
+  const datasets = (r.datasets ?? []).slice(0, 3).join(", ");
+  const countries = (r.countries ?? []).map((c: string) => c.toUpperCase()).join("/");
+  return {
+    id: `sancao:${r.entity_id}:${r.sanction_id}`, kind: "sancao", severity: sev(score), score: Math.min(100, score),
+    title: "Adjudicatário cruza com lista de sanções", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: r.sanction_name, source: "OpenSanctions", similarity: sim, exposure: r.exposure ?? 0,
+    detail: `casa com entidade sancionada "${r.sanction_name}"` + (countries ? ` (${countries})` : "") +
+      (datasets ? ` — fontes: ${datasets}` : "") + ` · semelhança ${(sim * 100).toFixed(0)}%`,
+    url: r.sanction_url ?? null,
+  };
+}
+function mapTed(r: any): Lead {
+  const supplier: string | null = r.supplier_sample ?? null;
+  const score = Math.round(40 + Number(r.sim) * 15 + expoBoost(Number(r.ted_value)));
+  return {
+    id: `ted:${r.entity_id}`, kind: "ted", severity: sev(score), score: Math.min(100, score),
+    title: "Adjudicatário nacional também ganha no TED (UE)", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: supplier ?? `${r.ted_notices} notices TED`, source: "TED", similarity: Number(r.sim), exposure: r.exposure ?? 0,
+    detail: (supplier ? `ganha no TED como "${supplier}" — ` : "") +
+      `${r.ted_notices} adjudicações UE, ${eur0(Number(r.ted_value))} no total — também no BASE.gov nacional`,
+    url: null,
+  };
+}
+function mapLei(r: any): Lead {
+  const score = Math.round(25 + expoBoost(r.exposure));
+  return {
+    id: `lei:${r.entity_id}`, kind: "lei", severity: sev(score), score: Math.min(100, score),
+    title: "Entidade nacional com LEI global (GLEIF)", entityId: r.entity_id, entityName: r.entity_name, nif: r.nif ?? null,
+    matched: r.lei, source: "GLEIF", similarity: null, exposure: r.exposure ?? 0,
+    detail: `LEI ${r.lei}` + (r.legal_form ? ` · forma ${r.legal_form}` : "") +
+      (r.lei_status ? ` · ${r.lei_status}` : "") + " — base para propriedade transfronteiriça",
+    url: r.lei ? `https://search.gleif.org/#/record/${r.lei}` : null,
+  };
+}
+
 /** Sancionados ↔ contratantes nacionais (red flag forte). */
 export async function leadsSancoes(limit = MAX_PER_KIND): Promise<Lead[]> {
   const rows = (await sql`
@@ -54,61 +93,18 @@ export async function leadsSancoes(limit = MAX_PER_KIND): Promise<Lead[]> {
     FROM mv_lead_sanction
     ORDER BY sim DESC, exposure DESC NULLS LAST
     LIMIT ${limit}`) as any[];
-  return rows.map((r) => {
-    const sim = Number(r.sim);
-    const score = Math.round(75 + ((sim - 0.82) / 0.18) * 15 + expoBoost(r.exposure) * 0.5);
-    const datasets = (r.datasets ?? []).slice(0, 3).join(", ");
-    const countries = (r.countries ?? []).map((c: string) => c.toUpperCase()).join("/");
-    return {
-      id: `sancao:${r.entity_id}:${r.sanction_id}`,
-      kind: "sancao" as const,
-      severity: sev(score),
-      score: Math.min(100, score),
-      title: "Adjudicatário cruza com lista de sanções",
-      entityId: r.entity_id,
-      entityName: r.entity_name,
-      nif: r.nif ?? null,
-      matched: r.sanction_name,
-      source: "OpenSanctions",
-      similarity: sim,
-      exposure: r.exposure ?? 0,
-      detail:
-        `casa com entidade sancionada "${r.sanction_name}"` +
-        (countries ? ` (${countries})` : "") +
-        (datasets ? ` — fontes: ${datasets}` : "") +
-        ` · semelhança ${(sim * 100).toFixed(0)}%`,
-      url: r.sanction_url ?? null,
-    };
-  });
+  return rows.map(mapSancao);
 }
 
 /** Adjudicatários nacionais que também ganham procurement UE (TED). */
 export async function leadsTed(limit = MAX_PER_KIND): Promise<Lead[]> {
   const rows = (await sql`
     SELECT entity_id, entity_name, nif, ted_notices, ted_value::float AS ted_value,
-           sim::float AS sim, exposure::float AS exposure
+           supplier_sample, sim::float AS sim, exposure::float AS exposure
     FROM mv_lead_ted
     ORDER BY ted_value DESC NULLS LAST
     LIMIT ${limit}`) as any[];
-  return rows.map((r) => {
-    const score = Math.round(40 + Number(r.sim) * 15 + expoBoost(Number(r.ted_value)));
-    return {
-      id: `ted:${r.entity_id}`,
-      kind: "ted" as const,
-      severity: sev(score),
-      score: Math.min(100, score),
-      title: "Adjudicatário nacional também ganha no TED (UE)",
-      entityId: r.entity_id,
-      entityName: r.entity_name,
-      nif: r.nif ?? null,
-      matched: `${r.ted_notices} notices TED`,
-      source: "TED",
-      similarity: Number(r.sim),
-      exposure: r.exposure ?? 0,
-      detail: `${r.ted_notices} adjudicações UE no TED, ${eur0(Number(r.ted_value))} no total — também presente no BASE.gov nacional`,
-      url: null,
-    };
-  });
+  return rows.map(mapTed);
 }
 
 /** Entidades nacionais com LEI global (NIF↔LEI exato) — enriquecimento. */
@@ -118,42 +114,38 @@ export async function leadsLei(limit = MAX_PER_KIND): Promise<Lead[]> {
     FROM mv_lead_lei
     ORDER BY exposure DESC NULLS LAST
     LIMIT ${limit}`) as any[];
-  return rows.map((r) => {
-    const score = Math.round(25 + expoBoost(r.exposure));
-    return {
-      id: `lei:${r.entity_id}`,
-      kind: "lei" as const,
-      severity: sev(score),
-      score: Math.min(100, score),
-      title: "Entidade nacional com LEI global (GLEIF)",
-      entityId: r.entity_id,
-      entityName: r.entity_name,
-      nif: r.nif ?? null,
-      matched: r.lei,
-      source: "GLEIF",
-      similarity: null,
-      exposure: r.exposure ?? 0,
-      detail:
-        `LEI ${r.lei}` +
-        (r.legal_form ? ` · forma ${r.legal_form}` : "") +
-        (r.lei_status ? ` · ${r.lei_status}` : "") +
-        " — base para propriedade transfronteiriça",
-      url: r.lei ? `https://search.gleif.org/#/record/${r.lei}` : null,
-    };
-  });
+  return rows.map(mapLei);
 }
 
 /**
  * Aplica os veredictos do juiz-IA a um lead: anexa verdict/confidence/reasoning
- * e RE-PRIORIZA — uma "coincidencia" afunda (severity baixo), um "provavel" sobe
- * (severity alto). Sem veredicto, o lead fica inalterado.
+ * e RE-PRIORIZA. 'coincidencia' afunda sempre (severity baixo). 'provavel' só
+ * sobe a severity ALTO nas SANÇÕES (red flag confirmada); em ted/lei confirma a
+ * identidade mas mantém o score (não é, por si, um risco de severidade).
  */
 function applyVerdict(l: Lead, v?: { verdict: Lead["verdict"]; confidence: number; reasoning: string | null }): Lead {
   if (!v) return l;
   let { score, severity } = l;
   if (v.verdict === "coincidencia") { score = Math.round(score * 0.35); severity = "baixo"; }
-  else if (v.verdict === "provavel") { score = Math.min(100, Math.max(score, 88)); severity = "alto"; }
+  else if (v.verdict === "provavel" && l.kind === "sancao") { score = Math.min(100, Math.max(score, 88)); severity = "alto"; }
   return { ...l, score, severity, verdict: v.verdict, confidence: v.confidence, reasoning: v.reasoning };
+}
+
+/** Leads de UMA entidade (para a ficha /entidades/:id). Consulta as MVs por
+ * entity_id (indexado) e aplica os veredictos. Tolerante a MV em falta. */
+export async function leadsForEntity(entityId: string): Promise<Lead[]> {
+  const safe = async (q: Promise<any>, map: (r: any) => Lead): Promise<Lead[]> => {
+    try { return ((await q) as any[]).map(map); } catch { return []; }
+  };
+  const [sanc, ted, lei] = await Promise.all([
+    safe(sql`SELECT entity_id, entity_name, nif, sanction_id, sanction_name, topics, countries, datasets, sanction_url, sim::float AS sim, exposure::float AS exposure FROM mv_lead_sanction WHERE entity_id = ${entityId}`, mapSancao),
+    safe(sql`SELECT entity_id, entity_name, nif, ted_notices, ted_value::float AS ted_value, supplier_sample, sim::float AS sim, exposure::float AS exposure FROM mv_lead_ted WHERE entity_id = ${entityId}`, mapTed),
+    safe(sql`SELECT entity_id, entity_name, nif, lei, legal_name, legal_form, lei_status, exposure::float AS exposure FROM mv_lead_lei WHERE entity_id = ${entityId}`, mapLei),
+  ]);
+  let all = [...sanc, ...ted, ...lei];
+  const verdicts = await getLeadVerdicts(all.map((l) => l.id));
+  all = all.map((l) => applyVerdict(l, verdicts.get(l.id)));
+  return all.sort((a, b) => b.score - a.score);
 }
 
 /** Todos os leads, ordenados por score desc (após veredictos do juiz-IA).

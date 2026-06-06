@@ -5,9 +5,17 @@ import { SevChip } from "../components/system/rows";
 import { Timeline } from "../components/system/Timeline";
 import { NetworkGraph } from "../components/viz/NetworkGraph";
 import { egoToExploreGraph, bucketByYear, type EgoExploreGraph } from "../components/viz/ego";
-import { getEntityContracts, getEntitySignals, getNetworkEgo } from "../api";
+import { getEntityContracts, getEntitySignals, getNetworkEgo, getEntityLeads } from "../api";
 import { eur, num, dateLabel, entityLabel, signalTypeLabel } from "../format";
-import type { Entity, Contract, Signal } from "../types";
+import type { Entity, Contract, Signal, Lead, LeadKind } from "../types";
+
+const LEAD_KIND_LABEL: Record<LeadKind, string> = { sancao: "SANÇÃO", ted: "TED / UE", lei: "LEI" };
+const LEAD_KIND_CHIP: Record<LeadKind, string> = { sancao: "hostile", ted: "watch", lei: "neutral" };
+const LEAD_VERDICT: Record<string, { label: string; chip: string }> = {
+  provavel: { label: "PROVÁVEL", chip: "hostile" },
+  coincidencia: { label: "COINCIDÊNCIA", chip: "neutral" },
+  incerto: { label: "INCERTO", chip: "watch" },
+};
 
 const nifOf = (s: string) => String(s).match(/\b(\d{9})\b/)?.[1] ?? null;
 const sevOf = (s: string): "alto" | "medio" | "baixo" => (s === "alto" || s === "medio" ? s : "baixo");
@@ -18,6 +26,7 @@ export function EntityDetailPage() {
   const [entity, setEntity] = useState<Entity | null>(null);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
   const [ego, setEgo] = useState<EgoExploreGraph | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -25,7 +34,8 @@ export function EntityDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true); setNotFound(false); setEgo(null); setYearFilter(null);
+    setLoading(true); setNotFound(false); setEgo(null); setYearFilter(null); setLeads([]);
+    getEntityLeads(id).then(setLeads).catch(() => {});
     getEntityContracts(id)
       .then((r) => {
         if (!r || (r as any).error || !r.entity) { setNotFound(true); return; }
@@ -94,6 +104,27 @@ export function EntityDetailPage() {
         <Kpi k="€ adjudicatário" v={entity?.asContractorValue ? eur(entity.asContractorValue) : "—"} />
         <Kpi k="€ adjudicante" v={entity?.asAuthorityValue ? eur(entity.asAuthorityValue) : "—"} />
       </div>
+
+      {leads.length > 0 && (
+        <Panel title={`Leads de cruzamento internacional · ${leads.length}`} bodyStyle={{ padding: 0 }} style={{ marginBottom: 12 }}>
+          <table className="dt">
+            <thead><tr><th>TIPO</th><th>JUÍZO IA</th><th>CRUZA COM</th><th>FONTE</th></tr></thead>
+            <tbody>
+              {leads.map((l) => (
+                <tr key={l.id} title={l.reasoning ?? undefined} style={{ opacity: l.verdict === "coincidencia" ? 0.5 : 1 }}>
+                  <td><span className={`chip ${LEAD_KIND_CHIP[l.kind]}`}>{LEAD_KIND_LABEL[l.kind]}</span></td>
+                  <td>{l.verdict
+                    ? <span className={`chip ${LEAD_VERDICT[l.verdict]?.chip ?? "neutral"}`}>{LEAD_VERDICT[l.verdict]?.label ?? l.verdict}{l.confidence != null ? ` ${Math.round(l.confidence * 100)}%` : ""}</span>
+                    : <span className="muted" style={{ fontSize: 10 }}>—</span>}</td>
+                  <td className="muted" style={{ maxWidth: 440, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.detail}</td>
+                  <td className="m muted">{l.source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mono" style={{ fontSize: 9.5, color: "var(--ink-4)", padding: "6px 10px" }}>Cruzamentos com listas internacionais (sanções/TED/LEI) — pistas, não veredictos; confirma o contexto.</p>
+        </Panel>
+      )}
 
       <div className="grid col-23" style={{ marginBottom: 12 }}>
         <Panel title={`Sinais de risco · ${signals.length}`} bodyStyle={{ padding: 12 }}>

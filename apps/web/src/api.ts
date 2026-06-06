@@ -78,6 +78,9 @@ export async function getLeads(): Promise<Lead[]> {
 export async function getLeadsSummary(): Promise<LeadSummary[]> {
   return asJson<LeadSummary[]>(await fetch(`${BASE}/leads/summary`), "leads/summary");
 }
+export async function getEntityLeads(id: string): Promise<Lead[]> {
+  return asJson<Lead[]>(await fetch(`${BASE}/leads/entity/${encodeURIComponent(id)}`), "leads/entity");
+}
 export async function getSignalSummary(): Promise<{ type: string; count: number; totalValue: number }[]> {
   const r = await fetch(`${BASE}/signals/summary`);
   return r.json();
@@ -228,9 +231,9 @@ export interface AskJobResponse {
 }
 export interface AskCapability { id: string; description: string; examples: string[]; }
 
-export async function askQuestion(question: string): Promise<AskJobResponse> {
+export async function askQuestion(question: string, noCache = false): Promise<AskJobResponse> {
   const r = await fetch(`${BASE}/ask`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }),
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, noCache }),
   });
   return asJson(r, "Perguntar");
 }
