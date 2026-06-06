@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "name": "openaq-api",
+    "website": "/",
+    "page": 1,
+    "limit": 100,
+    "found": 2
+  },
+  "results": [
+    {
+      "id": 2161,
+      "name": "Entrecampos",
+      "locality": "Lisboa",
+      "timezone": "Europe/Lisbon",
+      "country": { "id": 116, "code": "PT", "name": "Portugal" },
+      "owner": { "id": 4, "name": "Unknown Governmental Organization" },
+      "provider": { "id": 119, "name": "EEA Portugal" },
+      "isMobile": false,
+      "isMonitor": true,
+      "instruments": [{ "id": 2, "name": "Government Monitor" }],
+      "sensors": [
+        { "id": 3920, "name": "pm25 µg/m³", "parameter": { "id": 2, "name": "pm25", "units": "µg/m³", "displayName": "PM2.5" } },
+        { "id": 3921, "name": "pm10 µg/m³", "parameter": { "id": 1, "name": "pm10", "units": "µg/m³", "displayName": "PM10" } },
+        { "id": 3922, "name": "no2 µg/m³", "parameter": { "id": 7, "name": "no2", "units": "µg/m³", "displayName": "NO2" } },
+        { "id": 3923, "name": "o3 µg/m³", "parameter": { "id": 10, "name": "o3", "units": "µg/m³", "displayName": "O3" } }
+      ],
+      "coordinates": { "latitude": 38.748703, "longitude": -9.149133 },
+      "licenses": [{ "id": 33, "name": "CC BY 4.0", "attributions": [{ "name": "EEA", "url": null }] }],
+      "bounds": [-9.149133, 38.748703, -9.149133, 38.748703],
+      "distance": null,
+      "datetimeFirst": { "utc": "2016-11-15T00:00:00Z", "local": "2016-11-15T00:00:00+00:00" },
+      "datetimeLast": { "utc": "2026-06-04T00:00:00Z", "local": "2026-06-04T01:00:00+01:00" }
+    },
+    {
+      "id": 2178,
+      "name": "Ermesinde",
+      "locality": "Valongo",
+      "timezone": "Europe/Lisbon",
+      "country": { "id": 116, "code": "PT", "name": "Portugal" },
+      "owner": { "id": 4, "name": "Unknown Governmental Organization" },
+      "provider": { "id": 119, "name": "EEA Portugal" },
+      "isMobile": false,
+      "isMonitor": true,
+      "instruments": [{ "id": 2, "name": "Government Monitor" }],
+      "sensors": [
+        { "id": 4055, "name": "pm10 µg/m³", "parameter": { "id": 1, "name": "pm10", "units": "µg/m³", "displayName": "PM10" } },
+        { "id": 4056, "name": "no2 µg/m³", "parameter": { "id": 7, "name": "no2", "units": "µg/m³", "displayName": "NO2" } },
+        { "id": 4057, "name": "co µg/m³", "parameter": { "id": 8, "name": "co", "units": "µg/m³", "displayName": "CO" } }
+      ],
+      "coordinates": { "latitude": 41.21806, "longitude": -8.55389 },
+      "licenses": [{ "id": 33, "name": "CC BY 4.0", "attributions": [{ "name": "EEA", "url": null }] }],
+      "bounds": [-8.55389, 41.21806, -8.55389, 41.21806],
+      "distance": null,
+      "datetimeFirst": { "utc": "2005-01-01T00:00:00Z", "local": "2005-01-01T00:00:00+00:00" },
+      "datetimeLast": { "utc": "2026-06-04T00:00:00Z", "local": "2026-06-04T01:00:00+01:00" }
+    }
+  ]
+}

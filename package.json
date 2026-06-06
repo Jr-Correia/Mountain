@@ -36,6 +36,7 @@
     "ingest:financiamento": "bun run apps/api/src/ingest-financiamento.ts",
     "ingest:prociv": "bun run apps/api/src/ingest-prociv.ts",
     "ingest:snirh": "bun run apps/api/src/ingest-snirh.ts",
+    "ingest:openaq": "bun run apps/api/src/ingest-openaq.ts",
     "ingest:icnf": "bun run apps/api/src/ingest-icnf.ts",
     "ingest:infra-pt": "bun run apps/api/src/ingest-infra-pt.ts",
     "ingest:jurisprudence": "bun run apps/api/scripts/ingest-jurisprudence.ts",
