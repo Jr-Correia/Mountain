@@ -63,6 +63,25 @@ export interface Signal {
   contractIds?: string[]; // omitido nas listas; carregado on-demand via /signals/contracts
 }
 
+export type LeadKind = "sancao" | "ted" | "lei";
+export interface Lead {
+  id: string;
+  kind: LeadKind;
+  severity: Severity;
+  score: number;
+  title: string;
+  entityId: string;
+  entityName: string;
+  nif: string | null;
+  matched: string;
+  source: string; // OpenSanctions | TED | GLEIF
+  similarity: number | null;
+  exposure: number;
+  detail: string;
+  url: string | null;
+}
+export interface LeadSummary { kind: LeadKind; count: number; exposure: number; }
+
 export interface GraphNode {
   id: string;
   label: string;
