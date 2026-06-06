@@ -1,9 +1,30 @@
+import { useEffect, useRef, useState } from "react";
 import type { AskResult } from "../api";
 import { Panel } from "./system/Panel";
 import { VizRenderer } from "./VizRenderer";
 import { SourceList } from "./SourceList";
 
+/** Valida uma mensagem de resize vinda do iframe e devolve a altura clampada, ou null. SEGURANÇA. */
+export function resizeHeightFromMessage(e: MessageEvent, iframeWindow: Window | null | undefined): number | null {
+  if (!iframeWindow || e.source !== iframeWindow) return null;        // só ESTE iframe
+  if (!e.data || (e.data as any).type !== "mtn-resize") return null;
+  const h = Number((e.data as any).height);
+  if (!Number.isFinite(h)) return null;
+  return Math.min(2000, Math.max(120, Math.ceil(h) + 8));              // clampa 120..2000
+}
+
 export function AnswerPanel({ result, onAsk }: { result: AskResult; onAsk?: (q: string) => void }) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [frameH, setFrameH] = useState(320);
+  useEffect(() => {
+    function onMsg(e: MessageEvent) {
+      const h = resizeHeightFromMessage(e, iframeRef.current?.contentWindow);
+      if (h !== null) setFrameH(h);
+    }
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+
   const sqlSource = result.sources?.find((s) => s.kind === "query");
   const suggestions = result.suggestions ?? [];
 
@@ -28,10 +49,11 @@ export function AnswerPanel({ result, onAsk }: { result: AskResult; onAsk?: (q: 
       <p style={{ fontSize: 14, lineHeight: 1.6, color: "var(--ink)" }}>{result.narrative}</p>
       {result.presentation?.html ? (
         <iframe
+          ref={iframeRef}
           title="Apresentação gerada"
           sandbox="allow-scripts"
           srcDoc={result.presentation.html}
-          style={{ width: "100%", height: 320, border: "1px solid var(--ink-7, #1b2333)", borderRadius: 6, marginTop: 12, background: "#0b0f17" }}
+          style={{ width: "100%", height: frameH, border: "1px solid var(--ink-7, #1b2333)", borderRadius: 6, marginTop: 12, background: "#0b0f17" }}
         />
       ) : null}
       <div style={{ marginTop: 14 }}><VizRenderer viz={result.viz} /></div>
