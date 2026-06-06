@@ -61,6 +61,24 @@ describe("buildGleifUrl", () => {
   test("normaliza o país para maiúsculas", () => {
     expect(buildGleifUrl("pt", 1, 100)).toContain("country%5D=PT");
   });
+  test("adiciona filtros extra (partição) ANDed ao país", () => {
+    const url = buildGleifUrl("PT", 1, 100, { "registration.status": "ISSUED" });
+    expect(url).toContain("filter%5Bentity.legalAddress.country%5D=PT");
+    expect(url).toContain("filter%5Bregistration.status%5D=ISSUED");
+  });
+  test("suporta sub-split por dois filtros (status + category)", () => {
+    const url = buildGleifUrl("PT", 1, 100, {
+      "registration.status": "ISSUED",
+      "entity.category": "GENERAL",
+    });
+    expect(url).toContain("filter%5Bregistration.status%5D=ISSUED");
+    expect(url).toContain("filter%5Bentity.category%5D=GENERAL");
+  });
+  test("sem filtros extra mantém o URL legado (compat)", () => {
+    const url = buildGleifUrl("PT", 3, 100);
+    expect(url).not.toContain("registration.status");
+    expect(url).toContain("page%5Bnumber%5D=3");
+  });
 });
 
 describe("ingestGleif — páginas injetadas (sem rede)", () => {

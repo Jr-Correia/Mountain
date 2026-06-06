@@ -5,9 +5,10 @@
 // refletir novos cruzamentos registration_id↔entities.nif / legal_name↔name.
 //
 // Uso:
-//   bun run ingest:gleif                        # PT, teto de páginas (default 200)
+//   bun run ingest:gleif                        # PT, particionado (recupera TODOS os LEIs, >10k)
 //   GLEIF_COUNTRY=ES bun run ingest:gleif       # outro país (ISO2)
-//   GLEIF_MAX_PAGES=3 bun run ingest:gleif      # limita o nº de páginas (smoke test)
+//   GLEIF_MAX_PAGES=3 bun run ingest:gleif      # limita páginas POR PARTIÇÃO (smoke test)
+//   GLEIF_PARTITION=0 bun run ingest:gleif      # single-pass legado (limitado a 10k pela API)
 
 import { sql } from "./db/client";
 import { withLock, cacheInvalidateAll } from "./cache";
@@ -16,11 +17,13 @@ import { ingestGleif } from "./sources/gleif/connector";
 export async function runGleifIngest() {
   const country = process.env.GLEIF_COUNTRY || undefined;
   const maxPages = process.env.GLEIF_MAX_PAGES ? Number(process.env.GLEIF_MAX_PAGES) : undefined;
+  // Particionado por defeito (contorna o teto de 10k da API). GLEIF_PARTITION=0 → single-pass.
+  const partition = process.env.GLEIF_PARTITION !== "0";
 
   const result = await withLock("ingest:gleif", 3600, async () => {
     const [run] = await sql`INSERT INTO ingestion_runs (source) VALUES ('gleif') RETURNING id`;
     try {
-      const { entities, skipped, pages, total } = await ingestGleif({ country, maxPages });
+      const { entities, skipped, pages, total } = await ingestGleif({ country, maxPages, partition });
       await sql`
         UPDATE ingestion_runs
         SET finished_at = now(), records_seen = ${entities + skipped},
