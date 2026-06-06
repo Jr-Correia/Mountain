@@ -1,5 +1,7 @@
 import { test, expect, beforeEach } from "bun:test";
 import { resetAskJobs } from "./helpers/db";
+import { sql } from "../src/db/client";
+import { normalizeQuestion } from "../src/ask/normalize";
 import { app } from "../src/app";
 
 const post = (question: string) =>
@@ -29,4 +31,19 @@ test("GET /ask/capabilities lista as capacidades (inclui a política)", async ()
 
 test("GET /ask/:id inexistente devolve 404", async () => {
   expect((await app.request("/ask/nao-existe")).status).toBe(404);
+});
+
+test("noCache=true ignora a cache e cria novo job", async () => {
+  const norm = normalizeQuestion("pergunta de cache");
+  await sql`INSERT INTO ask_jobs (id, question, question_norm, status, result, created_at)
+            VALUES ('cached-1','pergunta de cache',${norm},'done', ${sql.json({ ok: true } as any)}, now())`;
+  const res = await app.request("/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question: "pergunta de cache", noCache: true }),
+  });
+  const body = await res.json();
+  expect(body.cached).toBe(false);
+  expect(body.status).toBe("pending");
+  expect(body.jobId).not.toBe("cached-1");
 });
