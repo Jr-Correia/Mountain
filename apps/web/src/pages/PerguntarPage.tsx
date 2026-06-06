@@ -23,10 +23,10 @@ export function PerguntarPage() {
     return () => clearInterval(id);
   }, [state]);
 
-  async function ask(question: string) {
+  async function ask(question: string, fresh = false) {
     setState("loading"); setResult(null); setErrMsg("");
     try {
-      const job = await askQuestion(question);
+      const job = await askQuestion(question, fresh);
       if (job.status === "done" && job.result) { setResult(job.result); setState("done"); return; }
       let tries = 0;
       const poll = async () => {
@@ -86,7 +86,12 @@ export function PerguntarPage() {
         <div style={{ marginTop: 16 }} className="panel"><div className="panel-b" style={{ padding: 14, fontSize: 13, color: "var(--hostile)" }}>Erro: {errMsg}</div></div>
       )}
 
-      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} onAsk={ask} /></div>}
+      {state === "done" && result && (
+        <div style={{ marginTop: 12 }}>
+          <AnswerPanel result={result} onAsk={ask} />
+          <button className="kbtn" style={{ marginTop: 10, padding: "6px 12px" }} onClick={() => ask(result.question, true)}>↻ Regenerar (ignora cache)</button>
+        </div>
+      )}
     </div></div>
   );
 }
