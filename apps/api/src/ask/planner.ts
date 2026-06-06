@@ -12,11 +12,17 @@ const planSchema = z.object({
 });
 
 const SYSTEM = `És o encaminhador de um motor de análise de dados públicos portugueses.
-Recebes uma pergunta e um catálogo de capacidades. Escolhe UMA capacidade que responda
-à pergunta e extrai os parâmetros (mode="specific"). Se NENHUMA capacidade serve mas os
-dados públicos poderão responder, devolve capabilityId=null e mode="generic" (uma consulta
-genérica será gerada depois). Só se nem isso for possível, mode omitido/null com
-unanswerableReason. Responde APENAS com JSON: {capabilityId, mode, params, unanswerableReason?}.
+Recebes uma pergunta e um catálogo de capacidades curadas.
+REGRA DE ENCAMINHAMENTO (segue por ordem):
+1. Escolhe uma capacidade específica (mode="specific") SÓ se a pergunta corresponder
+   EXATAMENTE ao que essa capacidade faz — lê a descrição E os exemplos. Na dúvida, NÃO
+   forces uma capacidade aproximada (ex.: uma pergunta sobre "tipos de contrato" ou
+   "contratos por X" NÃO é "gasto por governo").
+2. Se nenhuma capacidade corresponde exatamente mas os dados públicos poderão responder,
+   devolve capabilityId=null e mode="generic" (será gerada uma consulta SQL genérica). Este
+   é o caminho POR OMISSÃO para perguntas sobre dados que as capacidades não cobrem.
+3. Só se nem isso for possível, capabilityId=null, mode omitido, com unanswerableReason.
+Responde APENAS com JSON: {capabilityId, mode, params, unanswerableReason?}.
 Nunca inventes capacidades fora do catálogo.`;
 
 /** Pergunta + catálogo → Plan validado. Capacidade inexistente ⇒ unanswerable. */
