@@ -292,6 +292,30 @@ normalizar. **Quando se adiciona uma fonte, mapear as suas colunas a estas chave
 - A granularidade pública **estável** é a **bacia hidrográfica** (12), não a albufeira/concelho. O JOIN a `muni_crosswalk` é por **bacia → distritos dominantes** (1:N), não 1:1. Mapa indicativo (distritos predominantes por bacia, para cruzar com `muni_crosswalk.distrito`): DOURO→{Bragança, Vila Real, Viseu, Guarda, Porto}; TEJO→{Santarém, Lisboa, Portalegre, Castelo Branco}; GUADIANA→{Beja, Évora, Portalegre}; SADO→{Setúbal, Beja}; MONDEGO→{Coimbra, Viseu, Guarda}; AVE→{Braga, Porto}; CÁVADO/RIBEIRAS COSTEIRAS→{Braga, Viana do Castelo}; LIMA→{Viana do Castelo}; MIRA→{Beja}; ARADE + RIBEIRAS DO ALGARVE→{Faro}; RIBEIRAS DO OESTE→{Leiria, Lisboa, Santarém}.
 - **GAP honesto (limite da fonte):** os **níveis hidrométricos por estação de rio** e as séries **por albufeira individual** (com concelho) ficam atrás da UI interativa stateful "Dados de Base" (`_dadosbase/…/janela_verdados.php`), cujo export depende do estado de filtros guardado na `PHPSESSID` — **sem URL de export estável/parametrizável** (verificado ao vivo: pedidos diretos devolvem "sessão terminou"). A granularidade albufeira→concelho e os níveis de rio são fast-follow (requerem replay do fluxo de sessão ou um canal open-data alternativo).
 
+### `indicators` / `indicator_values` — OpenAQ (qualidade do ar, séries diárias por estação)
+
+- **Linhagem:** OpenAQ API **v3** → `GET /v3/locations?iso=PT` (estações PT + sensores) + `GET /v3/sensors/{id}/days` (série diária por sensor) → `sources/openaq/{parse,connector}` → `archiveRaw` (JSON cru) + upsert em `indicators` + `indicator_values`. Orquestrado por `ingest-openaq.ts` (lock `ingest:openaq`, `bun run ingest:openaq`). SEM migração nova — mapeia para o backbone `indicators`/`indicator_values`.
+- **VALOR (porquê esta fonte):** primeira série de **qualidade do ar** (poluentes PM2.5/PM10/NO₂/O₃/SO₂/CO) por **estação × dia**, com histórico multi-ano. Cruza poluição com "quem governava", indústria (CAE/atividade), tráfego e saúde (séries SNS/INE) por concelho.
+- **⚠️ Chave de API obrigatória (recon ao vivo 2026-06-06):** a v3 **exige** `X-API-Key`. Sem chave, **qualquer** endpoint `/v3` devolve `HTTP 401 {"message":"Unauthorized. A valid API key must be provided in the X-API-Key header."}` (confirmado ao vivo em `GET /v3/locations?iso=PT`). O conector lê `OPENAQ_KEY` (ou `OPENAQ_API_KEY`); **sem chave** a ingestão regista um run `done`/skipped e sai limpo (não rebenta). Registo gratuito em `https://explore.openaq.org/`.
+- **Fixtures (forma EXATA do contrato):** capturadas do **OpenAPI spec público** `https://api.openaq.org/openapi.json` (HTTP 200) — define `Location`, `SensorBase`, `ParameterBase`, `DailyData`, `Period`/`DatetimeObject`, `Coverage`. Ficheiros: `apps/api/tests/fixtures/openaq-locations-pt.json`, `openaq-sensor-3920-days.json`.
+- **Mapeamento (parser puro `parseLocations` + `mapSensorDays`, import-free):** `parseLocations` filtra os sensores de poluentes (`AIR_PARAMS`); `mapSensorDays` "despivota" a série diária de cada sensor → 1 `IndicatorValue` por dia. **1 indicador por parâmetro** (`openaq:air-quality-{param}`). `source="OpenAQ"`, `theme="ambiente"`, `unit="µg/m³"`, `geo_level="estação"`, `periodicity="diária"`.
+
+| `indicator.id` | code | nome | unit | geo_level | periodicity |
+|---|---|---|---|---|---|
+| `openaq:air-quality-pm25` | `air-quality-pm25` | Qualidade do ar — PM2.5 (média diária por estação) | µg/m³ | estação | diária |
+| `openaq:air-quality-pm10` | `air-quality-pm10` | Qualidade do ar — PM10 (média diária por estação) | µg/m³ | estação | diária |
+| `openaq:air-quality-no2` | `air-quality-no2` | Qualidade do ar — NO₂ (média diária por estação) | µg/m³ | estação | diária |
+| `openaq:air-quality-o3` | `air-quality-o3` | Qualidade do ar — O₃ (média diária por estação) | µg/m³ | estação | diária |
+| `openaq:air-quality-so2` / `…-co` | idem | SO₂ / CO (média diária por estação) | µg/m³ | estação | diária |
+
+- **`region_code` / `region`:** `region_code` = **id da estação** (Location.id, ex. `2161`); `region` = nome da estação (ex. `Entrecampos`). `category` = nome do parâmetro (`pm25`/`pm10`/`no2`/`o3`).
+- **`period` / `period_year`:** civil `YYYY-MM-DD` (data local do início do dia, `period.datetimeFrom.local`); série **diária**. `value` = média diária (`DailyData.value`); dia sem dados → `value=null` (period preservado).
+- **`dims` (jsonb):** `{ station, station_id, param, concelho, locality, units, param_display, lat, lng, coverage_pct, observed_count }` — preservação máxima (estação, coordenadas, cobertura do dia, parâmetro de apresentação).
+
+**Chaves de ligação (JOIN estação↔`muni_crosswalk`):**
+- Cada estação OpenAQ traz `locality` (≈ concelho/cidade, ex. `Lisboa`, `Valongo`). O conector resolve o concelho via `byMunicipio(locality)` de `repo/muni-crosswalk` (match exato case-insensitive → fallback por prefixo único) e guarda o resultado em `dims.concelho`; cai para `locality` quando não há match. Daí cruza com `indicator_values`/`events`/contratos por concelho/distrito.
+- **GAP honesto:** sem `OPENAQ_KEY` no ambiente/`.env.example` no momento da entrega, **a ingestão ao vivo não foi corrida** (401 esperado). Entregues: schema (backbone reutilizado), parser puro testado em fixture REAL (forma do OpenAPI spec) e conector que lê a chave de env — funciona end-to-end assim que `OPENAQ_KEY` for definida (validado: com chave dummy o fetch atinge `/v3/locations?iso=PT` e devolve 401, provando o wiring de URL + header).
+
 ### `eu_grants` — Beneficiários/Operações Fundos Europeus (PRR)
 
 - **Linhagem:** Estrutura de Missão PRR / dados.gov.pt → `sources/fundos-eu/connector` (`ingestFundosEu`) → `archiveRaw` + `upsertEuGrants` → tabela.
