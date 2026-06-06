@@ -41,6 +41,7 @@
     "ingest:infra-pt": "bun run apps/api/src/ingest-infra-pt.ts",
     "ingest:jurisprudence": "bun run apps/api/scripts/ingest-jurisprudence.ts",
     "leads:refresh": "bun run apps/api/src/refresh-leads.ts",
+    "leads:judge": "bun run apps/api/src/judge-leads.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",
