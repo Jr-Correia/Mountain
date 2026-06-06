@@ -30,11 +30,13 @@ export function PerguntarPage() {
       if (job.status === "done" && job.result) { setResult(job.result); setState("done"); return; }
       let tries = 0;
       const poll = async () => {
-        const j = await getAsk(job.jobId);
-        if (j.status === "done" && j.result) { setResult(j.result); setState("done"); }
-        else if (j.status === "failed") { setErrMsg(j.error ?? "falhou"); setState("error"); }
-        else if (++tries < 60) setTimeout(poll, 1000);
-        else { setErrMsg("demorou demasiado"); setState("error"); }
+        try {
+          const j = await getAsk(job.jobId);
+          if (j.status === "done" && j.result) { setResult(j.result); setState("done"); }
+          else if (j.status === "failed") { setErrMsg(j.error ?? "falhou"); setState("error"); }
+          else if (++tries < 60) setTimeout(poll, 1000);
+          else { setErrMsg("demorou demasiado"); setState("error"); }
+        } catch (e) { setErrMsg(String(e)); setState("error"); }
       };
       setTimeout(poll, 1000);
     } catch (e) { setErrMsg(String(e)); setState("error"); }
@@ -84,7 +86,7 @@ export function PerguntarPage() {
         <div style={{ marginTop: 16 }} className="panel"><div className="panel-b" style={{ padding: 14, fontSize: 13, color: "var(--hostile)" }}>Erro: {errMsg}</div></div>
       )}
 
-      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} /></div>}
+      {state === "done" && result && <div style={{ marginTop: 12 }}><AnswerPanel result={result} onAsk={ask} /></div>}
     </div></div>
   );
 }

@@ -3,8 +3,35 @@ services:
     image: postgres:16
     # /dev/shm default do Docker é 64MB — insuficiente para queries paralelas do
     # Postgres sobre milhões de contratos (erro 53100 "could not resize shared
-    # memory segment"). 1GB dá folga para hash aggregates e parallel workers.
-    shm_size: "1gb"
+    # memory segment"). 2GB dá folga para hash aggregates, parallel workers e o
+    # work_mem maior abaixo.
+    shm_size: "2gb"
+    # Tuning de memória: os defaults do Postgres (shared_buffers=128MB) numa base
+    # de ~10GB davam um buffer cache hit ratio de ~13% (quase tudo ia ao disco).
+    # Estes valores estão dimensionados para a VM de ~15.6GB do Docker Desktop e
+    # põem o working set (índices + heap quente) em RAM. random_page_cost=1.1 e
+    # effective_io_concurrency=200 assumem SSD. pg_stat_statements liga a medição
+    # contínua das queries mais lentas (ver migração 020).
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=4GB"
+      - "-c"
+      - "effective_cache_size=11GB"
+      - "-c"
+      - "work_mem=64MB"
+      - "-c"
+      - "maintenance_work_mem=1GB"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "max_parallel_workers_per_gather=4"
+      - "-c"
+      - "shared_preload_libraries=pg_stat_statements"
+      - "-c"
+      - "pg_stat_statements.track=all"
     environment:
       POSTGRES_USER: mountain
       POSTGRES_PASSWORD: mountain

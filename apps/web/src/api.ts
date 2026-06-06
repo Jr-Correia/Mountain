@@ -1,6 +1,19 @@
 import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross } from "./types";
 const BASE = "/api";
 
+/** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
+ *  Sem isto, uma API em baixo (o proxy do Vite devolve 500 sem corpo) aparece
+ *  como o críptico "Unexpected end of JSON input" do .json() nativo. */
+async function asJson<T>(r: Response, what: string): Promise<T> {
+  if (!r.ok) {
+    const detail = (await r.text().catch(() => "")).trim();
+    throw new Error(`${what}: API respondeu ${r.status}${detail ? ` — ${detail.slice(0, 200)}` : " (sem resposta — a API está a correr?)"}`);
+  }
+  const text = await r.text();
+  if (!text) throw new Error(`${what}: resposta vazia da API (a API está a correr?)`);
+  return JSON.parse(text) as T;
+}
+
 export async function searchContracts(params: Record<string, string>): Promise<SearchResult> {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
   const r = await fetch(`${BASE}/contracts?${qs}`);
@@ -200,6 +213,8 @@ export interface AskResult {
   question: string; narrative: string; capabilityId: string | null;
   summary: unknown; sources: AskSource[]; viz: AskViz; notes?: string[];
   unanswerable?: { reason: string };
+  suggestions?: string[];
+  presentation?: { html: string };
 }
 export interface AskJobResponse {
   jobId: string; status: "pending" | "running" | "done" | "failed";
@@ -211,13 +226,41 @@ export async function askQuestion(question: string): Promise<AskJobResponse> {
   const r = await fetch(`${BASE}/ask`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }),
   });
-  return r.json();
+  return asJson(r, "Perguntar");
 }
 export async function getAsk(jobId: string): Promise<AskJobResponse> {
   const r = await fetch(`${BASE}/ask/${jobId}`);
-  return r.json();
+  return asJson(r, "Estado da pergunta");
 }
 export async function getAskCapabilities(): Promise<AskCapability[]> {
   const r = await fetch(`${BASE}/ask/capabilities`);
+  return asJson(r, "Capacidades");
+}
+
+// ── Catálogo de dados (/catalogo) ───────────────────────────────────────────
+export interface CatalogTheme { theme: string; subthemes: number; indicators: number; ingested: number }
+export interface CatalogIndicator { varcd: string; title: string; subtheme: string; geoLevel: string | null; periodicity: string | null; lastPeriod: string | null; valueCount: number | null; ingested: boolean }
+export interface IndicatorDims { varcd: string; ingested: boolean; regions: number; periodRange: { from: string | null; to: string | null }; dimensions: string[]; categories: string[] }
+export interface DatasetColumn { name: string; type: string }
+export interface DatasetInfo { table: string; label: string; group: string; desc: string; joinKeys: string; rows: number; columns: DatasetColumn[] }
+
+export async function getCatalogThemes(): Promise<CatalogTheme[]> {
+  const r = await fetch(`${BASE}/catalog/themes`);
+  if (!r.ok) return [];
+  return r.json();
+}
+export async function getCatalogTheme(theme: string): Promise<CatalogIndicator[]> {
+  const r = await fetch(`${BASE}/catalog/theme/${encodeURIComponent(theme)}`);
+  if (!r.ok) return [];
+  return r.json();
+}
+export async function getIndicatorDims(varcd: string): Promise<IndicatorDims | null> {
+  const r = await fetch(`${BASE}/catalog/dims/${varcd}`);
+  if (!r.ok) return null;
+  return r.json();
+}
+export async function getDatasetCatalog(): Promise<{ groups: string[]; datasets: DatasetInfo[] }> {
+  const r = await fetch(`${BASE}/catalog/datasets`);
+  if (!r.ok) return { groups: [], datasets: [] };
   return r.json();
 }

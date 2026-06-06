@@ -1,0 +1,625 @@
+[
+  {
+    "RegistoInteressesV1": null,
+    "RegistoInteressesV2": null,
+    "RegistoInteressesV3": null,
+    "RegistoInteressesV5": {
+      "Categoria": "Deputado(a)",
+      "Exclusividade": {
+        "Exclusividade": true,
+        "Formulario": null,
+        "Id": 0
+      },
+      "FactoDeclaracao": {
+        "CargoFuncao": "Deputado à Assembleia da República",
+        "ChkDeclaracao": false,
+        "DataAlteracaoFuncao": null,
+        "DataCessacaoFuncao": "2022-03-29T00:00:00",
+        "DataInicioFuncao": "2022-03-29T00:00:00",
+        "Formulario": null,
+        "Id": 0
+      },
+      "GenApoios": [
+        {
+          "Apoio": "Senhas de presença enquanto autarca.",
+          "Data": "2021-10-16",
+          "Entidade": "Câmara Municipal de Penavoca",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "NaturezaArea": "Autarquia",
+          "NaturezaBeneficio": "Senhas de presença enquanto autarca."
+        }
+      ],
+      "GenCargosMaisTresAnos": [
+        {
+          "CargoFuncaoAtividade": "Presidente do Conselho de Administração da Águas de Coimbra, EM",
+          "DataInicio": "2013-11-03",
+          "DataTermo": "2015-10-22",
+          "Entidade": "Águas de Coimbra, EM",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Empresa Municipal",
+          "Remunerada": "0"
+        },
+        {
+          "CargoFuncaoAtividade": "Presidente da Assembleia Municipal de Penacova",
+          "DataInicio": "2009-10-01",
+          "DataTermo": "2013-10-01",
+          "Entidade": "Assembleia Municipal de Penacova",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Penacova",
+          "Natureza": "Autarquia",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Presidente da Assembleia Municipal de Penacova",
+          "DataInicio": "2013-10-01",
+          "DataTermo": "2017-10-01",
+          "Entidade": "Assembleia Municipal de Penacova",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Penacova",
+          "Natureza": "Autarquia",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro da Assembleia Intermunicipal do Baixo Mondego",
+          "DataInicio": "2009-10-01",
+          "DataTermo": "2013-10-01",
+          "Entidade": "Comunidade Intermunicipal do Baixo Mondego",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Assembleia Municipal",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro da Assembleia da Comunidade Intermunicipal da Região de Coimbra ",
+          "DataInicio": "2013-10-01",
+          "DataTermo": "2017-10-01",
+          "Entidade": "Comunidade Intermunicipal da Região de Coimbra",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Assembleia Municipal",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Inspetor da Segurança Social",
+          "DataInicio": "2011-01-01",
+          "DataTermo": "2015-10-22",
+          "Entidade": "Instituto da Segurança Social, IP",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Instituto público",
+          "Remunerada": "0"
+        }
+      ],
+      "GenCargosMenosTresAnos": [
+        {
+          "CargoFuncaoAtividade": "Deputado da Assembleia da República",
+          "DataInicio": "2015-10-23",
+          "DataTermo": "2019-10-26",
+          "Entidade": "Assembleia da República",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Órgão de Soberania",
+          "Remunerada": "0"
+        },
+        {
+          "CargoFuncaoAtividade": "Deputado da Assembleia da República",
+          "DataInicio": "2019-10-26",
+          "DataTermo": "2022-03-29",
+          "Entidade": "Assembleia da República",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Órgão de Soberania",
+          "Remunerada": "0"
+        },
+        {
+          "CargoFuncaoAtividade": "Presidente da Assembleia Municipal de Penacova",
+          "DataInicio": "2017-10-01",
+          "DataTermo": "2021-10-16",
+          "Entidade": "Assembleia Municipal de Penacova",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Penacova",
+          "Natureza": "Autarquia",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro da Assembleia da Comunidade Intermunicipal da Região de Coimbra",
+          "DataInicio": "2017-10-01",
+          "DataTermo": "2021-10-16",
+          "Entidade": "Comunidade Intermunicipal da Região de Coimbra",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Assembleia Municipal",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Presidente da Federação de Coimbra do Partido Socialista e Dirigente Nacional do Partido",
+          "DataInicio": "2012-03-01",
+          "DataTermo": "2020-06-01",
+          "Entidade": "Partido Socialista",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Dirigente Partidário",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Presidente do Conselho de Administração da Fundação do CCD da Segurança Social de Coimbra",
+          "DataInicio": "2017-01-30",
+          "DataTermo": "2021-09-20",
+          "Entidade": "Fundação do CCD da Segurança Social de Coimbra",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "IPSS; função não executiva de acordo com os Estatutos da Fundação",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro do Conselho Geral da Fundação Sophia",
+          "DataInicio": "2018-01-06",
+          "DataTermo": "",
+          "Entidade": "Fundação Sophia ",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "IPSS; função não executiva de acordo com os Estatutos da Fundação",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro do Conselho de Estratégia da Fundação ADFP",
+          "DataInicio": "2018-09-14",
+          "DataTermo": "",
+          "Entidade": "Fundação ADFP",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Miranda do Corvo",
+          "Natureza": "IPSS; função não executiva de acordo com os Estatutos da Fundação",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro suplente dos Órgãos Sociais da Confraria da Lampreia de Penacova",
+          "DataInicio": "2016-12-02",
+          "DataTermo": "",
+          "Entidade": "Confraria da Lampreia de Penacova",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Penacova",
+          "Natureza": "Associação",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Sócio gerente da sociedade comercial por quotas Delta 2014 - Investimentos e Consultoria, L.da",
+          "DataInicio": "2017-03-20",
+          "DataTermo": "2021-09-21",
+          "Entidade": "Delta 2014 - Investimentos e Consultoria, L.da",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Sociedade comercial",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Gerente da sociedade comercial por quotas Softsys - Web Solutions, L.da (participada a 50% pela Delta 2014, L.da)",
+          "DataInicio": "2017-06-26",
+          "DataTermo": "2021-09-13",
+          "Entidade": "Softsys - Web Solutions, L.da ",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Coimbra",
+          "Natureza": "Sociedade comercial",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Vereador na C.M. de Penacova",
+          "DataInicio": "2021-10-16",
+          "DataTermo": "",
+          "Entidade": "Câmara Municipal de Penacova",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Penacova",
+          "Natureza": "Autarquia",
+          "Remunerada": "N"
+        }
+      ],
+      "GenDadosPessoais": {
+        "CodPostal": null,
+        "Concelho": null,
+        "EmailDeputado": null,
+        "Formulario": null,
+        "Freguesia": null,
+        "Id": 0,
+        "Localidade": null,
+        "MoradaCompleta": null,
+        "NascidoEm": null,
+        "Naturalidade": null,
+        "NIdentificacaoCivil": null,
+        "NIdentificacaoFiscal": null,
+        "NomeCompleto": "PEDRO ARTUR BARREIRINHAS SALES GUEDES COIMBRA",
+        "NomeConjuge": "NÁDIA FILIPA ANTUNES MADEIRA GOUVEIA",
+        "RegimeBens": "Comunhão de adquiridos",
+        "Sexo": "\u0000",
+        "Telemovel": null
+      },
+      "GenIncompatibilidade": {
+        "Formulario": null,
+        "Id": 0,
+        "Incompatibilidade": true
+      },
+      "GenOutraSituacao": [],
+      "GenServicoPrestado": [
+        {
+          "Data": "Nada a declarar",
+          "Entidade": "Nada a declarar",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "Local": "Nada a declarar",
+          "Natureza": "Nada a declarar",
+          "Servico": "Nada a declarar"
+        }
+      ],
+      "GenSociedade": [
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Sociedade comercial.",
+          "Natureza": "Sociedade comercial por quotas com atuação na área de investimento e consultoria com entidades exclusivamente privadas.",
+          "NaturezaArea": "Coimbra",
+          "Participacao": "70% que representam 700€ (capital social da sociedade é de 1000€).",
+          "Sociedade": "Sócio da sociedade comercial por quotas Delta 2014 - Investimentos e Consultoria, L.da"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Sistema Financeiro",
+          "Natureza": "Sistema Financeiro",
+          "NaturezaArea": "Lisboa",
+          "Participacao": "117440 ações",
+          "Sociedade": "Banco Comercial Português"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Média e comunicação",
+          "Natureza": "Média e comunicação",
+          "NaturezaArea": "Lisboa",
+          "Participacao": "7520 ações",
+          "Sociedade": "Pharol"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Sistema financeiro",
+          "Natureza": "Sistema financeiro",
+          "NaturezaArea": "EUA",
+          "Participacao": "22 ações",
+          "Sociedade": "Bank of New York Mellon"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria",
+          "Natureza": "Indústria",
+          "NaturezaArea": "Alemanha",
+          "Participacao": "11 ações",
+          "Sociedade": "Basf SE"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Sistema financeiro",
+          "Natureza": "Sistema financeiro",
+          "NaturezaArea": "Holanda",
+          "Participacao": "228 ações",
+          "Sociedade": "BinckBank NV"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria",
+          "Natureza": "Indústria",
+          "NaturezaArea": "Alemanha",
+          "Participacao": "11 ações",
+          "Sociedade": "BMW AG"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Sistema financeiro",
+          "Natureza": "Sistema financeiro",
+          "NaturezaArea": "Holanda",
+          "Participacao": "80 ações",
+          "Sociedade": "ING Groep NV "
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria e distribuição",
+          "Natureza": "Indústria e distribuição",
+          "NaturezaArea": "EUA",
+          "Participacao": "13 ações",
+          "Sociedade": "Kraft Heinz Company"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria ",
+          "Natureza": "Indústria ",
+          "NaturezaArea": "EUA",
+          "Participacao": "32 ações",
+          "Sociedade": "L Brands Inc"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria e distribuição ",
+          "Natureza": "Indústria e distribuição ",
+          "NaturezaArea": "França ",
+          "Participacao": "15",
+          "Sociedade": "LeGrand SA"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Telecomunicações",
+          "Natureza": "Telecomunicações",
+          "NaturezaArea": "Espanha",
+          "Participacao": "62 ações",
+          "Sociedade": "Telefonica SA"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria",
+          "Natureza": "Indústria",
+          "NaturezaArea": "Alemanha",
+          "Participacao": "42 ações",
+          "Sociedade": "Thyssen Krupp AG"
+        },
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Indústria",
+          "Natureza": "Indústria",
+          "NaturezaArea": "França ",
+          "Participacao": "225 ações",
+          "Sociedade": "Vallourec SA"
+        }
+      ],
+      "IdCadastroGODE": 1893,
+      "Legislatura": "XV",
+      "NomeIdentificacao": "Pedro Artur Barreirinhas Sales Guedes Coimbra",
+      "Servico": "GPPS",
+      "versao": 5
+    }
+  },
+  {
+    "RegistoInteressesV1": null,
+    "RegistoInteressesV2": null,
+    "RegistoInteressesV3": null,
+    "RegistoInteressesV5": {
+      "Categoria": "Deputado(a)",
+      "Exclusividade": {
+        "Exclusividade": true,
+        "Formulario": null,
+        "Id": 0
+      },
+      "FactoDeclaracao": {
+        "CargoFuncao": "Deputado à Assembleia da República",
+        "ChkDeclaracao": false,
+        "DataAlteracaoFuncao": null,
+        "DataCessacaoFuncao": "2022-03-29T00:00:00",
+        "DataInicioFuncao": "2022-03-29T00:00:00",
+        "Formulario": null,
+        "Id": 0
+      },
+      "GenApoios": [
+        {
+          "Apoio": "Senhas de presença da Assembleia Municipal de Lisboa, ao abrigo do Estatuto dos Eleitos Locais.",
+          "Data": "26/9/2021",
+          "Entidade": "Assembleia Municipal de Lisboa",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "NaturezaArea": "Órgão Autárquico",
+          "NaturezaBeneficio": "Senha de presença"
+        }
+      ],
+      "GenCargosMaisTresAnos": [],
+      "GenCargosMenosTresAnos": [
+        {
+          "CargoFuncaoAtividade": "Deputado",
+          "DataInicio": "2015-10-04",
+          "DataTermo": "2019-10-06",
+          "Entidade": "Assembleia da República",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Órgão de Soberania",
+          "Remunerada": "0"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro",
+          "DataInicio": "2017-10-01",
+          "DataTermo": "2021-09-26",
+          "Entidade": "Assembleia Municipal de Lisboa",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Órgão Autárquico",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Membro Externo do Conselho Geral",
+          "DataInicio": "2017-09-01",
+          "DataTermo": "2021-07-19",
+          "Entidade": "ISCTE-IUL (Instituto Superior das Ciências do Trabalho e da Empresa - Instituto Universitário de Lisboa)",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Lisboa",
+          "Natureza": "Académica",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Secretário da Mesa da Assembleia Geral",
+          "DataInicio": "2018-07-01",
+          "DataTermo": "",
+          "Entidade": "Centro Escolar Republicano Almirante Reis",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Rua do Benformoso, 50 1º, 1100-086, Santa Maria Maior, Lisboa",
+          "Natureza": "Associação sem fins lucrativos",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Vice-presidente da Mesa da Assembleia Geral",
+          "DataInicio": "2017-10-01",
+          "DataTermo": "",
+          "Entidade": "Associação dos Amigos dos Cemitérios de Lisboa",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Rua Gonçalo Nunes, 53 3ºB, 1400-185, Belém, Lisboa",
+          "Natureza": "Associação sem fins lucrativos",
+          "Remunerada": "N"
+        },
+        {
+          "CargoFuncaoAtividade": "Vice-presidente da Mesa da Assembleia Geral",
+          "DataInicio": "2020-11-10",
+          "DataTermo": "",
+          "Entidade": "Comissão Portuguesa do Atlântico",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Avenida Infante Santo, 42, 6º, 1350-179, Lisboa",
+          "Natureza": "Associação sem fins lucrativos",
+          "Remunerada": "N"
+        }
+      ],
+      "GenDadosPessoais": {
+        "CodPostal": null,
+        "Concelho": null,
+        "EmailDeputado": null,
+        "Formulario": null,
+        "Freguesia": null,
+        "Id": 0,
+        "Localidade": null,
+        "MoradaCompleta": null,
+        "NascidoEm": null,
+        "Naturalidade": null,
+        "NIdentificacaoCivil": null,
+        "NIdentificacaoFiscal": null,
+        "NomeCompleto": "DIOGO FEIJÓO LEÃO CAMPOS RODRIGUES",
+        "NomeConjuge": "Não aplicável",
+        "RegimeBens": "Não aplicável",
+        "Sexo": "\u0000",
+        "Telemovel": null
+      },
+      "GenIncompatibilidade": {
+        "Formulario": null,
+        "Id": 0,
+        "Incompatibilidade": true
+      },
+      "GenOutraSituacao": [
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "OutraSituacao": "Nada a declarar."
+        }
+      ],
+      "GenServicoPrestado": [
+        {
+          "Data": "Nada a declarar",
+          "Entidade": "Nada a declarar.",
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "Local": "Nada a declarar.",
+          "Natureza": "Nada a declarar.",
+          "Servico": "Nada a declarar."
+        }
+      ],
+      "GenSociedade": [
+        {
+          "Formulario": null,
+          "FormularioId": 0,
+          "Id": 0,
+          "LocalSede": "Nada a declarar.",
+          "Natureza": "Nada a declarar.",
+          "NaturezaArea": "Nada a declarar.",
+          "Participacao": "Nada a declarar.",
+          "Sociedade": "Nada a declarar."
+        }
+      ],
+      "IdCadastroGODE": 5831,
+      "Legislatura": "XV",
+      "NomeIdentificacao": "Diogo Feijóo Leão Campos Rodrigues",
+      "Servico": "GPPS",
+      "versao": 5
+    }
+  },
+  {
+    "RegistoInteressesV1": null,
+    "RegistoInteressesV2": null,
+    "RegistoInteressesV3": {
+      "DGFNumber": null,
+      "Exclusivity": "N",
+      "FullName": "Susana Isabel Pereira Espada",
+      "MaritalStatus": null,
+      "MatrimonialRegime": null,
+      "RecordId": 6983,
+      "RecordInterests": null,
+      "SpouseName": null
+    },
+    "RegistoInteressesV5": null
+  }
+]

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog>
+<indicator id="0001461">
+  
+        	 <theme><![CDATA[Agricultura, floresta e pescas]]></theme>
+             <subtheme><![CDATA[Produção vegetal]]></subtheme>    	 
+        	
+  <keywords>INE,<![CDATA[Árvores]]>,<![CDATA[fruto]]>,<![CDATA[oliveiras]]>,<![CDATA[Agricultura, floresta e pescas]]>,<![CDATA[Produção vegetal]]></keywords>
+  <title><![CDATA[Árvores de fruto e oliveiras vendidas (N.º) pelos viveiros]]></title>
+  <varcd><![CDATA[0001461]]></varcd>
+  <description><![CDATA[Árvores de fruto e oliveiras vendidas (N.º) pelos viveiros por Local de origem (NUTS - 2013), Destino das árvores e Espécie frutícola; Anual - INE, Inquérito à venda de árvores de fruto e oliveiras]]></description>
+  <geo_lastlevel><![CDATA[NUTS II]]></geo_lastlevel>
+  <source><![CDATA[INE, Inquérito à venda de árvores de fruto e oliveiras]]></source>
+  <dates>
+		<last_period_available><![CDATA[S7A2025]]></last_period_available>
+		<last_update><![CDATA[28-10-2025]]></last_update>		
+  </dates>      
+  <periodicity><![CDATA[ Anual]]></periodicity>
+  
+ 			<update_type>D</update_type>  
+ 
+  <html>
+        <bdd_url><![CDATA[https://www.ine.pt/xurl/indx/0001461/PT]]></bdd_url>
+        <metainfo_url><![CDATA[https://www.ine.pt/xurl/metax/0001461/PT]]></metainfo_url>	
+  </html>
+  <json>
+        <json_dataset><![CDATA[ https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0001461&lang=PT]]></json_dataset>
+        <json_metainfo><![CDATA[ https://www.ine.pt/ine/json_indicador/pindicaMeta.jsp?varcd=0001461&lang=PT]]></json_metainfo>    
+  </json>  
+</indicator>
+<indicator id="0007229">
+  
+        	 <theme><![CDATA[Comércio internacional]]></theme>
+             <subtheme><![CDATA[Comércio internacional]]></subtheme>    	 
+        	
+        	 <theme><![CDATA[Comércio internacional]]></theme>
+             <subtheme><![CDATA[Comércio intra-UE]]></subtheme>    	 
+        	
+  <keywords>INE,<![CDATA[Empresas]]>,<![CDATA[importadoras]]>,<![CDATA[bens]]>,<![CDATA[Comércio internacional]]>,<![CDATA[Comércio intra-UE]]></keywords>
+  <title><![CDATA[Empresas Intra-UE importadoras de bens (€)]]></title>
+  <varcd><![CDATA[0007229]]></varcd>
+  <description><![CDATA[Empresas Intra-UE importadoras de bens (€) por Concentração de empresas e Atividade económica (CAE Rev. 3); Anual - INE, Estatísticas do comércio internacional de bens]]></description>
+  <geo_lastlevel><![CDATA[Portugal]]></geo_lastlevel>
+  <source><![CDATA[INE, Estatísticas do comércio internacional de bens]]></source>
+  <dates>
+		<last_period_available><![CDATA[S7A2024]]></last_period_available>
+		<last_update><![CDATA[29-05-2026]]></last_update>		
+  </dates>      
+  <periodicity><![CDATA[ Anual]]></periodicity>
+  
+ 			<update_type><![CDATA[A]]></update_type>    
+ 
+  <html>
+        <bdd_url><![CDATA[https://www.ine.pt/xurl/indx/0007229/PT]]></bdd_url>
+        <metainfo_url><![CDATA[https://www.ine.pt/xurl/metax/0007229/PT]]></metainfo_url>	
+  </html>
+  <json>
+        <json_dataset><![CDATA[ https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0007229&lang=PT]]></json_dataset>
+        <json_metainfo><![CDATA[ https://www.ine.pt/ine/json_indicador/pindicaMeta.jsp?varcd=0007229&lang=PT]]></json_metainfo>    
+  </json>  
+</indicator>
+<indicator id="0000211">
+  
+        	 <theme><![CDATA[Agricultura, floresta e pescas]]></theme>
+             <subtheme><![CDATA[Balanços de aprovisionamento]]></subtheme>    	 
+        	
+  <keywords>INE,<![CDATA[Consumo]]>,<![CDATA[de]]>,<![CDATA[animais]]>,<![CDATA[Agricultura, floresta e pescas]]>,<![CDATA[Balanços de aprovisionamento]]></keywords>
+  <title><![CDATA[Consumo humano de carne per capita (kg/ hab.)]]></title>
+  <varcd><![CDATA[0000211]]></varcd>
+  <description><![CDATA[Consumo humano de carne per capita (kg/ hab.) por Tipo de carnes; Anual - INE, Balanço de aprovisionamento de produtos animais]]></description>
+  <geo_lastlevel><![CDATA[Portugal]]></geo_lastlevel>
+  <source><![CDATA[INE, Balanço de aprovisionamento de produtos animais]]></source>
+  <dates>
+		<last_period_available><![CDATA[S7A2025]]></last_period_available>
+		<last_update><![CDATA[23-05-2026]]></last_update>		
+  </dates>      
+  <periodicity><![CDATA[ Anual]]></periodicity>
+  
+ 			<update_type><![CDATA[A]]></update_type>    
+ 
+  <html>
+        <bdd_url><![CDATA[https://www.ine.pt/xurl/indx/0000211/PT]]></bdd_url>
+        <metainfo_url><![CDATA[https://www.ine.pt/xurl/metax/0000211/PT]]></metainfo_url>	
+  </html>
+  <json>
+        <json_dataset><![CDATA[ https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0000211&lang=PT]]></json_dataset>
+        <json_metainfo><![CDATA[ https://www.ine.pt/ine/json_indicador/pindicaMeta.jsp?varcd=0000211&lang=PT]]></json_metainfo>    
+  </json>  
+</indicator>
+<indicator id="0014134">
+  
+        	 <theme><![CDATA[Comércio internacional]]></theme>
+             <subtheme><![CDATA[Comércio internacional]]></subtheme>    	 
+        	
+  <keywords>INE,<![CDATA[Grau]]>,<![CDATA[abertura]]>,<![CDATA[bens]]>,<![CDATA[Comércio internacional]]>,<![CDATA[Comércio internacional]]></keywords>
+  <title><![CDATA[Grau de abertura (%)]]></title>
+  <varcd><![CDATA[0014134]]></varcd>
+  <description><![CDATA[Grau de abertura (%) por Localização geográfica (NUTS - 2024); Anual - INE, Estatísticas do comércio internacional de bens]]></description>
+  <geo_lastlevel><![CDATA[NUTS III]]></geo_lastlevel>
+  <source><![CDATA[INE, Estatísticas do comércio internacional de bens]]></source>
+  <dates>
+		<last_period_available><![CDATA[S7A2024]]></last_period_available>
+		<last_update><![CDATA[31-12-2025]]></last_update>		
+  </dates>      
+  <periodicity><![CDATA[ Anual]]></periodicity>
+  
+ 			<update_type>D</update_type>  
+ 
+  <html>
+        <bdd_url><![CDATA[https://www.ine.pt/xurl/indx/0014134/PT]]></bdd_url>
+        <metainfo_url><![CDATA[https://www.ine.pt/xurl/metax/0014134/PT]]></metainfo_url>	
+  </html>
+  <json>
+        <json_dataset><![CDATA[ https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014134&lang=PT]]></json_dataset>
+        <json_metainfo><![CDATA[ https://www.ine.pt/ine/json_indicador/pindicaMeta.jsp?varcd=0014134&lang=PT]]></json_metainfo>    
+  </json>  
+</indicator>
+<indicator id="0014135">
+  
+        	 <theme><![CDATA[Comércio internacional]]></theme>
+             <subtheme><![CDATA[Comércio internacional]]></subtheme>    	 
+        	
+  <keywords>INE,<![CDATA[Intensidade]]>,<![CDATA[(%)]]>,<![CDATA[bens]]>,<![CDATA[Comércio internacional]]>,<![CDATA[Comércio internacional]]></keywords>
+  <title><![CDATA[Intensidade exportadora (%)]]></title>
+  <varcd><![CDATA[0014135]]></varcd>
+  <description><![CDATA[Intensidade exportadora (%) por Localização geográfica (NUTS - 2024); Anual - INE, Estatísticas do comércio internacional de bens]]></description>
+  <geo_lastlevel><![CDATA[NUTS 3]]></geo_lastlevel>
+  <source><![CDATA[INE, Estatísticas do comércio internacional de bens]]></source>
+  <dates>
+		<last_period_available><![CDATA[S7A2024]]></last_period_available>
+		<last_update><![CDATA[31-12-2025]]></last_update>		
+  </dates>      
+  <periodicity><![CDATA[ Anual]]></periodicity>
+  
+ 			<update_type>D</update_type>  
+ 
+  <html>
+        <bdd_url><![CDATA[https://www.ine.pt/xurl/indx/0014135/PT]]></bdd_url>
+        <metainfo_url><![CDATA[https://www.ine.pt/xurl/metax/0014135/PT]]></metainfo_url>	
+  </html>
+  <json>
+        <json_dataset><![CDATA[ https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014135&lang=PT]]></json_dataset>
+        <json_metainfo><![CDATA[ https://www.ine.pt/ine/json_indicador/pindicaMeta.jsp?varcd=0014135&lang=PT]]></json_metainfo>    
+  </json>  
+</indicator>
+</catalog>

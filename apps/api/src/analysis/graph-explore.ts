@@ -10,6 +10,8 @@ import { sql } from "../db/client";
 import { getSignals } from "./signals";
 import { cached, ANALYSIS_TTL } from "../cache";
 import { ensureMatViewsFresh } from "../matviews";
+import Graph from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
 
 export interface ExploreNode {
   id: string;
@@ -19,6 +21,8 @@ export interface ExploreNode {
   value: number;
   count: number;
   flagged: boolean;
+  x?: number; // posição pré-computada no servidor (FA2) — ver computeLayout
+  y?: number;
 }
 export interface ExploreLink { source: string; target: string; value: number; }
 export interface ExploreGraph { nodes: ExploreNode[]; links: ExploreLink[]; sectors: string[]; }
@@ -55,10 +59,48 @@ function sectorByName(name: string): string | null {
 }
 
 /**
- * Grafo denso para exploração. `pairLimit` controla quantos pares (relações) por
- * valor são carregados — cada par gera ~2 nós (com partilha). Cacheado/aquecido.
+ * Layout pré-computado no SERVIDOR (ForceAtlas2 / graphology). A simulação de força
+ * de ~6000 nós corre AQUI — uma vez, no job de warm (resultado cacheado) — em vez de
+ * na main thread do browser, que a congelava >30s a cada carregamento. O cliente
+ * passa a renderizar posições fixas (G6 layout "preset"), sem física.
+ * Mutável: escreve n.x/n.y nos nós recebidos.
  */
-export async function getExploreGraph(pairLimit = 8000): Promise<ExploreGraph> {
+function computeLayout(nodes: ExploreNode[], links: ExploreLink[]): void {
+  const N = nodes.length;
+  if (N === 0) return;
+  const g = new Graph({ type: "undirected" });
+  // FA2 exige x,y iniciais != 0/iguais — dispomos os nós num anel.
+  const R = Math.max(150, Math.sqrt(N) * 25);
+  nodes.forEach((n, i) => {
+    const a = (2 * Math.PI * i) / N;
+    g.addNode(n.id, { x: Math.cos(a) * R, y: Math.sin(a) * R });
+  });
+  for (const l of links) {
+    if (l.source === l.target || !g.hasNode(l.source) || !g.hasNode(l.target) || g.hasEdge(l.source, l.target)) continue;
+    g.addEdge(l.source, l.target, { weight: l.value > 0 ? Math.log10(l.value + 1) : 1 });
+  }
+  // O FA2 do graphology (JS) custa ~50ms/iteração a ~1000 nós, por isso mantemos as
+  // iterações baixas (chega para um overview legível; o detalhe vem do drill-down).
+  const iterations = N > 1200 ? 80 : N > 600 ? 120 : 200;
+  forceAtlas2.assign(g, {
+    iterations,
+    getEdgeWeight: "weight",
+    settings: { ...forceAtlas2.inferSettings(g), barnesHutOptimize: N > 500, gravity: 1.2, scalingRatio: 8, adjustSizes: false },
+  });
+  for (const n of nodes) {
+    const attr = g.getNodeAttributes(n.id);
+    n.x = Math.round(attr.x);
+    n.y = Math.round(attr.y);
+  }
+}
+
+/**
+ * Grafo de exploração: o subgrafo dos top hubs por valor (`pairLimit` pares). Antes
+ * trazia ~6000 nós (papa visual + layout impossível no browser); agora ~900 nós bem
+ * dispostos (FA2 server-side), com o detalhe a vir do drill-down (/network/ego ao
+ * clicar). Cada par gera ~2 nós (com partilha). Cacheado/aquecido.
+ */
+export async function getExploreGraph(pairLimit = 1200): Promise<ExploreGraph> {
   await ensureMatViewsFresh();
   const topEdges = (await sql`
     SELECT authority, contractor, n, total
@@ -116,6 +158,8 @@ export async function getExploreGraph(pairLimit = 8000): Promise<ExploreGraph> {
     }
   }
 
-  const sectors = [...new Set([...nodes.values()].map((n) => n.sector))].sort();
-  return { nodes: [...nodes.values()], links, sectors };
+  const nodeArr = [...nodes.values()];
+  computeLayout(nodeArr, links); // escreve x,y (FA2) — render estático no cliente
+  const sectors = [...new Set(nodeArr.map((n) => n.sector))].sort();
+  return { nodes: nodeArr, links, sectors };
 }

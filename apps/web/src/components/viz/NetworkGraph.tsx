@@ -40,8 +40,13 @@ export function NetworkGraph({ data, onNodeClick, colorBy = "sector", className 
 
     // rótulo só para os ~45 maiores hubs (por valor) → limpo
     const topIds = new Set([...data.nodes].sort((a, b) => b.value - a.value).slice(0, 45).map((n) => n.id));
+    // Posições pré-computadas no servidor (FA2) → render ESTÁTICO, sem simulação de
+    // força na main thread (que congelava a página com milhares de nós). Os ego-grafos
+    // (pequenos) não trazem x,y → mantêm o layout de força no cliente (é barato).
+    const hasPositions = data.nodes.some((n) => (n as any).x != null);
     const nodes = data.nodes.map((n) => ({
       id: n.id,
+      style: hasPositions ? { x: (n as any).x as number, y: (n as any).y as number } : undefined,
       data: { label: n.label, sector: n.sector, type: n.type, value: n.value, flagged: n.flagged, isCenter: (n as any).isCenter ?? false },
     }));
     const edges = data.links.map((l, i) => ({ id: `e${i}`, source: l.source, target: l.target }));
@@ -79,7 +84,7 @@ export function NetworkGraph({ data, onNodeClick, colorBy = "sector", className 
           },
         },
         edge: { style: { stroke: "rgba(120,170,210,0.18)", lineWidth: 0.5 } },
-        layout: { type: "d3-force", ...force },
+        layout: hasPositions ? { type: "preset" } : { type: "d3-force", ...force },
         behaviors: ["zoom-canvas", "drag-canvas", "drag-element", { type: "hover-activate", degree: 1 }],
         autoFit: "view",
         animation: false,

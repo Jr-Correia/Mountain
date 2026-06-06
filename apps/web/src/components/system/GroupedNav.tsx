@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { RAIL_GROUPS } from "./rail";
-import { getSignals } from "../../api";
 
 export function GroupedNav() {
   const [q, setQ] = useState("");
   const [altos, setAltos] = useState<number | null>(null);
   useEffect(() => {
-    getSignals().then((s) => setAltos(s.filter((x) => x.severity === "alto").length)).catch(() => {});
+    // Só a CONTAGEM de severidade alta (calculada no servidor) — o badge não
+    // precisa dos sinais, só do número. ~20 bytes em vez de milhares de objetos.
+    fetch("/api/signals?severity=alto&count=1")
+      .then((r) => r.json())
+      .then((d) => setAltos(typeof d?.count === "number" ? d.count : 0))
+      .catch(() => {});
   }, []);
 
   const groups = RAIL_GROUPS
