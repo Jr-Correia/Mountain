@@ -1,5 +1,18 @@
 import { sql } from "../db/client";
 import type { Contract } from "../domain/contract";
+import { listMuniCrosswalk, type MuniCrosswalk } from "./muni-crosswalk";
+import { geocodForContract } from "../analysis/contract-geocod";
+
+let geocodLookupCache: MuniCrosswalk[] | null = null;
+
+export async function geocodLookup(): Promise<MuniCrosswalk[]> {
+  if (!geocodLookupCache) geocodLookupCache = await listMuniCrosswalk();
+  return geocodLookupCache;
+}
+
+export function invalidateGeocodLookup(): void {
+  geocodLookupCache = null;
+}
 
 export interface ContractFilters {
   q?: string;
@@ -21,6 +34,7 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
   const batch = [...byId.values()];
   if (batch.length === 0) return 0;
 
+  const lookup = await geocodLookup();
   const values = batch.map((c) => ({
     id: c.id, source: c.source,
     publication_date: c.publicationDate, signing_date: c.signingDate,
@@ -31,6 +45,7 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
     object_description: c.objectDescription, cpv: c.cpv,
     value_eur: c.valueEur, final_value_eur: c.finalValueEur ?? null,
     price_change_reason: c.priceChangeReason ?? null, execution_location: c.executionLocation,
+    geocod: c.geocod ?? geocodForContract(c.executionLocation, c.contractingAuthority, lookup),
     raw: sql.json(c.raw as any),
   }));
 
@@ -44,7 +59,9 @@ export async function upsertContracts(rows: Contract[]): Promise<number> {
       contractor = EXCLUDED.contractor, contractor_nif = EXCLUDED.contractor_nif,
       object_description = EXCLUDED.object_description, cpv = EXCLUDED.cpv, value_eur = EXCLUDED.value_eur,
       final_value_eur = EXCLUDED.final_value_eur, price_change_reason = EXCLUDED.price_change_reason,
-      execution_location = EXCLUDED.execution_location, raw = EXCLUDED.raw, ingested_at = now()`;
+      execution_location = EXCLUDED.execution_location,
+      geocod = COALESCE(EXCLUDED.geocod, contracts.geocod),
+      raw = EXCLUDED.raw, ingested_at = now()`;
   return batch.length;
 }
 
@@ -82,7 +99,9 @@ function mapRow(r: any): Contract {
     valueEur: r.value_eur != null ? Number(r.value_eur) : null,
     finalValueEur: r.final_value_eur != null ? Number(r.final_value_eur) : null,
     priceChangeReason: r.price_change_reason ?? null,
-    executionLocation: r.execution_location, raw: r.raw,
+    executionLocation: r.execution_location,
+    geocod: r.geocod ?? null,
+    raw: r.raw,
   };
 }
 
