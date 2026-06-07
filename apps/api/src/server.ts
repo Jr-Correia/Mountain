@@ -1,7 +1,7 @@
 import { app } from "./app";
 import { runWorker } from "./ask/worker";
 import { getRegistry, getLlm } from "./ask/runtime";
-import { startScheduler, startIndicatorsSchedule, startLeadsSchedule } from "./realtime/scheduler";
+import { startScheduler, startIndicatorsSchedule, startLeadsSchedule, startLoopSchedule } from "./realtime/scheduler";
 
 const port = Number(process.env.PORT ?? 3001);
 console.log(`API em http://localhost:${port}`);
@@ -21,6 +21,7 @@ if (process.env.ENABLE_SCHEDULER === "1") {
   startScheduler();
   startIndicatorsSchedule();
   startLeadsSchedule();
+  startLoopSchedule();
   console.log("[scheduler] ligado (ENABLE_SCHEDULER=1)");
 }
 

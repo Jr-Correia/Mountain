@@ -205,3 +205,10 @@ export interface LensKpiResult {
   kpis: KpiRow[];
   highlightedRelations: { x: string; y: string; note: string }[];
 }
+
+export interface DiscoveryRow {
+  id: string; x_id: string; y_id: string;
+  n_obs: number | null; r_diff: number | null; p_value: number | null; q_value: number | null;
+  correlate_verdict: string | null; status: string; surprise?: number;
+  result?: { xLabel?: string; yLabel?: string; xSource?: string; ySource?: string; avisos?: string[] };
+}
