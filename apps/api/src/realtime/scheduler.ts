@@ -4,6 +4,7 @@ import { sql } from "../db/client";
 import { runIndicatorsIngest } from "../ingest-indicators";
 import { ingestIneCatalogWave } from "../sources/ine/catalog";
 import { runLeadsPipeline } from "../leads-pipeline";
+import { runLoopDiscovery } from "../analysis/loop-run";
 
 /** Scheduler in-process: corre cada fonte ao arranque e depois no seu intervalo. */
 export function startScheduler() {
@@ -137,6 +138,42 @@ export function startLeadsSchedule(
   return setInterval(() => void run(true), intervalMs); // tick periódico: força
 }
 
+/** True se não houve corrida recente do loop ou há pares candidatos frescos. */
+async function loopIsStale(maxAgeHours = 6): Promise<boolean> {
+  try {
+    const [row] = await sql`SELECT max(finished_at) AS last FROM correlation_runs`;
+    if (!(row as any)?.last) return true;
+    return Date.now() - new Date((row as any).last).getTime() > maxAgeHours * 3_600_000;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Agenda o loop auto-research (pré-seleção + relate + BH). Corre 1×/6h por defeito;
+ * no arranque só se stale. Travão MAX_PAIRS_PER_RUN via env.
+ */
+export function startLoopSchedule(
+  intervalMs = Number(process.env.LOOP_SCHEDULE_MS) || 6 * 3_600_000,
+): ReturnType<typeof setInterval> {
+  let running = false;
+  const run = async (force = false) => {
+    if (running) { console.log("[loop] corrida anterior em curso — saltado"); return; }
+    if (!force && !(await loopIsStale())) { console.log("[loop] corrida recente — saltado"); return; }
+    running = true;
+    try {
+      const r = await runLoopDiscovery();
+      console.log("[loop] ok:", r ?? "ignorado (lock)");
+    } catch (e: any) {
+      console.error("[loop] erro:", e?.message ?? e);
+    } finally {
+      running = false;
+    }
+  };
+  void run();
+  return setInterval(() => void run(true), intervalMs);
+}
+
 // Entrypoint standalone de produção: `bun run apps/api/src/realtime/scheduler.ts`
 if (import.meta.main) {
   console.log("[scheduler] a arrancar (realtime + indicadores + catalog-drain + leads)…");
@@ -144,4 +181,5 @@ if (import.meta.main) {
   startIndicatorsSchedule();
   startCatalogDrainSchedule();
   startLeadsSchedule();
+  startLoopSchedule();
 }

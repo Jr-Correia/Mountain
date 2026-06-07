@@ -31,6 +31,7 @@ import { catalog } from "./routes/catalog";
 import { leads } from "./routes/leads";
 import { relateRoutes } from "./routes/relate";
 import { lensesRoutes } from "./routes/lenses";
+import { discoveriesRoutes } from "./routes/discoveries";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -66,3 +67,4 @@ app.route("/catalog", catalog);
 app.route("/leads", leads);
 app.route("/relate", relateRoutes);
 app.route("/lenses", lensesRoutes);
+app.route("/discoveries", discoveriesRoutes);

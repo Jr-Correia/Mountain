@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -287,4 +287,8 @@ export async function getLenses(): Promise<LensSummary[]> {
 }
 export async function getLensKpis(id: string): Promise<LensKpiResult> {
   return asJson<LensKpiResult>(await fetch(`${BASE}/lenses/${encodeURIComponent(id)}`), "KPIs da lente");
+}
+
+export async function getDiscoveries(): Promise<DiscoveryRow[]> {
+  return asJson<DiscoveryRow[]>(await fetch(`${BASE}/discoveries`), "descobertas");
 }
