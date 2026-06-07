@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -272,4 +272,12 @@ export async function getDatasetCatalog(): Promise<{ groups: string[]; datasets:
   const r = await fetch(`${BASE}/catalog/datasets`);
   if (!r.ok) return { groups: [], datasets: [] };
   return r.json();
+}
+
+export async function getRelateSeries(): Promise<CountrySerie[]> {
+  return asJson<CountrySerie[]>(await fetch(`${BASE}/relate/series`), "séries");
+}
+export async function getRelate(x: string, y: string): Promise<RelateResult> {
+  const qs = `x=${encodeURIComponent(x)}&y=${encodeURIComponent(y)}`;
+  return asJson<RelateResult>(await fetch(`${BASE}/relate?${qs}`), "relação");
 }
