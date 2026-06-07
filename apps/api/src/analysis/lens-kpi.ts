@@ -1,5 +1,7 @@
 // KPI por indicador de lente: valor atual, delta YoY e semáforo (polaridade curada).
 import { getCountrySeries } from "../repo/series";
+import { getTargetsForIndicators } from "../repo/indicator-targets";
+import { attachOkrToKpis, type OkrRow } from "./lens-okr";
 import type { Lens, LensIndicatorRef, Polarity } from "./lenses";
 
 export type KpiSignal = "green" | "red" | "gray";
@@ -23,6 +25,7 @@ export interface KpiRow {
 export interface LensKpiResult {
   lens: Pick<Lens, "id" | "title" | "audience" | "rationale">;
   kpis: KpiRow[];
+  okrs: OkrRow[];
   highlightedRelations: Lens["highlightedRelations"];
 }
 
@@ -92,9 +95,12 @@ export async function computeLensKpis(lens: Lens): Promise<LensKpiResult> {
     }
     kpis.push(kpiFromPoints(ref, s.label, s.unit, s.source, s.points));
   }
+  const targets = await getTargetsForIndicators(kpis.map((k) => k.seriesId));
+  const okrs = attachOkrToKpis(kpis, targets);
   return {
     lens: { id: lens.id, title: lens.title, audience: lens.audience, rationale: lens.rationale },
     kpis,
+    okrs,
     highlightedRelations: lens.highlightedRelations,
   };
 }
