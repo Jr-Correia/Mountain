@@ -203,7 +203,19 @@ export interface KpiRow {
 export interface LensKpiResult {
   lens: { id: string; title: string; audience: string; rationale: string };
   kpis: KpiRow[];
+  okrs: OkrRow[];
   highlightedRelations: { x: string; y: string; note: string }[];
+}
+export type OkrStatus = "on_track" | "off_track" | "no_target" | "no_value";
+export interface OkrRow {
+  seriesId: string;
+  targetValue: number | null;
+  targetYear: number | null;
+  targetKind: string | null;
+  sourceUrl: string | null;
+  progressPct: number | null;
+  gap: number | null;
+  status: OkrStatus;
 }
 
 export interface DiscoveryRow {

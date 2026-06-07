@@ -41,6 +41,7 @@ describe("lens-kpi", () => {
   it("computeLensKpis devolve KPIs para lente financeiro (DB)", async () => {
     const res = await computeLensKpis(getLens("financeiro")!);
     expect(res.kpis).toHaveLength(4);
+    expect(res.okrs).toHaveLength(4);
     expect(res.kpis.some((k) => k.seriesId === "contracts:total_value")).toBe(true);
   });
 });
