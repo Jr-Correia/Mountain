@@ -29,6 +29,7 @@ import { municipios } from "./routes/municipios";
 import { ask } from "./routes/ask";
 import { catalog } from "./routes/catalog";
 import { leads } from "./routes/leads";
+import { relateRoutes } from "./routes/relate";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -62,3 +63,4 @@ app.route("/municipios", municipios);
 app.route("/ask", ask);
 app.route("/catalog", catalog);
 app.route("/leads", leads);
+app.route("/relate", relateRoutes);
