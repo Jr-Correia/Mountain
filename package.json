@@ -43,6 +43,7 @@
     "leads:refresh": "bun run apps/api/src/refresh-leads.ts",
     "leads:judge": "bun run apps/api/src/judge-leads.ts",
     "leads:pipeline": "bun run apps/api/src/leads-pipeline.ts",
+    "backfill:geocod": "bun run apps/api/src/backfill-contract-geocod.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",
     "web:dev": "bun run --cwd apps/web dev",

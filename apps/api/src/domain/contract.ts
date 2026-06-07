@@ -16,5 +16,6 @@ export interface Contract {
   finalValueEur?: number | null;
   priceChangeReason?: string | null;
   executionLocation: string | null;
+  geocod?: string | null;
   raw: unknown;
 }
