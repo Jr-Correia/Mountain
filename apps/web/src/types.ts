@@ -189,3 +189,19 @@ export interface RelateResult {
   alignedDiff: { dx: number; dy: number }[];
   sources: { kind: string; id: string; label: string }[];
 }
+
+export interface LensSummary {
+  id: string; audience: string; title: string; rationale: string; indicatorCount: number;
+}
+export type KpiSignal = "green" | "red" | "gray";
+export interface KpiRow {
+  seriesId: string; label: string; unit: string | null; source: string;
+  year: number | null; value: number | null; prevYear: number | null; prevValue: number | null;
+  delta: number | null; deltaPct: number | null;
+  polarity: "higher_better" | "lower_better" | "neutral"; signal: KpiSignal; spanYears: number;
+}
+export interface LensKpiResult {
+  lens: { id: string; title: string; audience: string; rationale: string };
+  kpis: KpiRow[];
+  highlightedRelations: { x: string; y: string; note: string }[];
+}

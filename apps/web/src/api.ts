@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -280,4 +280,11 @@ export async function getRelateSeries(): Promise<CountrySerie[]> {
 export async function getRelate(x: string, y: string): Promise<RelateResult> {
   const qs = `x=${encodeURIComponent(x)}&y=${encodeURIComponent(y)}`;
   return asJson<RelateResult>(await fetch(`${BASE}/relate?${qs}`), "relação");
+}
+
+export async function getLenses(): Promise<LensSummary[]> {
+  return asJson<LensSummary[]>(await fetch(`${BASE}/lenses`), "lentes");
+}
+export async function getLensKpis(id: string): Promise<LensKpiResult> {
+  return asJson<LensKpiResult>(await fetch(`${BASE}/lenses/${encodeURIComponent(id)}`), "KPIs da lente");
 }
