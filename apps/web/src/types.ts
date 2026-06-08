@@ -172,3 +172,20 @@ export interface MunicipioCross {
   signalCount: number;
   flag: boolean;
 }
+
+export interface CountrySerie {
+  id: string; label: string; unit: string | null; source: string;
+  points: { year: number; value: number }[]; span: { from: number | null; to: number | null };
+}
+export interface RelateResult {
+  x: { id: string; label: string }; y: { id: string; label: string };
+  correlate: {
+    verdict: "valido" | "espuria" | "insuficiente";
+    n: number; nEff: number; rLevels: number | null; rDiff: number | null;
+    ciDiff: [number, number] | null; spearmanDiff: number | null; spearmanOk: boolean;
+    dwLevels: number | null; adf: { x: boolean; y: boolean }; avisos: string[];
+  };
+  aligned: { year: number; x: number; y: number }[];
+  alignedDiff: { dx: number; dy: number }[];
+  sources: { kind: string; id: string; label: string }[];
+}

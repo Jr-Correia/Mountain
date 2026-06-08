@@ -5,3 +5,4 @@ dist/
 apps/api/data/*
 !apps/api/data/.gitkeep
 data/raw/
+_judgefull.out

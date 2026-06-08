@@ -17,6 +17,7 @@ import {
   TrendingUp,
   MessageCircle,
   Library,
+  Link2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -49,6 +50,7 @@ export const RAIL_GROUPS: RailGroup[] = [
       { to: "/panorama", label: "Panorama", icon: LayoutDashboard },
       { to: "/historico", label: "Histórico", icon: History },
       { to: "/indicadores", label: "Indicadores", icon: TrendingUp },
+      { to: "/relacionar", label: "Relacionar", icon: Link2 },
     ],
   },
   {
