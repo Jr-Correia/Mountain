@@ -1,3 +1,6 @@
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+} from "recharts";
 import type { AskViz } from "../api";
 
 const isNumeric = (v: unknown) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
@@ -10,6 +13,17 @@ export function pickBarColumns(data: Record<string, unknown>[]): { labelKey: str
   const valueKey = [...keys].reverse().find((k) => data.every((d) => isNumeric(d[k]))) ?? keys[keys.length - 1];
   const labelKey = keys.find((k) => k !== valueKey) ?? keys[0];
   return { labelKey, valueKey };
+}
+
+function pickTimelineKeys(data: Record<string, unknown>[], encoding?: Record<string, unknown>) {
+  if (encoding?.x && encoding?.y) {
+    return { xKey: String(encoding.x), yKey: String(encoding.y) };
+  }
+  const { labelKey, valueKey } = pickBarColumns(data);
+  const keys = Object.keys(data[0] ?? {});
+  const xKey = keys.find((k) => /year|ano|period|date/i.test(k)) ?? labelKey;
+  const yKey = valueKey;
+  return { xKey, yKey };
 }
 
 function Bars({ data }: { data: any[] }) {
@@ -25,6 +39,28 @@ function Bars({ data }: { data: any[] }) {
           <div className="tabular-nums text-xs">{Number(d[valueKey]).toLocaleString("pt-PT")}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function Timeline({ data, encoding }: { data: any[]; encoding?: Record<string, unknown> }) {
+  if (!data?.length) return <p className="text-sm text-muted">Sem dados.</p>;
+  const { xKey, yKey } = pickTimelineKeys(data, encoding);
+  const rows = data.map((d) => ({ x: d[xKey], y: Number(d[yKey]) }));
+  return (
+    <div style={{ width: "100%", height: 280 }}>
+      <ResponsiveContainer>
+        <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
+          <CartesianGrid stroke="#262c38" strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="x" tick={{ fill: "#6a7180", fontSize: 11 }} stroke="#262c38" />
+          <YAxis tick={{ fill: "#6a7180", fontSize: 11 }} stroke="#262c38" width={56} />
+          <Tooltip
+            contentStyle={{ background: "#14181f", border: "1px solid #262c38", borderRadius: 8, fontSize: 12 }}
+            formatter={(v: number) => [v.toLocaleString("pt-PT"), yKey]}
+          />
+          <Line type="monotone" dataKey="y" stroke="#d8a64a" strokeWidth={2} dot={false} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -56,8 +92,8 @@ function Table({ data }: { data: any[] }) {
 
 export function VizRenderer({ viz }: { viz: AskViz }) {
   if (viz.kind === "bar") return <Bars data={(viz.data as any[]) ?? []} />;
+  if (viz.kind === "timeline") return <Timeline data={(viz.data as any[]) ?? []} encoding={viz.encoding} />;
   if (viz.kind === "kpi") return <Kpi data={viz.data} />;
   if (viz.kind === "table") return <Table data={(viz.data as any[]) ?? []} />;
-  // network / map / timeline: fallback v1 — mostra os dados em bruto (as fontes ficam por baixo).
   return <pre className="overflow-auto rounded bg-black/30 p-3 text-xs text-muted">{JSON.stringify(viz.data, null, 2)}</pre>;
 }
