@@ -5,9 +5,11 @@ import {
 } from "recharts";
 import { PageHead, Panel } from "../components/system/Panel";
 import {
-  getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate, getWorkbenchMunicipios,
+  getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate, getWorkbenchMunicipios, getWorkbenchMesh,
 } from "../api";
-import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult, WorkbenchMunicipio } from "../types";
+import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult, WorkbenchMunicipio, WorkbenchMeshResult } from "../types";
+import { BancadaMesh } from "../components/BancadaMesh";
+import { BancadaSplitCharts } from "../components/BancadaSplitCharts";
 import { num } from "../format";
 import {
   type BancadaWorkspaceState, type ChartKind, type WorkbenchGeo,
@@ -112,6 +114,7 @@ export function BancadaPage() {
   const [muniHits, setMuniHits] = useState<WorkbenchMunicipio[]>([]);
 
   const [data, setData] = useState<WorkbenchComposeResult | null>(null);
+  const [mesh, setMesh] = useState<WorkbenchMeshResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<"chart" | "table">(activeWs.state.view);
@@ -155,7 +158,7 @@ export function BancadaPage() {
       id: crypto.randomUUID(),
       name: `Painel ${workspaces.length + 1}`,
       updatedAt: Date.now(),
-      state: { pinned: [], theme: themes[0]?.theme ?? "", chartKind: "line" as ChartKind, view: "chart" as const, geo: "pais" as WorkbenchGeo, geocod: "", municipio: "" },
+      state: { pinned: [], theme: themes[0]?.theme ?? "", chartKind: "line" as ChartKind, view: "combined" as const, geo: "pais" as WorkbenchGeo, geocod: "", municipio: "" },
     };
     const store = upsertWorkspace({ activeId: ws.id, workspaces }, ws);
     storeRef.current = store;
@@ -256,6 +259,15 @@ export function BancadaPage() {
   useEffect(() => {
     void refresh(pinned.map((p) => p.id));
   }, [pinned, refresh]);
+
+  useEffect(() => {
+    const ids = pinned.map((p) => p.id);
+    if (view !== "mesh" || ids.length < 2 || (geo === "muni" && !geocod)) {
+      setMesh(null);
+      return;
+    }
+    getWorkbenchMesh(ids, geoParams).then(setMesh).catch(() => setMesh(null));
+  }, [pinned, view, geo, geocod, geoParams]);
 
   function pin(f: WorkbenchFieldRef) {
     if (pinned.some((p) => p.id === f.id)) return;
@@ -437,9 +449,13 @@ export function BancadaPage() {
               </div>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "chart" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("chart")}>Gráfico</button>
+              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "combined" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("combined")}>Junto</button>
+              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "split" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("split")}>Separado</button>
+              {pinned.length >= 2 && (
+                <button type="button" className={`rounded px-3 py-1 text-xs ${view === "mesh" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("mesh")}>Malha</button>
+              )}
               <button type="button" className={`rounded px-3 py-1 text-xs ${view === "table" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("table")}>Tabela</button>
-              {view === "chart" && (
+              {(view === "combined") && (
                 <>
                   <button type="button" className={`rounded px-3 py-1 text-xs ${chartKind === "line" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setChartKind("line")}>Linha</button>
                   <button type="button" className={`rounded px-3 py-1 text-xs ${chartKind === "bar" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setChartKind("bar")}>Barras</button>
@@ -458,11 +474,24 @@ export function BancadaPage() {
             </div>
           </Panel>
 
-          <Panel title={view === "chart" ? "Séries por ano" : "Dados alinhados"} bodyStyle={{ padding: 12 }}>
-            {!data?.series.length ? (
+          <Panel title={
+            view === "mesh" ? "Malha de relações (r sobre diferenças)"
+            : view === "split" ? "Gráficos separados por série"
+            : view === "table" ? "Dados alinhados"
+            : "Séries por ano (junto)"
+          } bodyStyle={{ padding: 12 }}>
+            {view === "mesh" ? (
+              !mesh?.edges.length ? (
+                <div className="flex h-48 items-center justify-center text-sm text-faint">
+                  {pinned.length < 2 ? "Fixa pelo menos 2 campos para ver a malha." : "A calcular relações…"}
+                </div>
+              ) : <BancadaMesh mesh={mesh} />
+            ) : !data?.series.length ? (
               <div className="flex h-48 items-center justify-center text-sm text-faint">
                 {geo === "muni" && !geocod ? "Selecciona um município." : "Adiciona campos ao painel."}
               </div>
+            ) : view === "split" ? (
+              <BancadaSplitCharts series={data.series} aligned={chartData} colors={LINE_COLORS} />
             ) : view === "table" ? (
               <div className="max-h-[50vh] overflow-auto">
                 <table className="w-full text-xs">
@@ -485,12 +514,14 @@ export function BancadaPage() {
                 </table>
               </div>
             ) : chartEl}
-            <p className="mt-2 text-[11px] text-faint">
-              Eixo: {geoLabel}.{dualAxis ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
-            </p>
+            {view !== "mesh" && (
+              <p className="mt-2 text-[11px] text-faint">
+                Eixo: {geoLabel}.{dualAxis && view === "combined" ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
+              </p>
+            )}
           </Panel>
 
-          {geo === "pais" && pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
+          {view !== "mesh" && geo === "pais" && pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
         </div>
       </div>
     </div></div>
