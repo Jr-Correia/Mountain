@@ -30,13 +30,18 @@ workbenchRoutes.get("/fields", async (c) => {
   const key = idList?.length
     ? `workbench:fields:ids:${idList.join(",")}`
     : `workbench:fields:${geo ?? "pais"}:${geocod ?? ""}:${theme ?? ""}:${q ?? ""}:${limit ?? ""}:${offset ?? ""}`;
-  return c.json(await cached(key, ANALYSIS_TTL, () =>
-    listWorkbenchFields({
-      theme, q, geo: geo as WorkbenchGeo, geocod,
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
-      ids: idList,
-    })));
+  try {
+    return c.json(await cached(key, ANALYSIS_TTL, () =>
+      listWorkbenchFields({
+        theme, q, geo: geo as WorkbenchGeo, geocod,
+        limit: limit ? Number(limit) : undefined,
+        offset: offset ? Number(offset) : undefined,
+        ids: idList,
+      })));
+  } catch (e) {
+    console.error("[workbench/fields]", e);
+    return c.json({ error: e instanceof Error ? e.message : "erro a listar campos" }, 500);
+  }
 });
 
 workbenchRoutes.post("/compose", async (c) => {

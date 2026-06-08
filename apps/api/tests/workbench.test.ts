@@ -4,6 +4,7 @@ import {
   listWorkbenchFields,
   searchWorkbenchMunicipios,
   workbenchMesh,
+  workbenchThemes,
 } from "../src/analysis/workbench";
 
 describe("workbench", () => {
@@ -26,7 +27,7 @@ describe("workbench", () => {
   });
 
   it("temas via agregação (sem materializar todos os campos)", async () => {
-    const themes = await import("../src/analysis/workbench").then((m) => m.workbenchThemes());
+    const themes = await workbenchThemes();
     expect(themes.length).toBeGreaterThan(0);
     expect(themes.some((t) => t.theme === "Contratos")).toBe(true);
   });
@@ -56,6 +57,19 @@ describe("workbench", () => {
     expect(r.geo).toBe("muni");
     expect(r.geocod).toBe(geocod);
     if (r.series.length > 0) expect(r.aligned.length).toBeGreaterThan(0);
+  });
+
+  it("lista campos municipais com tema (DISTINCT + ORDER BY)", async () => {
+    const munis = await searchWorkbenchMunicipios("Lisboa");
+    if (munis.length === 0) return;
+    const geocod = munis[0]!.geocod;
+    const themes = await listWorkbenchFields({ geo: "muni", geocod, limit: 5 });
+    expect(Array.isArray(themes)).toBe(true);
+    const edu = themes.find((f) => f.group.toLowerCase().includes("educ"));
+    if (edu) {
+      const rows = await listWorkbenchFields({ geo: "muni", geocod, theme: edu.group, limit: 10 });
+      expect(rows.length).toBeGreaterThan(0);
+    }
   });
 
   it("malha de correlação entre pares", async () => {

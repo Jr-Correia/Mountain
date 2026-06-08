@@ -89,7 +89,7 @@ export async function listWorkbenchFields(opts: {
       WHERE v.region_code = ${geocod} AND v.period_year IS NOT NULL
         ${theme ? sql`AND coalesce(i.theme, '(sem tema)') = ${theme}` : sql``}
         ${q ? sql`AND (i.name ILIKE ${"%" + q + "%"} OR i.source ILIKE ${"%" + q + "%"} OR coalesce(i.theme, '') ILIKE ${"%" + q + "%"})` : sql``}
-      ORDER BY coalesce(i.theme, ''), i.name
+      ORDER BY i.theme, i.name
       LIMIT ${indLimit} OFFSET ${indOffset}`;
   } else {
     rows = await sql`

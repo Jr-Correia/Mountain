@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+
+const CATALOG_PAGE = 60;
 import { Link, useSearchParams } from "react-router-dom";
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
@@ -120,6 +123,9 @@ export function BancadaPage() {
   const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<BancadaWorkspaceState["view"]>(activeWs.state.view);
   const [debouncedQ, setDebouncedQ] = useState(q);
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogHasMore, setCatalogHasMore] = useState(false);
+  const catalogRef = useRef<HTMLDivElement>(null);
   const [chartKind, setChartKind] = useState<ChartKind>(activeWs.state.chartKind);
 
   const geoParams = useMemo(() => ({
@@ -231,20 +237,45 @@ export function BancadaPage() {
     }).catch((e) => setErr(String(e)));
   }, [geoParams]);
 
-  useEffect(() => {
+  const fetchCatalogPage = useCallback(async (offset: number, append: boolean) => {
     if (geo === "muni" && !geocod) { setCatalog([]); return; }
     if (!theme && !debouncedQ) { setCatalog([]); return; }
+    const limit = debouncedQ ? 120 : CATALOG_PAGE;
     setCatalogLoading(true);
-    getWorkbenchFields({
-      theme: theme || undefined,
-      q: debouncedQ || undefined,
-      limit: debouncedQ ? 120 : 60,
-      ...geoParams,
-    })
-      .then(setCatalog)
-      .catch((e) => setErr(String(e)))
-      .finally(() => setCatalogLoading(false));
+    try {
+      const rows = await getWorkbenchFields({
+        theme: theme || undefined,
+        q: debouncedQ || undefined,
+        limit,
+        offset,
+        ...geoParams,
+      });
+      setCatalog((prev) => {
+        if (!append) return rows;
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...rows.filter((r) => !seen.has(r.id))];
+      });
+      setCatalogHasMore(rows.length >= limit);
+      setCatalogOffset(offset + limit);
+      setErr(null);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setCatalogLoading(false);
+    }
   }, [theme, debouncedQ, geoParams, geo, geocod]);
+
+  useEffect(() => {
+    setCatalogOffset(0);
+    void fetchCatalogPage(0, false);
+  }, [fetchCatalogPage]);
+
+  const loadMoreCatalog = useCallback(() => {
+    if (catalogLoading || !catalogHasMore) return;
+    void fetchCatalogPage(catalogOffset, true);
+  }, [catalogLoading, catalogHasMore, catalogOffset, fetchCatalogPage]);
+
+  useInfiniteScroll(catalogRef, loadMoreCatalog, catalogHasMore && !catalogLoading);
 
   useEffect(() => {
     if (geo !== "muni" || muniQ.trim().length < 2) { setMuniHits([]); return; }
@@ -431,7 +462,7 @@ export function BancadaPage() {
               <option key={t.theme} value={t.theme}>{t.theme} ({t.count})</option>
             ))}
           </select>
-          <div className="max-h-[46vh] space-y-1 overflow-y-auto">
+          <div ref={catalogRef} className="max-h-[46vh] space-y-1 overflow-y-auto">
             {geo === "muni" && !geocod && <div className="text-xs text-faint">Escolhe um município para ver campos disponíveis.</div>}
             {geo !== "muni" || geocod ? (
               !theme && !debouncedQ
@@ -448,6 +479,8 @@ export function BancadaPage() {
                 <div className="text-faint">{f.group} · {f.source}{f.unit ? ` · ${f.unit}` : ""}</div>
               </button>
             ))}
+            {catalogHasMore && <div data-infinite-sentinel className="h-1" />}
+            {catalogLoading && catalog.length > 0 && <div className="py-2 text-center text-[10px] text-faint">A carregar mais…</div>}
           </div>
         </Panel>
 
