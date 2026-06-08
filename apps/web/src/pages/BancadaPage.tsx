@@ -332,6 +332,11 @@ export function BancadaPage() {
   }
 
   const chartData = useMemo(() => data?.aligned ?? [], [data]);
+  const missingSeries = useMemo(() => {
+    if (!data || dataLoading) return [] as WorkbenchFieldRef[];
+    const loaded = new Set(data.series.map((s) => s.id));
+    return pinned.filter((p) => !loaded.has(p.id));
+  }, [data, pinned, dataLoading]);
   const dualAxis = useMemo(() => {
     if (!data?.series.length) return false;
     return new Set(data.series.map((s) => s.unit ?? "")).size >= 2;
@@ -491,7 +496,8 @@ export function BancadaPage() {
             ) : (
               <div className="flex flex-wrap gap-2">
                 {pinned.map((p, i) => (
-                  <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs"
+                  <span key={p.id} title={missingSeries.some((m) => m.id === p.id) ? "Sem série disponível para este recorte" : undefined}
+                    className={`inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs ${missingSeries.some((m) => m.id === p.id) ? "opacity-50" : ""}`}
                     style={{ borderColor: LINE_COLORS[i % LINE_COLORS.length] }}>
                     <span className="inline-block h-2 w-2 rounded-full" style={{ background: LINE_COLORS[i % LINE_COLORS.length] }} />
                     {p.label.slice(0, 48)}{p.label.length > 48 ? "…" : ""}
@@ -499,6 +505,11 @@ export function BancadaPage() {
                   </span>
                 ))}
               </div>
+            )}
+            {missingSeries.length > 0 && (
+              <p className="mt-2 text-[11px] text-amber-400/90">
+                {missingSeries.length} campo(s) sem dados para {geoLabel} — muitos indicadores INE só existem por NUTS, sexo ou categoria; escolhe outro ou usa Indicadores para o recorte exacto.
+              </p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={`rounded px-3 py-1 text-xs ${view === "combined" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("combined")}>Junto</button>

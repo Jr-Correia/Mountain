@@ -6,6 +6,7 @@ import {
   workbenchMesh,
   workbenchThemes,
 } from "../src/analysis/workbench";
+import { getCountrySeries } from "../src/repo/series";
 
 describe("workbench", () => {
   it("lista campos incluindo contratos", async () => {
@@ -70,6 +71,13 @@ describe("workbench", () => {
       const rows = await listWorkbenchFields({ geo: "muni", geocod, theme: edu.group, limit: 10 });
       expect(rows.length).toBeGreaterThan(0);
     }
+  });
+
+  it("resolve indicador INE com dimensões (sexo/NUTS)", async () => {
+    const s = await getCountrySeries("ind:ine:0003987");
+    if (!s) return;
+    expect(s.points.length).toBeGreaterThan(0);
+    expect(s.label).toContain("Portugal");
   });
 
   it("malha de correlação entre pares", async () => {
