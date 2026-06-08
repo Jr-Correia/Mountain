@@ -1,22 +1,50 @@
 import { Hono } from "hono";
 import { cached, ANALYSIS_TTL } from "../cache";
-import { composeWorkbench, listWorkbenchFields, workbenchThemes } from "../analysis/workbench";
+import {
+  composeWorkbench,
+  listWorkbenchFields,
+  searchWorkbenchMunicipios,
+  workbenchThemes,
+  type WorkbenchGeo,
+} from "../analysis/workbench";
 
 export const workbenchRoutes = new Hono();
 
-workbenchRoutes.get("/themes", async (c) =>
-  c.json(await cached("workbench:themes", ANALYSIS_TTL, workbenchThemes)));
+workbenchRoutes.get("/themes", async (c) => {
+  const { geo, geocod } = c.req.query();
+  const key = `workbench:themes:${geo ?? "pais"}:${geocod ?? ""}`;
+  return c.json(await cached(key, ANALYSIS_TTL, () => workbenchThemes({ geo: geo as WorkbenchGeo, geocod })));
+});
+
+workbenchRoutes.get("/municipios", async (c) => {
+  const { q } = c.req.query();
+  if (!q?.trim()) return c.json([]);
+  const key = `workbench:muni:${q.trim().toLowerCase()}`;
+  return c.json(await cached(key, ANALYSIS_TTL, () => searchWorkbenchMunicipios(q)));
+});
 
 workbenchRoutes.get("/fields", async (c) => {
-  const { theme, q } = c.req.query();
-  const key = `workbench:fields:${theme ?? ""}:${q ?? ""}`;
-  return c.json(await cached(key, ANALYSIS_TTL, () => listWorkbenchFields({ theme, q })));
+  const { theme, q, geo, geocod } = c.req.query();
+  const key = `workbench:fields:${geo ?? "pais"}:${geocod ?? ""}:${theme ?? ""}:${q ?? ""}`;
+  return c.json(await cached(key, ANALYSIS_TTL, () =>
+    listWorkbenchFields({ theme, q, geo: geo as WorkbenchGeo, geocod })));
 });
 
 workbenchRoutes.post("/compose", async (c) => {
-  const body = await c.req.json().catch(() => ({})) as { fields?: string[] };
+  const body = await c.req.json().catch(() => ({})) as {
+    fields?: string[];
+    geo?: WorkbenchGeo;
+    geocod?: string;
+  };
   const fields = Array.isArray(body.fields) ? body.fields.filter((x) => typeof x === "string") : [];
   if (fields.length === 0) return c.json({ error: "indica pelo menos um campo (fields[])" }, 400);
   if (fields.length > 8) return c.json({ error: "máximo 8 séries por painel" }, 400);
-  return c.json(await composeWorkbench(fields));
+  if (body.geo === "muni" && !body.geocod?.trim()) {
+    return c.json({ error: "geocod obrigatório quando geo=muni" }, 400);
+  }
+  try {
+    return c.json(await composeWorkbench(fields, { geo: body.geo, geocod: body.geocod }));
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : "erro a compor" }, 400);
+  }
 });
