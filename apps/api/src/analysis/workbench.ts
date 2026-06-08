@@ -1,6 +1,7 @@
 // Bancada — compor séries tempo×valor seleccionadas pelo utilizador (país ou município).
 import { sql } from "../db/client";
 import { getGeoSeries, type CountrySerie, type GeoScope } from "../repo/series";
+import { correlate } from "./correlate";
 
 export interface WorkbenchFieldRef {
   id: string;
@@ -135,4 +136,48 @@ export async function composeWorkbench(
     return row;
   });
   return { geo, geocod, municipio, series, aligned };
+}
+
+export interface WorkbenchMeshEdge {
+  x: string;
+  y: string;
+  xLabel: string;
+  yLabel: string;
+  rDiff: number | null;
+  verdict: string;
+}
+
+export interface WorkbenchMeshResult {
+  nodes: { id: string; label: string }[];
+  edges: WorkbenchMeshEdge[];
+}
+
+/** Correlação entre todos os pares de séries fixadas (malha de relações). */
+export async function workbenchMesh(
+  fieldIds: string[],
+  opts: { geo?: WorkbenchGeo; geocod?: string } = {},
+): Promise<WorkbenchMeshResult> {
+  const scope = geoScope(opts.geo ?? "pais", opts.geocod);
+  const unique = [...new Set(fieldIds)].slice(0, 8);
+  const series: CountrySerie[] = [];
+  for (const id of unique) {
+    const s = await getGeoSeries(id, scope);
+    if (s && s.points.length > 0) series.push(s);
+  }
+  const edges: WorkbenchMeshEdge[] = [];
+  for (let i = 0; i < series.length; i++) {
+    for (let j = i + 1; j < series.length; j++) {
+      const a = series[i]!;
+      const b = series[j]!;
+      const r = correlate(
+        { id: a.id, label: a.label, points: a.points },
+        { id: b.id, label: b.label, points: b.points },
+      );
+      edges.push({
+        x: a.id, y: b.id, xLabel: a.label, yLabel: b.label,
+        rDiff: r.rDiff, verdict: r.verdict,
+      });
+    }
+  }
+  return { nodes: series.map((s) => ({ id: s.id, label: s.label })), edges };
 }

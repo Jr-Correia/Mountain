@@ -7,7 +7,7 @@ export interface BancadaWorkspaceState {
   pinned: WorkbenchFieldRef[];
   theme: string;
   chartKind: ChartKind;
-  view: "chart" | "table";
+  view: "combined" | "split" | "table" | "mesh";
   geo: WorkbenchGeo;
   geocod: string;
   municipio: string;
@@ -32,7 +32,7 @@ const defaultState = (): BancadaWorkspaceState => ({
   pinned: [],
   theme: "",
   chartKind: "line",
-  view: "chart",
+  view: "combined",
   geo: "pais",
   geocod: "",
   municipio: "",
@@ -47,7 +47,14 @@ function migrateV1(): BancadaWorkspace | null {
       id: crypto.randomUUID(),
       name: "Painel anterior",
       updatedAt: Date.now(),
-      state: { ...defaultState(), ...v1, geo: "pais", geocod: "", municipio: "" },
+      state: {
+        ...defaultState(),
+        ...v1,
+        view: v1.view === "chart" ? "combined" : (v1.view ?? "combined"),
+        geo: "pais",
+        geocod: "",
+        municipio: "",
+      },
     };
   } catch {
     return null;
@@ -76,9 +83,15 @@ export function saveBancadaStore(store: BancadaStoreV2): void {
   localStorage.setItem(STORAGE_V2, JSON.stringify(store));
 }
 
+function normalizeView(v: string | undefined): BancadaWorkspaceState["view"] {
+  if (v === "chart" || v === "combined") return "combined";
+  if (v === "split" || v === "mesh" || v === "table") return v;
+  return "combined";
+}
+
 export function getActiveWorkspace(store: BancadaStoreV2): BancadaWorkspace {
-  const found = store.workspaces.find((w) => w.id === store.activeId);
-  return found ?? store.workspaces[0]!;
+  const found = store.workspaces.find((w) => w.id === store.activeId) ?? store.workspaces[0]!;
+  return { ...found, state: { ...found.state, view: normalizeView(found.state.view as string) } };
 }
 
 export function upsertWorkspace(store: BancadaStoreV2, ws: BancadaWorkspace): BancadaStoreV2 {

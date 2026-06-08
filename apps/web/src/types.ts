@@ -233,6 +233,14 @@ export interface WorkbenchComposeResult {
   series: CountrySerie[];
   aligned: { year: number; [key: string]: number | null }[];
 }
+export interface WorkbenchMeshEdge {
+  x: string; y: string; xLabel: string; yLabel: string;
+  rDiff: number | null; verdict: string;
+}
+export interface WorkbenchMeshResult {
+  nodes: { id: string; label: string }[];
+  edges: WorkbenchMeshEdge[];
+}
 
 export interface DiscoveryRow {
   id: string; x_id: string; y_id: string;

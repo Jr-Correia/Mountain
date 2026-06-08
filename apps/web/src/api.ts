@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio, WorkbenchMeshResult } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -320,4 +320,16 @@ export async function composeWorkbench(
     body: JSON.stringify({ fields, ...opts }),
   });
   return asJson(r, "compor bancada");
+}
+
+export async function getWorkbenchMesh(
+  fields: string[],
+  opts: { geo?: "pais" | "muni"; geocod?: string } = {},
+): Promise<WorkbenchMeshResult> {
+  const r = await fetch(`${BASE}/workbench/mesh`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ fields, ...opts }),
+  });
+  return asJson(r, "malha bancada");
 }

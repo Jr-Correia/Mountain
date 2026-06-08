@@ -4,6 +4,7 @@ import {
   composeWorkbench,
   listWorkbenchFields,
   searchWorkbenchMunicipios,
+  workbenchMesh,
   workbenchThemes,
   type WorkbenchGeo,
 } from "../analysis/workbench";
@@ -46,5 +47,24 @@ workbenchRoutes.post("/compose", async (c) => {
     return c.json(await composeWorkbench(fields, { geo: body.geo, geocod: body.geocod }));
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : "erro a compor" }, 400);
+  }
+});
+
+workbenchRoutes.post("/mesh", async (c) => {
+  const body = await c.req.json().catch(() => ({})) as {
+    fields?: string[];
+    geo?: WorkbenchGeo;
+    geocod?: string;
+  };
+  const fields = Array.isArray(body.fields) ? body.fields.filter((x) => typeof x === "string") : [];
+  if (fields.length < 2) return c.json({ error: "indica pelo menos dois campos para a malha" }, 400);
+  if (fields.length > 8) return c.json({ error: "máximo 8 séries" }, 400);
+  if (body.geo === "muni" && !body.geocod?.trim()) {
+    return c.json({ error: "geocod obrigatório quando geo=muni" }, 400);
+  }
+  try {
+    return c.json(await workbenchMesh(fields, { geo: body.geo, geocod: body.geocod }));
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : "erro na malha" }, 400);
   }
 });

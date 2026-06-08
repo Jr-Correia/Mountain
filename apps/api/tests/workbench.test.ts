@@ -3,6 +3,7 @@ import {
   composeWorkbench,
   listWorkbenchFields,
   searchWorkbenchMunicipios,
+  workbenchMesh,
 } from "../src/analysis/workbench";
 
 describe("workbench", () => {
@@ -36,5 +37,15 @@ describe("workbench", () => {
     expect(r.geo).toBe("muni");
     expect(r.geocod).toBe(geocod);
     if (r.series.length > 0) expect(r.aligned.length).toBeGreaterThan(0);
+  });
+
+  it("malha de correlação entre pares", async () => {
+    const ind = (await listWorkbenchFields()).find((x) => x.id.startsWith("ind:"));
+    const ids = ["contracts:total_value", ...(ind ? [ind.id] : [])];
+    if (ids.length < 2) return;
+    const m = await workbenchMesh(ids);
+    expect(m.nodes.length).toBe(2);
+    expect(m.edges.length).toBe(1);
+    expect(m.edges[0]).toHaveProperty("verdict");
   });
 });
