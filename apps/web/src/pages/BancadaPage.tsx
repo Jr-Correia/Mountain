@@ -1,33 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { PageHead, Panel } from "../components/system/Panel";
-import { getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate } from "../api";
-import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult } from "../types";
+import {
+  getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate, getWorkbenchMunicipios,
+} from "../api";
+import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult, WorkbenchMunicipio } from "../types";
 import { num } from "../format";
+import {
+  type BancadaWorkspaceState, type ChartKind, type WorkbenchGeo,
+  loadBancadaStore, saveBancadaStore, getActiveWorkspace, upsertWorkspace,
+} from "../lib/bancada-workspaces";
 
 const LINE_COLORS = ["#d8a64a", "#6ea8fe", "#4ec5b8", "#e5575b", "#b07cff", "#7c9cff", "#f472b6", "#86efac"];
-const STORAGE_KEY = "mountain:bancada:v1";
-
-type ChartKind = "line" | "bar";
-
-interface BancadaSaved {
-  pinned: WorkbenchFieldRef[];
-  theme: string;
-  chartKind: ChartKind;
-  view: "chart" | "table";
-}
-
-function loadSaved(): Partial<BancadaSaved> | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as BancadaSaved) : null;
-  } catch {
-    return null;
-  }
-}
 
 function fmtCompact(v: number): string {
   const a = Math.abs(v);
@@ -106,17 +93,111 @@ function CorrelatePanel({ pinned }: { pinned: WorkbenchFieldRef[] }) {
 
 export function BancadaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const saved = useMemo(() => loadSaved(), []);
+  const storeRef = useRef(loadBancadaStore());
+  const activeWs = useMemo(() => getActiveWorkspace(storeRef.current), [storeRef.current.activeId]);
+
+  const [workspaceId, setWorkspaceId] = useState(activeWs.id);
+  const [workspaceName, setWorkspaceName] = useState(activeWs.name);
+  const [workspaces, setWorkspaces] = useState(storeRef.current.workspaces);
+
   const [themes, setThemes] = useState<{ theme: string; count: number }[]>([]);
-  const [theme, setTheme] = useState(saved?.theme ?? "");
+  const [theme, setTheme] = useState(activeWs.state.theme);
   const [q, setQ] = useState("");
   const [catalog, setCatalog] = useState<WorkbenchFieldRef[]>([]);
-  const [pinned, setPinned] = useState<WorkbenchFieldRef[]>(saved?.pinned ?? []);
+  const [pinned, setPinned] = useState<WorkbenchFieldRef[]>(activeWs.state.pinned);
+  const [geo, setGeo] = useState<WorkbenchGeo>(activeWs.state.geo);
+  const [geocod, setGeocod] = useState(activeWs.state.geocod);
+  const [municipio, setMunicipio] = useState(activeWs.state.municipio);
+  const [muniQ, setMuniQ] = useState("");
+  const [muniHits, setMuniHits] = useState<WorkbenchMunicipio[]>([]);
+
   const [data, setData] = useState<WorkbenchComposeResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [view, setView] = useState<"chart" | "table">(saved?.view ?? "chart");
-  const [chartKind, setChartKind] = useState<ChartKind>(saved?.chartKind ?? "line");
+  const [view, setView] = useState<"chart" | "table">(activeWs.state.view);
+  const [chartKind, setChartKind] = useState<ChartKind>(activeWs.state.chartKind);
+
+  const geoParams = useMemo(() => ({
+    geo,
+    geocod: geo === "muni" && geocod ? geocod : undefined,
+  }), [geo, geocod]);
+
+  function persistState(next?: Partial<BancadaWorkspaceState>) {
+    const state: BancadaWorkspaceState = {
+      pinned, theme, chartKind, view, geo, geocod, municipio, ...next,
+    };
+    const ws = { id: workspaceId, name: workspaceName, updatedAt: Date.now(), state };
+    const store = upsertWorkspace({ activeId: workspaceId, workspaces }, ws);
+    storeRef.current = store;
+    saveBancadaStore(store);
+    setWorkspaces(store.workspaces);
+  }
+
+  function loadWorkspace(id: string) {
+    const ws = workspaces.find((w) => w.id === id);
+    if (!ws) return;
+    setWorkspaceId(ws.id);
+    setWorkspaceName(ws.name);
+    setPinned(ws.state.pinned);
+    setTheme(ws.state.theme);
+    setChartKind(ws.state.chartKind);
+    setView(ws.state.view);
+    setGeo(ws.state.geo);
+    setGeocod(ws.state.geocod);
+    setMunicipio(ws.state.municipio);
+    const store = { activeId: id, workspaces };
+    storeRef.current = store;
+    saveBancadaStore(store);
+  }
+
+  function newWorkspace() {
+    const ws = {
+      id: crypto.randomUUID(),
+      name: `Painel ${workspaces.length + 1}`,
+      updatedAt: Date.now(),
+      state: { pinned: [], theme: themes[0]?.theme ?? "", chartKind: "line" as ChartKind, view: "chart" as const, geo: "pais" as WorkbenchGeo, geocod: "", municipio: "" },
+    };
+    const store = upsertWorkspace({ activeId: ws.id, workspaces }, ws);
+    storeRef.current = store;
+    saveBancadaStore(store);
+    setWorkspaces(store.workspaces);
+    loadWorkspace(ws.id);
+  }
+
+  function saveAs() {
+    const name = window.prompt("Nome do painel guardado:", workspaceName);
+    if (!name?.trim()) return;
+    const ws = {
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      updatedAt: Date.now(),
+      state: { pinned, theme, chartKind, view, geo, geocod, municipio },
+    };
+    const store = upsertWorkspace({ activeId: ws.id, workspaces }, ws);
+    storeRef.current = store;
+    saveBancadaStore(store);
+    setWorkspaces(store.workspaces);
+    setWorkspaceId(ws.id);
+    setWorkspaceName(ws.name);
+  }
+
+  function renameWorkspace() {
+    const name = window.prompt("Novo nome:", workspaceName);
+    if (!name?.trim()) return;
+    setWorkspaceName(name.trim());
+    setTimeout(() => persistState(), 0);
+  }
+
+  function deleteWorkspace() {
+    if (workspaces.length <= 1) { setErr("Tem de existir pelo menos um painel."); return; }
+    if (!window.confirm(`Apagar "${workspaceName}"?`)) return;
+    const rest = workspaces.filter((w) => w.id !== workspaceId);
+    const store = { activeId: rest[0]!.id, workspaces: rest };
+    storeRef.current = store;
+    saveBancadaStore(store);
+    setWorkspaces(rest);
+    loadWorkspace(rest[0]!.id);
+  }
 
   useEffect(() => {
     const fromUrl = searchParams.get("f")?.split(",").filter(Boolean) ?? [];
@@ -130,37 +211,47 @@ export function BancadaPage() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    getWorkbenchThemes().then((t) => {
+    persistState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinned, theme, chartKind, view, geo, geocod, municipio, workspaceId, workspaceName]);
+
+  useEffect(() => {
+    getWorkbenchThemes(geoParams).then((t) => {
       setThemes(t);
       if (!theme && t[0]) setTheme(t[0].theme);
     }).catch((e) => setErr(String(e)));
-  }, [theme]);
+  }, [theme, geoParams]);
 
   useEffect(() => {
+    if (geo === "muni" && !geocod) { setCatalog([]); return; }
     setLoading(true);
-    getWorkbenchFields({ theme: theme || undefined, q: q || undefined })
+    getWorkbenchFields({ theme: theme || undefined, q: q || undefined, ...geoParams })
       .then(setCatalog)
       .catch((e) => setErr(String(e)))
       .finally(() => setLoading(false));
-  }, [theme, q]);
+  }, [theme, q, geoParams, geo, geocod]);
 
   useEffect(() => {
-    const payload: BancadaSaved = { pinned, theme, chartKind, view };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [pinned, theme, chartKind, view]);
+    if (geo !== "muni" || muniQ.trim().length < 2) { setMuniHits([]); return; }
+    const t = setTimeout(() => {
+      getWorkbenchMunicipios(muniQ).then(setMuniHits).catch(() => setMuniHits([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [muniQ, geo]);
 
   const refresh = useCallback(async (ids: string[]) => {
     if (ids.length === 0) { setData(null); return; }
+    if (geo === "muni" && !geocod) { setData(null); return; }
     setLoading(true); setErr(null);
     try {
-      setData(await composeWorkbench(ids));
+      setData(await composeWorkbench(ids, geoParams));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setData(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [geo, geocod, geoParams]);
 
   useEffect(() => {
     void refresh(pinned.map((p) => p.id));
@@ -177,13 +268,24 @@ export function BancadaPage() {
     setPinned((p) => p.filter((x) => x.id !== id));
   }
 
+  function selectMuni(m: WorkbenchMunicipio) {
+    setGeocod(m.geocod);
+    setMunicipio(m.municipio);
+    setMuniQ(m.municipio);
+    setMuniHits([]);
+    setPinned([]);
+  }
+
   const chartData = useMemo(() => data?.aligned ?? [], [data]);
   const dualAxis = useMemo(() => {
     if (!data?.series.length) return false;
-    const units = new Set(data.series.map((s) => s.unit ?? ""));
-    return units.size >= 2;
+    return new Set(data.series.map((s) => s.unit ?? "")).size >= 2;
   }, [data]);
   const yAxisMap = useMemo(() => (data ? axisForSeries(data.series, dualAxis) : {}), [data, dualAxis]);
+
+  const geoLabel = geo === "muni" && (municipio || geocod)
+    ? `município × ano (${municipio || geocod})`
+    : "país × ano";
 
   const chartEl = data?.series.length ? (
     <div style={{ width: "100%", height: 360 }}>
@@ -203,18 +305,8 @@ export function BancadaPage() {
             />
             <Legend formatter={(id: string) => data.series.find((s) => s.id === id)?.label.slice(0, 28) ?? id} />
             {data.series.map((s, i) => (
-              <Line
-                key={s.id}
-                yAxisId={yAxisMap[s.id]}
-                type="monotone"
-                dataKey={s.id}
-                name={s.id}
-                stroke={LINE_COLORS[i % LINE_COLORS.length]}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-                isAnimationActive={false}
-              />
+              <Line key={s.id} yAxisId={yAxisMap[s.id]} type="monotone" dataKey={s.id} name={s.id}
+                stroke={LINE_COLORS[i % LINE_COLORS.length]} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
             ))}
           </LineChart>
         ) : (
@@ -232,14 +324,8 @@ export function BancadaPage() {
             />
             <Legend formatter={(id: string) => data.series.find((s) => s.id === id)?.label.slice(0, 28) ?? id} />
             {data.series.map((s, i) => (
-              <Bar
-                key={s.id}
-                yAxisId={yAxisMap[s.id]}
-                dataKey={s.id}
-                name={s.id}
-                fill={LINE_COLORS[i % LINE_COLORS.length]}
-                isAnimationActive={false}
-              />
+              <Bar key={s.id} yAxisId={yAxisMap[s.id]} dataKey={s.id} name={s.id}
+                fill={LINE_COLORS[i % LINE_COLORS.length]} isAnimationActive={false} />
             ))}
           </BarChart>
         )}
@@ -252,38 +338,81 @@ export function BancadaPage() {
       <PageHead
         crumb="Análise / Bancada"
         title="Bancada de investigação"
-        desc="Escolhe campos do catálogo, fixa-os no painel e vê séries alinhadas por ano. Cruza contratos com indicadores (educação, saúde, finanças…)."
+        desc="Escolhe campos do catálogo, fixa-os no painel e vê séries alinhadas por ano — a nível país ou município."
       />
 
       {err && <div className="mb-3 text-sm text-red-400">{err}</div>}
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: "minmax(260px, 320px) 1fr", alignItems: "start" }}>
+      <Panel title="Painéis guardados" bodyStyle={{ padding: 12 }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className="rounded border border-line bg-surface px-2 py-1.5 text-sm"
+            value={workspaceId}
+            onChange={(e) => loadWorkspace(e.target.value)}
+          >
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>{w.name}</option>
+            ))}
+          </select>
+          <button type="button" className="rounded border border-line px-2 py-1 text-xs" onClick={newWorkspace}>Novo</button>
+          <button type="button" className="rounded border border-line px-2 py-1 text-xs" onClick={saveAs}>Guardar como…</button>
+          <button type="button" className="rounded border border-line px-2 py-1 text-xs" onClick={renameWorkspace}>Renomear</button>
+          <button type="button" className="rounded border border-line px-2 py-1 text-xs text-red-400" onClick={deleteWorkspace}>Apagar</button>
+        </div>
+      </Panel>
+
+      <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: "minmax(260px, 320px) 1fr", alignItems: "start" }}>
         <Panel title="Catálogo de campos" bodyStyle={{ padding: 12 }}>
+          <div className="mb-3 flex gap-1">
+            <button type="button" className={`flex-1 rounded px-2 py-1 text-xs ${geo === "pais" ? "bg-gold/20 text-gold" : "border border-line"}`}
+              onClick={() => { setGeo("pais"); setPinned([]); }}>País</button>
+            <button type="button" className={`flex-1 rounded px-2 py-1 text-xs ${geo === "muni" ? "bg-gold/20 text-gold" : "border border-line"}`}
+              onClick={() => setGeo("muni")}>Município</button>
+          </div>
+          {geo === "muni" && (
+            <div className="relative mb-3">
+              <input
+                className="w-full rounded border border-line bg-surface px-2 py-1.5 text-sm"
+                placeholder="Pesquisar concelho…"
+                value={muniQ}
+                onChange={(e) => setMuniQ(e.target.value)}
+              />
+              {muniHits.length > 0 && (
+                <div className="absolute z-10 mt-1 max-h-40 w-full overflow-auto rounded border border-line bg-surface shadow-lg">
+                  {muniHits.map((m) => (
+                    <button key={m.geocod} type="button" className="block w-full px-2 py-1.5 text-left text-xs hover:bg-gold/10"
+                      onClick={() => selectMuni(m)}>
+                      {m.municipio} <span className="text-faint">({m.distrito})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {geocod && <div className="mt-1 text-[11px] text-faint">Seleccionado: {municipio || geocod}</div>}
+            </div>
+          )}
           <input
             className="mb-2 w-full rounded border border-line bg-surface px-2 py-1.5 text-sm"
-            placeholder="Pesquisar…"
+            placeholder="Pesquisar campos…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            disabled={geo === "muni" && !geocod}
           />
           <select
             className="mb-3 w-full rounded border border-line bg-surface px-2 py-1.5 text-sm"
             value={theme}
             onChange={(e) => setTheme(e.target.value)}
+            disabled={geo === "muni" && !geocod}
           >
             {themes.map((t) => (
               <option key={t.theme} value={t.theme}>{t.theme} ({t.count})</option>
             ))}
           </select>
-          <div className="max-h-[52vh] space-y-1 overflow-y-auto">
-            {loading && catalog.length === 0 && <div className="text-xs text-faint">A carregar…</div>}
+          <div className="max-h-[46vh] space-y-1 overflow-y-auto">
+            {geo === "muni" && !geocod && <div className="text-xs text-faint">Escolhe um município para ver campos disponíveis.</div>}
+            {loading && catalog.length === 0 && geocod && <div className="text-xs text-faint">A carregar…</div>}
             {catalog.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => pin(f)}
-                disabled={pinned.some((p) => p.id === f.id)}
-                className="w-full rounded border border-line/60 bg-ink/30 px-2 py-2 text-left text-xs transition hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40"
-              >
+              <button key={f.id} type="button" onClick={() => pin(f)} disabled={pinned.some((p) => p.id === f.id)}
+                className="w-full rounded border border-line/60 bg-ink/30 px-2 py-2 text-left text-xs transition hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40">
                 <div className="font-medium text-text">{f.label}</div>
                 <div className="text-faint">{f.group} · {f.source}{f.unit ? ` · ${f.unit}` : ""}</div>
               </button>
@@ -292,17 +421,14 @@ export function BancadaPage() {
         </Panel>
 
         <div className="flex flex-col gap-3">
-          <Panel title="Painel (séries fixadas)" bodyStyle={{ padding: 12 }}>
+          <Panel title={`Painel: ${workspaceName}`} bodyStyle={{ padding: 12 }}>
             {pinned.length === 0 ? (
-              <p className="text-sm text-faint">Clica num campo à esquerda para o adicionar. Agrupa automaticamente por <strong>ano</strong>. O painel guarda-se no browser.</p>
+              <p className="text-sm text-faint">Clica num campo à esquerda. Agrupa por <strong>ano</strong>. Vários painéis guardados no browser.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {pinned.map((p, i) => (
-                  <span
-                    key={p.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs"
-                    style={{ borderColor: LINE_COLORS[i % LINE_COLORS.length] }}
-                  >
+                  <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs"
+                    style={{ borderColor: LINE_COLORS[i % LINE_COLORS.length] }}>
                     <span className="inline-block h-2 w-2 rounded-full" style={{ background: LINE_COLORS[i % LINE_COLORS.length] }} />
                     {p.label.slice(0, 48)}{p.label.length > 48 ? "…" : ""}
                     <button type="button" className="text-faint hover:text-text" onClick={() => unpin(p.id)} aria-label="Remover">×</button>
@@ -321,17 +447,12 @@ export function BancadaPage() {
               )}
               {pinned.length > 0 && (
                 <>
-                  <button
-                    type="button"
-                    className="text-xs text-faint hover:text-gold"
-                    onClick={() => {
-                      const f = pinned.map((p) => p.id).join(",");
-                      void navigator.clipboard.writeText(`${window.location.origin}/bancada?f=${encodeURIComponent(f)}`);
-                    }}
-                  >
-                    Copiar link
-                  </button>
-                  <button type="button" className="ml-auto text-xs text-faint hover:text-text" onClick={() => setPinned([])}>Limpar painel</button>
+                  <button type="button" className="text-xs text-faint hover:text-gold" onClick={() => {
+                    const f = pinned.map((p) => p.id).join(",");
+                    const g = geo === "muni" && geocod ? `&geo=muni&geocod=${geocod}` : "";
+                    void navigator.clipboard.writeText(`${window.location.origin}/bancada?f=${encodeURIComponent(f)}${g}`);
+                  }}>Copiar link</button>
+                  <button type="button" className="ml-auto text-xs text-faint hover:text-text" onClick={() => setPinned([])}>Limpar</button>
                 </>
               )}
             </div>
@@ -339,7 +460,9 @@ export function BancadaPage() {
 
           <Panel title={view === "chart" ? "Séries por ano" : "Dados alinhados"} bodyStyle={{ padding: 12 }}>
             {!data?.series.length ? (
-              <div className="flex h-48 items-center justify-center text-sm text-faint">Adiciona campos ao painel para ver o cruzamento.</div>
+              <div className="flex h-48 items-center justify-center text-sm text-faint">
+                {geo === "muni" && !geocod ? "Selecciona um município." : "Adiciona campos ao painel."}
+              </div>
             ) : view === "table" ? (
               <div className="max-h-[50vh] overflow-auto">
                 <table className="w-full text-xs">
@@ -354,9 +477,7 @@ export function BancadaPage() {
                       <tr key={row.year} className="border-t border-line/40">
                         <td className="px-2 py-1 font-mono">{row.year}</td>
                         {data.series.map((s) => (
-                          <td key={s.id} className="px-2 py-1 tabular-nums">
-                            {row[s.id] == null ? "—" : num(row[s.id] as number)}
-                          </td>
+                          <td key={s.id} className="px-2 py-1 tabular-nums">{row[s.id] == null ? "—" : num(row[s.id] as number)}</td>
                         ))}
                       </tr>
                     ))}
@@ -365,11 +486,11 @@ export function BancadaPage() {
               </div>
             ) : chartEl}
             <p className="mt-2 text-[11px] text-faint">
-              Eixo: país × ano.{dualAxis ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
+              Eixo: {geoLabel}.{dualAxis ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
             </p>
           </Panel>
 
-          {pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
+          {geo === "pais" && pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
         </div>
       </div>
     </div></div>

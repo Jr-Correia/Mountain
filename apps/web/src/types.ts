@@ -221,7 +221,15 @@ export interface OkrRow {
 export interface WorkbenchFieldRef {
   id: string; label: string; unit: string | null; source: string; group: string;
 }
+export interface WorkbenchMunicipio {
+  geocod: string;
+  municipio: string;
+  distrito: string;
+}
 export interface WorkbenchComposeResult {
+  geo: "pais" | "muni";
+  geocod: string | null;
+  municipio: string | null;
   series: CountrySerie[];
   aligned: { year: number; [key: string]: number | null }[];
 }
