@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -291,4 +291,22 @@ export async function getLensKpis(id: string): Promise<LensKpiResult> {
 
 export async function getDiscoveries(): Promise<DiscoveryRow[]> {
   return asJson<DiscoveryRow[]>(await fetch(`${BASE}/discoveries`), "descobertas");
+}
+
+export async function getWorkbenchThemes(): Promise<{ theme: string; count: number }[]> {
+  return asJson(await fetch(`${BASE}/workbench/themes`), "temas bancada");
+}
+
+export async function getWorkbenchFields(params: { theme?: string; q?: string } = {}): Promise<WorkbenchFieldRef[]> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  return asJson(await fetch(`${BASE}/workbench/fields${qs ? `?${qs}` : ""}`), "campos bancada");
+}
+
+export async function composeWorkbench(fields: string[]): Promise<WorkbenchComposeResult> {
+  const r = await fetch(`${BASE}/workbench/compose`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ fields }),
+  });
+  return asJson(r, "compor bancada");
 }

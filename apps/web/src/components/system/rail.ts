@@ -20,6 +20,7 @@ import {
   Link2,
   Layers,
   Sparkles,
+  LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
 
@@ -55,6 +56,7 @@ export const RAIL_GROUPS: RailGroup[] = [
       { to: "/relacionar", label: "Relacionar", icon: Link2 },
       { to: "/lentes", label: "Lentes", icon: Layers },
       { to: "/descobertas", label: "Descobertas", icon: Sparkles },
+      { to: "/bancada", label: "Bancada", icon: LayoutGrid },
     ],
   },
   {
