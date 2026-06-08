@@ -18,6 +18,8 @@ import {
   MessageCircle,
   Library,
   Link2,
+  Layers,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +53,8 @@ export const RAIL_GROUPS: RailGroup[] = [
       { to: "/historico", label: "Histórico", icon: History },
       { to: "/indicadores", label: "Indicadores", icon: TrendingUp },
       { to: "/relacionar", label: "Relacionar", icon: Link2 },
+      { to: "/lentes", label: "Lentes", icon: Layers },
+      { to: "/descobertas", label: "Descobertas", icon: Sparkles },
     ],
   },
   {

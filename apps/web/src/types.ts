@@ -189,3 +189,38 @@ export interface RelateResult {
   alignedDiff: { dx: number; dy: number }[];
   sources: { kind: string; id: string; label: string }[];
 }
+
+export interface LensSummary {
+  id: string; audience: string; title: string; rationale: string; indicatorCount: number;
+}
+export type KpiSignal = "green" | "red" | "gray";
+export interface KpiRow {
+  seriesId: string; label: string; unit: string | null; source: string;
+  year: number | null; value: number | null; prevYear: number | null; prevValue: number | null;
+  delta: number | null; deltaPct: number | null;
+  polarity: "higher_better" | "lower_better" | "neutral"; signal: KpiSignal; spanYears: number;
+}
+export interface LensKpiResult {
+  lens: { id: string; title: string; audience: string; rationale: string };
+  kpis: KpiRow[];
+  okrs: OkrRow[];
+  highlightedRelations: { x: string; y: string; note: string }[];
+}
+export type OkrStatus = "on_track" | "off_track" | "no_target" | "no_value";
+export interface OkrRow {
+  seriesId: string;
+  targetValue: number | null;
+  targetYear: number | null;
+  targetKind: string | null;
+  sourceUrl: string | null;
+  progressPct: number | null;
+  gap: number | null;
+  status: OkrStatus;
+}
+
+export interface DiscoveryRow {
+  id: string; x_id: string; y_id: string;
+  n_obs: number | null; r_diff: number | null; p_value: number | null; q_value: number | null;
+  correlate_verdict: string | null; status: string; surprise?: number;
+  result?: { xLabel?: string; yLabel?: string; xSource?: string; ySource?: string; avisos?: string[] };
+}

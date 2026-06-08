@@ -178,3 +178,37 @@ export function fisherZci(r: number, n: number, conf = 0.95): [number, number] {
   const back = (v: number) => (Math.exp(2 * v) - 1) / (Math.exp(2 * v) + 1);
   return [back(lo), back(hi)];
 }
+
+/** CDF da normal padrão (aproximação Abramowitz & Stegun). */
+export function normalCdf(x: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const d = 0.3989423 * Math.exp(-x * x / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return x >= 0 ? 1 - p : p;
+}
+
+/** p-value bilateral aproximado para r de Pearson (n ≥ 4). */
+export function fisherPValue(r: number, n: number): number {
+  if (n < 4 || !Number.isFinite(r) || Math.abs(r) >= 1) return 1;
+  const t = r * Math.sqrt((n - 2) / (1 - r * r));
+  return Math.min(1, Math.max(0, 2 * (1 - normalCdf(Math.abs(t)))));
+}
+
+/**
+ * Benjamini-Hochberg FDR sobre uma família de p-values (ordem de entrada preservada).
+ * Devolve q-values na mesma ordem dos p-values de entrada.
+ */
+export function benjaminiHochberg(pValues: number[]): number[] {
+  const m = pValues.length;
+  if (m === 0) return [];
+  const indexed = pValues.map((p, i) => ({ p: Math.min(1, Math.max(0, p)), i }))
+    .sort((a, b) => a.p - b.p);
+  const q = new Array<number>(m).fill(1);
+  let minQ = 1;
+  for (let k = m; k >= 1; k--) {
+    const { p, i } = indexed[k - 1]!;
+    minQ = Math.min(minQ, (p * m) / k);
+    q[i] = minQ;
+  }
+  return q;
+}
