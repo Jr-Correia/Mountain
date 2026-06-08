@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getRelateSeries, getRelate } from "../api";
 import type { CountrySerie, RelateResult } from "../types";
 
 const SEED_X = "contracts:total_value";
 
 export function RelacionarPage() {
+  const [params] = useSearchParams();
   const [series, setSeries] = useState<CountrySerie[]>([]);
-  const [x, setX] = useState(SEED_X);
-  const [y, setY] = useState("");
+  const [x, setX] = useState(params.get("x") || SEED_X);
+  const [y, setY] = useState(params.get("y") || "");
   const [res, setRes] = useState<RelateResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
