@@ -1,6 +1,6 @@
-// Adaptador: projeta indicadores país e os agregados de contratos numa CountrySerie
-// (forma tempo×valor a nível país). Só país×ano — município/NUTS ficam para depois.
+// Adaptador: projeta indicadores e contratos numa CountrySerie (tempo×valor).
 import { sql } from "../db/client";
+import { byGeocod } from "./muni-crosswalk";
 
 export interface CountrySerie {
   id: string;
@@ -48,6 +48,50 @@ async function contractSeriesRows(col: "total_value" | "n_contracts") {
   return sql`
     SELECT period_year, n_contracts::float8 AS value
     FROM mv_series_contracts WHERE period_year IS NOT NULL ORDER BY period_year`;
+}
+
+export type GeoScope = { geo: "pais" } | { geo: "muni"; geocod: string };
+
+export async function getGeoSeries(id: string, scope: GeoScope): Promise<CountrySerie | null> {
+  if (scope.geo === "pais") return getCountrySeries(id);
+  return getMuniSeries(id, scope.geocod);
+}
+
+async function getMuniSeries(id: string, geocod: string): Promise<CountrySerie | null> {
+  const g = String(geocod).trim().padStart(4, "0");
+  const cross = await byGeocod(g);
+  const suffix = cross ? ` (${cross.municipio})` : "";
+
+  if (id in CONTRACT_SERIES) {
+    const { label, col, unit } = CONTRACT_SERIES[id]!;
+    const rows = col === "total_value"
+      ? await sql`SELECT period_year, total_value::float8 AS value FROM mv_series_contracts_muni WHERE geocod = ${g} AND period_year IS NOT NULL ORDER BY period_year`
+      : await sql`SELECT period_year, n_contracts::float8 AS value FROM mv_series_contracts_muni WHERE geocod = ${g} AND period_year IS NOT NULL ORDER BY period_year`;
+    const points = rows.map((r) => ({ year: Number(r.period_year), value: Number(r.value) }));
+    return { id, label: label + suffix, unit, source: "BASE", points, span: spanOf(points) };
+  }
+  if (id.startsWith("ind:")) {
+    const indId = id.slice(4);
+    const [ind] = await sql`SELECT id, name, unit, source FROM indicators WHERE id = ${indId}`;
+    if (!ind) return null;
+    let rows = await sql`
+      SELECT period_year, value::float8 AS value
+      FROM indicator_values
+      WHERE indicator_id = ${indId} AND region_code = ${g} AND value IS NOT NULL
+        AND category = '' AND period_year IS NOT NULL
+      ORDER BY period_year`;
+    if (rows.length === 0 && cross) {
+      rows = await sql`
+        SELECT period_year, value::float8 AS value
+        FROM indicator_values
+        WHERE indicator_id = ${indId} AND region ILIKE ${cross.municipio} AND value IS NOT NULL
+          AND category = '' AND period_year IS NOT NULL
+        ORDER BY period_year`;
+    }
+    const points = rows.map((r) => ({ year: Number(r.period_year), value: Number(r.value) }));
+    return { id, label: ind.name + suffix, unit: ind.unit, source: ind.source, points, span: spanOf(points) };
+  }
+  return null;
 }
 
 export async function getCountrySeries(id: string): Promise<CountrySerie | null> {

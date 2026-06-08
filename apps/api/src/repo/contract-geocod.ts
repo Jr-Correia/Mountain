@@ -26,20 +26,23 @@ export async function backfillContractGeocods(opts: { batchSize?: number; maxBat
     if (rows.length === 0) break;
 
     const updates: { id: string; geocod: string }[] = [];
+    const skipped: string[] = [];
     for (const r of rows) {
       scanned++;
       const geocod = geocodForContract(r.execution_location, r.contracting_authority, lookup);
       if (geocod) updates.push({ id: r.id, geocod });
+      else skipped.push(r.id);
     }
 
-    if (updates.length > 0) {
-      await sql.begin(async (tx) => {
-        for (const u of updates) {
-          await tx`UPDATE contracts SET geocod = ${u.geocod} WHERE id = ${u.id}`;
-        }
-      });
-      updated += updates.length;
-    }
+    await sql.begin(async (tx) => {
+      for (const u of updates) {
+        await tx`UPDATE contracts SET geocod = ${u.geocod} WHERE id = ${u.id}`;
+      }
+      if (skipped.length > 0) {
+        await tx`UPDATE contracts SET geocod = '' WHERE id = ANY(${skipped})`;
+      }
+    });
+    updated += updates.length;
 
     batches++;
     if (rows.length < batchSize) break;
@@ -52,7 +55,7 @@ export async function backfillContractGeocods(opts: { batchSize?: number; maxBat
 export async function geocodCoverage(): Promise<{ total: number; withGeocod: number; pct: number }> {
   const [row] = await sql`
     SELECT count(*)::bigint AS total,
-           count(*) FILTER (WHERE geocod IS NOT NULL)::bigint AS with_geocod
+           count(*) FILTER (WHERE geocod IS NOT NULL AND geocod <> '')::bigint AS with_geocod
     FROM contracts`;
   const total = Number(row.total);
   const withGeocod = Number(row.with_geocod);
