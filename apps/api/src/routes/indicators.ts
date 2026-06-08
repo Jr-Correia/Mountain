@@ -6,11 +6,15 @@ export const indicators = new Hono();
 
 // Catálogo de indicadores (filtra por tema/fonte/texto). Cacheado — só muda na ingestão.
 indicators.get("/", async (c) => {
-  const { theme, source, q } = c.req.query();
+  const { theme, source, q, limit, offset } = c.req.query();
   const data = await cached(
-    `indicators:list:${theme ?? ""}:${source ?? ""}:${q ?? ""}`,
+    `indicators:list:${theme ?? ""}:${source ?? ""}:${q ?? ""}:${limit ?? ""}:${offset ?? ""}`,
     ANALYSIS_TTL,
-    () => listIndicators({ theme, source, q }),
+    () => listIndicators({
+      theme, source, q,
+      limit: limit ? Number(limit) : undefined,
+      offset: offset ? Number(offset) : undefined,
+    }),
   );
   return c.json(data);
 });

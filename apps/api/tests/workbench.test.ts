@@ -12,6 +12,25 @@ describe("workbench", () => {
     expect(f.some((x) => x.id === "contracts:total_value")).toBe(true);
   });
 
+  it("limita campos sem carregar o catálogo inteiro", async () => {
+    const all = await listWorkbenchFields({ limit: 500 });
+    const few = await listWorkbenchFields({ limit: 5 });
+    expect(few.length).toBeLessThanOrEqual(7);
+    if (all.length > 10) expect(few.length).toBeLessThan(all.length);
+  });
+
+  it("resolve campos por id", async () => {
+    const f = await listWorkbenchFields({ ids: ["contracts:total_value", "contracts:n_contracts"] });
+    expect(f).toHaveLength(2);
+    expect(f.map((x) => x.id).sort()).toEqual(["contracts:n_contracts", "contracts:total_value"]);
+  });
+
+  it("temas via agregação (sem materializar todos os campos)", async () => {
+    const themes = await import("../src/analysis/workbench").then((m) => m.workbenchThemes());
+    expect(themes.length).toBeGreaterThan(0);
+    expect(themes.some((t) => t.theme === "Contratos")).toBe(true);
+  });
+
   it("compõe duas séries alinhadas por ano (país)", async () => {
     const ind = (await listWorkbenchFields()).find((x) => x.id.startsWith("ind:"));
     const ids = ["contracts:total_value", ...(ind ? [ind.id] : [])];
