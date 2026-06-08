@@ -105,10 +105,11 @@ export interface ExploreNode { id: string; label: string; type: "empresa" | "ent
 export interface ExploreLink { source: string; target: string; value: number; }
 export interface ExploreGraph { nodes: ExploreNode[]; links: ExploreLink[]; sectors: string[]; }
 /** Grafo denso para exploração (rede): nós já posicionados pelo servidor (FA2). */
-export async function getExploreGraph(): Promise<ExploreGraph> {
+export async function getExploreGraph(opts: { limit?: number } = {}): Promise<ExploreGraph> {
   // no-store: a resposta é servida da cache do servidor (instantânea) e evita que o
   // browser sirva um payload antigo (ex.: sem x,y) quando a forma dos dados muda.
-  const r = await fetch(`${BASE}/graph/explore`, { cache: "no-store" });
+  const qs = opts.limit ? `?limit=${opts.limit}` : "";
+  const r = await fetch(`${BASE}/graph/explore${qs}`, { cache: "no-store" });
   return r.json();
 }
 
@@ -193,8 +194,12 @@ export async function getIndicatorThemes(): Promise<IndicatorTheme[]> {
   if (!r.ok) return [];
   return r.json();
 }
-export async function getIndicators(params: { theme?: string; source?: string; q?: string } = {}): Promise<Indicator[]> {
-  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+export async function getIndicators(params: {
+  theme?: string; source?: string; q?: string; limit?: number; offset?: number;
+} = {}): Promise<Indicator[]> {
+  const qs = new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v != null && v !== "").map(([k, v]) => [k, String(v)]),
+  ).toString();
   const r = await fetch(`${BASE}/indicators${qs ? `?${qs}` : ""}`);
   if (!r.ok) return [];
   return r.json();
@@ -300,8 +305,15 @@ export async function getWorkbenchThemes(params: { geo?: "pais" | "muni"; geocod
 
 export async function getWorkbenchFields(params: {
   theme?: string; q?: string; geo?: "pais" | "muni"; geocod?: string;
+  limit?: number; offset?: number; ids?: string[];
 } = {}): Promise<WorkbenchFieldRef[]> {
-  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const entries: [string, string][] = [];
+  for (const [k, v] of Object.entries(params)) {
+    if (v == null || v === "") continue;
+    if (k === "ids" && Array.isArray(v)) entries.push(["ids", v.join(",")]);
+    else entries.push([k, String(v)]);
+  }
+  const qs = new URLSearchParams(entries).toString();
   return asJson(await fetch(`${BASE}/workbench/fields${qs ? `?${qs}` : ""}`), "campos bancada");
 }
 

@@ -25,10 +25,18 @@ workbenchRoutes.get("/municipios", async (c) => {
 });
 
 workbenchRoutes.get("/fields", async (c) => {
-  const { theme, q, geo, geocod } = c.req.query();
-  const key = `workbench:fields:${geo ?? "pais"}:${geocod ?? ""}:${theme ?? ""}:${q ?? ""}`;
+  const { theme, q, geo, geocod, limit, offset, ids } = c.req.query();
+  const idList = ids?.split(",").map((x) => x.trim()).filter(Boolean);
+  const key = idList?.length
+    ? `workbench:fields:ids:${idList.join(",")}`
+    : `workbench:fields:${geo ?? "pais"}:${geocod ?? ""}:${theme ?? ""}:${q ?? ""}:${limit ?? ""}:${offset ?? ""}`;
   return c.json(await cached(key, ANALYSIS_TTL, () =>
-    listWorkbenchFields({ theme, q, geo: geo as WorkbenchGeo, geocod })));
+    listWorkbenchFields({
+      theme, q, geo: geo as WorkbenchGeo, geocod,
+      limit: limit ? Number(limit) : undefined,
+      offset: offset ? Number(offset) : undefined,
+      ids: idList,
+    })));
 });
 
 workbenchRoutes.post("/compose", async (c) => {

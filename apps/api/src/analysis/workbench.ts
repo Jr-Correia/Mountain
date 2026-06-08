@@ -24,17 +24,61 @@ const CONTRACT_FIELDS: WorkbenchFieldRef[] = [
 
 export type WorkbenchGeo = "pais" | "muni";
 
-/** Campos disponíveis para a bancada. */
+const DEFAULT_FIELD_LIMIT = 80;
+const MAX_FIELD_LIMIT = 300;
+
+function contractFieldsFiltered(q?: string): WorkbenchFieldRef[] {
+  if (!q) return CONTRACT_FIELDS;
+  const ql = q.toLowerCase();
+  return CONTRACT_FIELDS.filter(
+    (f) => f.label.toLowerCase().includes(ql) || f.group.toLowerCase().includes(ql) || f.source.toLowerCase().includes(ql),
+  );
+}
+
+/** Resolve campos por id (deep links) sem carregar o catálogo inteiro. */
+export async function resolveWorkbenchFields(ids: string[]): Promise<WorkbenchFieldRef[]> {
+  const unique = [...new Set(ids)].slice(0, 8);
+  const out: WorkbenchFieldRef[] = [];
+  const indIds: string[] = [];
+  for (const id of unique) {
+    const c = CONTRACT_FIELDS.find((f) => f.id === id);
+    if (c) out.push(c);
+    else if (id.startsWith("ind:")) indIds.push(id.slice(4));
+  }
+  if (indIds.length) {
+    const rows = await sql<{ id: string; name: string; unit: string | null; source: string; theme: string | null }[]>`
+      SELECT id, name, unit, source, theme FROM indicators WHERE id = ANY(${indIds})`;
+    for (const r of rows) {
+      out.push({
+        id: `ind:${r.id}`, label: r.name, unit: r.unit, source: r.source, group: r.theme ?? "Estatística",
+      });
+    }
+  }
+  return out;
+}
+
+/** Campos disponíveis para a bancada (paginado — não devolve o catálogo inteiro). */
 export async function listWorkbenchFields(opts: {
   theme?: string;
   q?: string;
   geo?: WorkbenchGeo;
   geocod?: string;
+  limit?: number;
+  offset?: number;
+  ids?: string[];
 } = {}): Promise<WorkbenchFieldRef[]> {
+  if (opts.ids?.length) return resolveWorkbenchFields(opts.ids);
+
   const theme = opts.theme?.trim();
   const q = opts.q?.trim().toLowerCase();
   const geo = opts.geo ?? "pais";
   const geocod = opts.geocod?.trim().padStart(4, "0");
+  const limit = Math.min(Math.max(opts.limit ?? DEFAULT_FIELD_LIMIT, 1), MAX_FIELD_LIMIT);
+  const offset = Math.max(opts.offset ?? 0, 0);
+
+  const contracts = offset === 0 ? contractFieldsFiltered(q) : [];
+  const indLimit = limit;
+  const indOffset = offset;
 
   let rows: { id: string; name: string; unit: string | null; source: string; theme: string | null }[];
   if (geo === "muni" && geocod) {
@@ -43,18 +87,23 @@ export async function listWorkbenchFields(opts: {
       FROM indicators i
       JOIN indicator_values v ON v.indicator_id = i.id
       WHERE v.region_code = ${geocod} AND v.period_year IS NOT NULL
-      ORDER BY coalesce(i.theme, ''), i.name`;
+        ${theme ? sql`AND coalesce(i.theme, '(sem tema)') = ${theme}` : sql``}
+        ${q ? sql`AND (i.name ILIKE ${"%" + q + "%"} OR i.source ILIKE ${"%" + q + "%"} OR coalesce(i.theme, '') ILIKE ${"%" + q + "%"})` : sql``}
+      ORDER BY coalesce(i.theme, ''), i.name
+      LIMIT ${indLimit} OFFSET ${indOffset}`;
   } else {
     rows = await sql`
       SELECT id, name, unit, source, theme
       FROM indicators
-      WHERE geo_level = 'país'
+      WHERE (geo_level = 'país'
          OR EXISTS (SELECT 1 FROM indicator_values v
-                    WHERE v.indicator_id = indicators.id AND v.region_code IN ('PT','1','0'))
-      ORDER BY coalesce(theme, ''), name`;
+                    WHERE v.indicator_id = indicators.id AND v.region_code IN ('PT','1','0')))
+        ${theme ? sql`AND coalesce(theme, '(sem tema)') = ${theme}` : sql``}
+        ${q ? sql`AND (name ILIKE ${"%" + q + "%"} OR source ILIKE ${"%" + q + "%"} OR coalesce(theme, '') ILIKE ${"%" + q + "%"})` : sql``}
+      ORDER BY coalesce(theme, ''), name
+      LIMIT ${indLimit} OFFSET ${indOffset}`;
   }
 
-  if (theme) rows = rows.filter((r) => (r.theme ?? "(sem tema)") === theme);
   const inds: WorkbenchFieldRef[] = rows.map((r) => ({
     id: `ind:${r.id}`,
     label: r.name,
@@ -62,16 +111,37 @@ export async function listWorkbenchFields(opts: {
     source: r.source,
     group: r.theme ?? "Estatística",
   }));
-  let out = [...CONTRACT_FIELDS, ...inds];
-  if (q) out = out.filter((f) => f.label.toLowerCase().includes(q) || f.group.toLowerCase().includes(q) || f.source.toLowerCase().includes(q));
-  return out;
+  return [...contracts, ...inds];
 }
 
+/** Temas com contagem via SQL agregado (não materializa todos os campos). */
 export async function workbenchThemes(opts: { geo?: WorkbenchGeo; geocod?: string } = {}): Promise<{ theme: string; count: number }[]> {
-  const fields = await listWorkbenchFields(opts);
-  const counts = new Map<string, number>();
-  for (const f of fields) counts.set(f.group, (counts.get(f.group) ?? 0) + 1);
-  return [...counts.entries()].map(([theme, count]) => ({ theme, count })).sort((a, b) => b.count - a.count);
+  const geo = opts.geo ?? "pais";
+  const geocod = opts.geocod?.trim().padStart(4, "0");
+
+  let rows: { theme: string; count: number }[];
+  if (geo === "muni" && geocod) {
+    rows = await sql`
+      SELECT coalesce(i.theme, '(sem tema)') AS theme, count(DISTINCT i.id)::int AS count
+      FROM indicators i
+      JOIN indicator_values v ON v.indicator_id = i.id
+      WHERE v.region_code = ${geocod} AND v.period_year IS NOT NULL
+      GROUP BY 1 ORDER BY count DESC`;
+  } else {
+    rows = await sql`
+      SELECT coalesce(theme, '(sem tema)') AS theme, count(*)::int AS count
+      FROM indicators
+      WHERE geo_level = 'país'
+         OR EXISTS (SELECT 1 FROM indicator_values v
+                    WHERE v.indicator_id = indicators.id AND v.region_code IN ('PT','1','0'))
+      GROUP BY 1 ORDER BY count DESC`;
+  }
+  const out = rows.map((r) => ({ theme: r.theme, count: r.count }));
+  const contractCount = CONTRACT_FIELDS.length;
+  const ci = out.findIndex((t) => t.theme === "Contratos");
+  if (ci >= 0) out[ci]!.count += contractCount;
+  else out.unshift({ theme: "Contratos", count: contractCount });
+  return out.sort((a, b) => b.count - a.count);
 }
 
 export async function searchWorkbenchMunicipios(q: string, limit = 25): Promise<WorkbenchMunicipio[]> {

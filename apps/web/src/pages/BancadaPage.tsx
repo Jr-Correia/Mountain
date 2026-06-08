@@ -115,9 +115,11 @@ export function BancadaPage() {
 
   const [data, setData] = useState<WorkbenchComposeResult | null>(null);
   const [mesh, setMesh] = useState<WorkbenchMeshResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [view, setView] = useState<"chart" | "table">(activeWs.state.view);
+  const [view, setView] = useState<BancadaWorkspaceState["view"]>(activeWs.state.view);
+  const [debouncedQ, setDebouncedQ] = useState(q);
   const [chartKind, setChartKind] = useState<ChartKind>(activeWs.state.chartKind);
 
   const geoParams = useMemo(() => ({
@@ -205,13 +207,17 @@ export function BancadaPage() {
   useEffect(() => {
     const fromUrl = searchParams.get("f")?.split(",").filter(Boolean) ?? [];
     if (fromUrl.length > 0) {
-      getWorkbenchFields().then((all) => {
-        const picked = fromUrl.map((id) => all.find((x) => x.id === id)).filter(Boolean) as WorkbenchFieldRef[];
+      getWorkbenchFields({ ids: fromUrl }).then((picked) => {
         if (picked.length) setPinned(picked);
       }).catch(() => {});
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
   useEffect(() => {
     persistState();
@@ -221,18 +227,24 @@ export function BancadaPage() {
   useEffect(() => {
     getWorkbenchThemes(geoParams).then((t) => {
       setThemes(t);
-      if (!theme && t[0]) setTheme(t[0].theme);
+      setTheme((prev) => prev || t[0]?.theme || "");
     }).catch((e) => setErr(String(e)));
-  }, [theme, geoParams]);
+  }, [geoParams]);
 
   useEffect(() => {
     if (geo === "muni" && !geocod) { setCatalog([]); return; }
-    setLoading(true);
-    getWorkbenchFields({ theme: theme || undefined, q: q || undefined, ...geoParams })
+    if (!theme && !debouncedQ) { setCatalog([]); return; }
+    setCatalogLoading(true);
+    getWorkbenchFields({
+      theme: theme || undefined,
+      q: debouncedQ || undefined,
+      limit: debouncedQ ? 120 : 60,
+      ...geoParams,
+    })
       .then(setCatalog)
       .catch((e) => setErr(String(e)))
-      .finally(() => setLoading(false));
-  }, [theme, q, geoParams, geo, geocod]);
+      .finally(() => setCatalogLoading(false));
+  }, [theme, debouncedQ, geoParams, geo, geocod]);
 
   useEffect(() => {
     if (geo !== "muni" || muniQ.trim().length < 2) { setMuniHits([]); return; }
@@ -245,14 +257,14 @@ export function BancadaPage() {
   const refresh = useCallback(async (ids: string[]) => {
     if (ids.length === 0) { setData(null); return; }
     if (geo === "muni" && !geocod) { setData(null); return; }
-    setLoading(true); setErr(null);
+    setDataLoading(true); setErr(null);
     try {
       setData(await composeWorkbench(ids, geoParams));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setData(null);
     } finally {
-      setLoading(false);
+      setDataLoading(false);
     }
   }, [geo, geocod, geoParams]);
 
@@ -421,7 +433,14 @@ export function BancadaPage() {
           </select>
           <div className="max-h-[46vh] space-y-1 overflow-y-auto">
             {geo === "muni" && !geocod && <div className="text-xs text-faint">Escolhe um município para ver campos disponíveis.</div>}
-            {loading && catalog.length === 0 && geocod && <div className="text-xs text-faint">A carregar…</div>}
+            {geo !== "muni" || geocod ? (
+              !theme && !debouncedQ
+                ? <div className="text-xs text-faint">Escolhe um tema ou pesquisa para ver campos (não carregamos o catálogo inteiro).</div>
+                : catalogLoading && catalog.length === 0
+                  ? <div className="text-xs text-faint">A carregar…</div>
+                  : null
+            ) : null}
+            {dataLoading && pinned.length > 0 && <div className="text-[10px] text-faint">A actualizar séries…</div>}
             {catalog.map((f) => (
               <button key={f.id} type="button" onClick={() => pin(f)} disabled={pinned.some((p) => p.id === f.id)}
                 className="w-full rounded border border-line/60 bg-ink/30 px-2 py-2 text-left text-xs transition hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40">

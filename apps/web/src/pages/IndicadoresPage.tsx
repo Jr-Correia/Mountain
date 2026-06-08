@@ -157,34 +157,49 @@ function CrossPanel({ rows }: { rows: MunicipioCross[] }) {
 
 // ── página ───────────────────────────────────────────────────────────────────
 
+const DEFAULT_INDICATOR_ID = "bpstat:12562584";
+
 export function IndicadoresPage() {
   const [themes, setThemes] = useState<IndicatorTheme[]>([]);
-  const [allInds, setAllInds] = useState<Indicator[]>([]);
+  const [inds, setInds] = useState<Indicator[]>([]);
   const [theme, setTheme] = useState<string>("");
-  const [selId, setSelId] = useState<string>("");
+  const [selId, setSelId] = useState<string>(DEFAULT_INDICATOR_ID);
   const [series, setSeries] = useState<IndicatorSeries | null>(null);
   const [region, setRegion] = useState<string>("");
   const [category, setCategory] = useState<string>("");
   const [cross, setCross] = useState<MunicipioCross[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [loadingCross, setLoadingCross] = useState(false);
   const [loadingSeries, setLoadingSeries] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const [th, inds, cr] = await Promise.all([getIndicatorThemes(), getIndicators(), getMunicipalCross()]);
+    getIndicatorThemes().then((th) => {
       setThemes(th);
-      setAllInds(inds);
+      setLoadingCatalog(false);
+    }).catch(() => setLoadingCatalog(false));
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    setLoadingCatalog(true);
+    getIndicators({ theme: theme || undefined, limit: theme ? 300 : 80 }).then((list) => {
+      if (!live) return;
+      setInds(list);
+      if (!selId && list[0]) setSelId(list[0].id);
+      setLoadingCatalog(false);
+    }).catch(() => { if (live) setLoadingCatalog(false); });
+    return () => { live = false; };
+  }, [theme]);
+
+  useEffect(() => {
+    let live = true;
+    setLoadingCross(true);
+    getMunicipalCross().then((cr) => {
+      if (!live) return;
       setCross(cr);
-      // Abre numa série longa e icónica (PIB do BPstat, desde 1977) para boa
-      // primeira impressão; cai para BPstat/Eurostat/1.ª disponível.
-      const preferred =
-        inds.find((i) => i.id === "bpstat:12562584") ??
-        inds.find((i) => i.source === "BPstat") ??
-        inds.find((i) => i.source === "Eurostat") ??
-        inds[0];
-      if (preferred) setSelId(preferred.id);
-      setLoading(false);
-    })();
+      setLoadingCross(false);
+    }).catch(() => { if (live) setLoadingCross(false); });
+    return () => { live = false; };
   }, []);
 
   // Carrega a série do indicador selecionado e escolhe região/categoria por omissão.
@@ -206,7 +221,7 @@ export function IndicadoresPage() {
     };
   }, [selId]);
 
-  const inds = useMemo(() => (theme ? allInds.filter((i) => i.theme === theme) : allInds), [allInds, theme]);
+  const totalIndicators = useMemo(() => themes.reduce((n, t) => n + t.count, 0), [themes]);
   const sel = series?.indicator;
   const regions = useMemo(() => (series ? ([...new Set(series.values.map((v) => v.region).filter(Boolean))] as string[]).sort() : []), [series]);
   const categories = useMemo(() => (series ? [...new Set(series.values.map((v) => v.category))] : []), [series]);
@@ -215,7 +230,7 @@ export function IndicadoresPage() {
     <div className="work"><div className="work-pad">
       <PageHead crumb="Análise / Indicadores" title="Indicadores & Cruzamento"
         desc="Séries históricas (1947–2026) por concelho/região, cruzadas com a contratação pública — o backbone que liga corrupção a contexto socioeconómico."
-        right={<span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{allInds.length} indicadores · INE · Eurostat · BPstat</span>} />
+        right={<span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{totalIndicators || "…"} indicadores · INE · Eurostat · BPstat</span>} />
 
         {/* ─── Explorador de indicadores ───────────────────────────────────── */}
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
@@ -239,7 +254,7 @@ export function IndicadoresPage() {
               ))}
             </div>
             <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
-              {loading ? (
+              {loadingCatalog ? (
                 Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)
               ) : (
                 inds.map((i) => (
@@ -319,7 +334,7 @@ export function IndicadoresPage() {
             <span className="inline-block h-2 w-2 rounded-full bg-flag" aria-hidden />
             <h2 className="text-sm font-medium text-text">Cruzamento município — criminalidade × contratação da câmara</h2>
           </div>
-          {loading ? (
+          {loadingCross ? (
             <div className="mt-3 space-y-1.5">{Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
           ) : (
             <>

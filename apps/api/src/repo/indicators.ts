@@ -60,7 +60,10 @@ export async function upsertIndicatorValues(rows: IndicatorValue[]): Promise<num
 
 // ── leitura ──────────────────────────────────────────────────────────────
 
-export interface IndicatorFilter { theme?: string; source?: string; q?: string; }
+export interface IndicatorFilter { theme?: string; source?: string; q?: string; limit?: number; offset?: number; }
+
+const DEFAULT_IND_LIMIT = 120;
+const MAX_IND_LIMIT = 500;
 
 export async function listIndicators(f: IndicatorFilter = {}): Promise<Indicator[]> {
   const conds: any[] = [];
@@ -73,9 +76,13 @@ export async function listIndicators(f: IndicatorFilter = {}): Promise<Indicator
     for (let i = 1; i < conds.length; i++) w = sql`${w} AND ${conds[i]}`;
     where = sql`WHERE ${w}`;
   }
+  const hasFilter = !!(f.theme || f.source || f.q);
+  const limit = Math.min(Math.max(f.limit ?? (hasFilter ? MAX_IND_LIMIT : DEFAULT_IND_LIMIT), 1), MAX_IND_LIMIT);
+  const offset = Math.max(f.offset ?? 0, 0);
   const rows = await sql`
     SELECT id, source, code, name, theme, unit, geo_level, periodicity, source_url, last_period
-    FROM indicators ${where} ORDER BY theme NULLS LAST, name`;
+    FROM indicators ${where} ORDER BY theme NULLS LAST, name
+    LIMIT ${limit} OFFSET ${offset}`;
   return rows.map(mapIndicator);
 }
 

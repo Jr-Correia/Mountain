@@ -24,17 +24,17 @@ export function CommandCenterPage() {
 
   useEffect(() => {
     let alive = true;
-    // Só os top-7 de severidade alta (filtrados+limitados no servidor) — a
-    // distribuição por tipo e a contagem total vêm do /signals/summary, por isso
-    // o Centro NÃO precisa de carregar os milhares de sinais todos.
+    // KPIs e sinais primeiro (leves); grafo de rede em segundo plano (preview reduzido).
     Promise.all([
       getIngestStatus(),
       fetch("/api/signals?severity=alto&limit=7").then((r) => r.json() as Promise<Signal[]>),
       getSignalSummary(),
-      getExploreGraph(),
     ])
-      .then(([i, s, sm, g]) => { if (!alive) return; setIngest(i); setSignals(s); setSummary(sm); setGraph(g); setLoading(false); })
+      .then(([i, s, sm]) => { if (!alive) return; setIngest(i); setSignals(s); setSummary(sm); setLoading(false); })
       .catch(() => { if (alive) setLoading(false); });
+    getExploreGraph({ limit: 200 })
+      .then((g) => { if (alive) setGraph(g); })
+      .catch(() => {});
     return () => { alive = false; };
   }, []);
 
