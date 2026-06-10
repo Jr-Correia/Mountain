@@ -2,7 +2,11 @@
 // Eurostat + BPstat, 1947–2026) e o CRUZAMENTO município: criminalidade × contratação
 // da câmara × sinais. É a tese da plataforma tornada visível.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+import { useLazySection } from "../hooks/useLazySection";
+
+const IND_PAGE = 60;
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Skeleton } from "../components/Skeleton";
 import { riskColor } from "../components/viz/colors";
@@ -171,6 +175,10 @@ export function IndicadoresPage() {
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingCross, setLoadingCross] = useState(false);
   const [loadingSeries, setLoadingSeries] = useState(false);
+  const [indOffset, setIndOffset] = useState(0);
+  const [indHasMore, setIndHasMore] = useState(false);
+  const catalogRef = useRef<HTMLDivElement>(null);
+  const { ref: crossRef, visible: crossVisible } = useLazySection<HTMLDivElement>();
 
   useEffect(() => {
     getIndicatorThemes().then((th) => {
@@ -179,28 +187,46 @@ export function IndicadoresPage() {
     }).catch(() => setLoadingCatalog(false));
   }, []);
 
-  useEffect(() => {
-    let live = true;
+  const fetchIndPage = useCallback(async (offset: number, append: boolean) => {
+    const limit = theme ? 120 : IND_PAGE;
     setLoadingCatalog(true);
-    getIndicators({ theme: theme || undefined, limit: theme ? 300 : 80 }).then((list) => {
-      if (!live) return;
-      setInds(list);
-      if (!selId && list[0]) setSelId(list[0].id);
+    try {
+      const list = await getIndicators({ theme: theme || undefined, limit, offset });
+      setInds((prev) => {
+        if (!append) return list;
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...list.filter((i) => !seen.has(i.id))];
+      });
+      setIndHasMore(list.length >= limit);
+      setIndOffset(offset + limit);
+    } finally {
       setLoadingCatalog(false);
-    }).catch(() => { if (live) setLoadingCatalog(false); });
-    return () => { live = false; };
+    }
   }, [theme]);
 
   useEffect(() => {
+    setIndOffset(0);
+    void fetchIndPage(0, false);
+  }, [fetchIndPage]);
+
+  const loadMoreInds = useCallback(() => {
+    if (loadingCatalog || !indHasMore) return;
+    void fetchIndPage(indOffset, true);
+  }, [loadingCatalog, indHasMore, indOffset, fetchIndPage]);
+
+  useInfiniteScroll(catalogRef, loadMoreInds, indHasMore && !loadingCatalog);
+
+  useEffect(() => {
+    if (!crossVisible) return;
     let live = true;
     setLoadingCross(true);
-    getMunicipalCross().then((cr) => {
+    getMunicipalCross({ limit: 150 }).then((cr) => {
       if (!live) return;
       setCross(cr);
       setLoadingCross(false);
     }).catch(() => { if (live) setLoadingCross(false); });
     return () => { live = false; };
-  }, []);
+  }, [crossVisible]);
 
   // Carrega a série do indicador selecionado e escolhe região/categoria por omissão.
   useEffect(() => {
@@ -253,8 +279,8 @@ export function IndicadoresPage() {
                 </button>
               ))}
             </div>
-            <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
-              {loadingCatalog ? (
+            <div ref={catalogRef} className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
+              {loadingCatalog && inds.length === 0 ? (
                 Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)
               ) : (
                 inds.map((i) => (
@@ -273,6 +299,8 @@ export function IndicadoresPage() {
                   </button>
                 ))
               )}
+              {indHasMore && <div data-infinite-sentinel className="h-1" />}
+              {loadingCatalog && inds.length > 0 && <div className="py-2 text-center text-[10px] text-faint">A carregar mais…</div>}
             </div>
           </div>
 
@@ -329,7 +357,7 @@ export function IndicadoresPage() {
         </div>
 
         {/* ─── Cruzamento município ─────────────────────────────────────────── */}
-        <div className="mt-6 card p-4">
+        <div ref={crossRef} className="mt-6 card p-4">
           <div className="mb-1 flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-flag" aria-hidden />
             <h2 className="text-sm font-medium text-text">Cruzamento município — criminalidade × contratação da câmara</h2>

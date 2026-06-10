@@ -14,19 +14,17 @@ function fmtCompact(v: number): string {
 
 export function BancadaSplitCharts({
   series,
-  aligned,
   colors,
 }: {
   series: CountrySerie[];
-  aligned: { year: number; [key: string]: number | null }[];
+  /** @deprecated split charts read `series[].points` directly */
+  aligned?: { year: number; [key: string]: number | null }[];
   colors: string[];
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {series.map((s, i) => {
-        const rows = aligned
-          .filter((row) => row[s.id] != null)
-          .map((row) => ({ year: row.year, value: row[s.id] as number }));
+        const rows = s.points.map((p) => ({ year: p.year, value: p.value }));
         return (
           <div key={s.id} className="rounded border border-line/50 bg-ink/20 p-2">
             <div className="mb-1 truncate text-xs font-medium" style={{ color: colors[i % colors.length] }}>
@@ -43,7 +41,8 @@ export function BancadaSplitCharts({
                     contentStyle={{ background: "#14181f", border: "1px solid #262c38", borderRadius: 8, fontSize: 11 }}
                     formatter={(v: number) => [num(v), s.label.slice(0, 30)]}
                   />
-                  <Line type="monotone" dataKey="value" stroke={colors[i % colors.length]} strokeWidth={2} dot={false} isAnimationActive={false} />
+                  <Line type="monotone" dataKey="value" stroke={colors[i % colors.length]} strokeWidth={2}
+                    dot={rows.length <= 2} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

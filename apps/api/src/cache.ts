@@ -11,6 +11,20 @@ const PREFIX = "mountain:cache:";
 export const ANALYSIS_TTL = 86400; // 24h
 const useRedis = !!process.env.REDIS_URL;
 let redisHealthy = useRedis;
+// Quando o Redis falha, não degradar para sempre: tenta de novo após uma pausa.
+// Sem isto, um restart do Redis deixava a API em cache de memória até reiniciar.
+let redisRetryAt = 0;
+const REDIS_RETRY_MS = 30_000;
+
+function markRedisDown(): void {
+  redisHealthy = false;
+  redisRetryAt = Date.now() + REDIS_RETRY_MS;
+}
+
+function maybeRetryRedis(): void {
+  if (!useRedis || redisHealthy || Date.now() < redisRetryAt) return;
+  redisHealthy = true; // otimista: a próxima operação confirma ou volta a marcar down
+}
 
 type Entry = { v: unknown; exp: number };
 const mem = new Map<string, Entry>();
@@ -23,12 +37,13 @@ function now() {
 
 export async function cacheGet<T>(key: string): Promise<T | null> {
   const k = PREFIX + key;
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
       const s = await bunRedis.get(k);
       return s ? (JSON.parse(s) as T) : null;
     } catch {
-      redisHealthy = false; // degrada silenciosamente para memória
+      markRedisDown(); // degrada silenciosamente para memória
     }
   }
   const e = mem.get(k);
@@ -40,13 +55,14 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   const k = PREFIX + key;
   known.add(k);
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
       await bunRedis.set(k, JSON.stringify(value));
       await bunRedis.expire(k, ttlSeconds);
       return;
     } catch {
-      redisHealthy = false;
+      markRedisDown();
     }
   }
   mem.set(k, { v: value, exp: now() + ttlSeconds * 1000 });
@@ -69,12 +85,13 @@ export async function cached<T>(key: string, ttlSeconds: number, compute: () => 
 export async function cacheInvalidateAll(): Promise<void> {
   mem.clear();
   known.clear();
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
       const keys = ((await bunRedis.send("KEYS", [PREFIX + "*"])) as string[]) ?? [];
-      for (const k of keys) await bunRedis.del(k);
+      if (keys.length) await bunRedis.send("DEL", keys);
     } catch {
-      redisHealthy = false;
+      markRedisDown();
     }
   }
 }
@@ -89,13 +106,13 @@ export async function acquireLock(name: string, ttlSeconds: number): Promise<boo
     const r = await bunRedis.send("SET", [`${PREFIX}lock:${name}`, String(now()), "NX", "EX", String(ttlSeconds)]);
     return r != null; // null = já existe (NX falhou)
   } catch {
-    redisHealthy = false;
+    markRedisDown();
     return true;
   }
 }
 export async function releaseLock(name: string): Promise<void> {
   if (!redisHealthy) return;
-  try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { redisHealthy = false; }
+  try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { markRedisDown(); }
 }
 
 /**
@@ -130,7 +147,7 @@ export async function zsetReplace(name: string, entries: { member: string; score
     await bunRedis.send("ZADD", args);
     await bunRedis.expire(key, ANALYSIS_TTL);
   } catch {
-    redisHealthy = false;
+    markRedisDown();
   }
 }
 export async function zsetTop(name: string, limit: number): Promise<{ member: string; score: number }[]> {
@@ -146,7 +163,7 @@ export async function zsetTop(name: string, limit: number): Promise<{ member: st
     for (let i = 0; i < raw.length; i += 2) out.push({ member: String(raw[i]), score: Number(raw[i + 1]) });
     return out;
   } catch {
-    redisHealthy = false;
+    markRedisDown();
     return [];
   }
 }

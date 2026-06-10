@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Panel, PageHead, Kpi } from "../components/system/Panel";
 import { SevChip } from "../components/system/rows";
@@ -7,7 +7,20 @@ import { NetworkGraph } from "../components/viz/NetworkGraph";
 import { egoToExploreGraph, bucketByYear, type EgoExploreGraph } from "../components/viz/ego";
 import { getEntityContracts, getEntitySignals, getNetworkEgo, getEntityLeads } from "../api";
 import { eur, num, dateLabel, entityLabel, signalTypeLabel } from "../format";
-import type { Entity, Contract, Signal, Lead, LeadKind } from "../types";
+import type { Entity, Contract, Signal, Lead, LeadKind, YearBucket } from "../types";
+import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+
+const CONTRACT_PAGE = 40;
+
+function mapContract(c: Record<string, unknown>): Contract {
+  const v = (c.valueEur ?? c.value_eur) as number | null | undefined;
+  return {
+    ...c,
+    publicationDate: (c.publicationDate ?? c.publication_date ?? null) as string | null,
+    objectDescription: (c.objectDescription ?? c.object_description ?? null) as string | null,
+    valueEur: v == null ? null : Number(v),
+  } as Contract;
+}
 
 const LEAD_KIND_LABEL: Record<LeadKind, string> = {
   sancao: "SANÇÃO", subsidio: "SUBSÍDIO", interesses: "INTERESSES", eleito: "ELEITO",
@@ -31,30 +44,56 @@ export function EntityDetailPage() {
   const navigate = useNavigate();
   const [entity, setEntity] = useState<Entity | null>(null);
   const [contracts, setContracts] = useState<Contract[]>([]);
+  const [contractTotal, setContractTotal] = useState(0);
+  const [buckets, setBuckets] = useState<YearBucket[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [ego, setEgo] = useState<EgoExploreGraph | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [yearFilter, setYearFilter] = useState<number | null>(null);
+  const contractsRef = useRef<HTMLDivElement>(null);
+
+  const loadContracts = useCallback(async (entityId: string, offset: number, year: number | null, append: boolean) => {
+    const r = await getEntityContracts(entityId, {
+      limit: CONTRACT_PAGE,
+      offset,
+      year: year ?? undefined,
+    });
+    if (!r?.entity) throw new Error("not found");
+    const rows = (r.contracts ?? []).map((c) => mapContract(c as Record<string, unknown>));
+    setEntity(r.entity);
+    setContractTotal(r.total ?? rows.length);
+    setContracts((prev) => append ? [...prev, ...rows] : rows);
+    if (!append && r.buckets?.length) setBuckets(r.buckets);
+    return rows.length;
+  }, []);
+
+  useEffect(() => { setYearFilter(null); }, [id]);
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true); setNotFound(false); setEgo(null); setYearFilter(null); setLeads([]);
+    setLoading(true); setNotFound(false); setEgo(null); setLeads([]);
+    setContracts([]); setBuckets([]); setContractTotal(0);
     getEntityLeads(id).then(setLeads).catch(() => {});
-    getEntityContracts(id)
-      .then((r) => {
-        if (!r || (r as any).error || !r.entity) { setNotFound(true); return; }
-        setEntity(r.entity);
-        setContracts((r.contracts ?? []).map((c: any) => {
-          const v = c.valueEur ?? c.value_eur;
-          return { ...c, publicationDate: c.publicationDate ?? c.publication_date ?? null, objectDescription: c.objectDescription ?? c.object_description ?? null, valueEur: v == null ? null : Number(v) };
-        }));
-      })
+    loadContracts(id, 0, yearFilter, false)
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
     getEntitySignals(id).then(setSignals).catch(() => {});
-  }, [id]);
+  }, [id, yearFilter, loadContracts]);
+
+  const hasMoreContracts = contracts.length < contractTotal;
+
+  const loadMoreContracts = useCallback(() => {
+    if (!id || loadingMore || !hasMoreContracts) return;
+    setLoadingMore(true);
+    loadContracts(id, contracts.length, yearFilter, true)
+      .catch(() => {})
+      .finally(() => setLoadingMore(false));
+  }, [id, loadingMore, hasMoreContracts, contracts.length, yearFilter, loadContracts]);
+
+  useInfiniteScroll(contractsRef, loadMoreContracts, hasMoreContracts && !loading);
 
   useEffect(() => {
     if (!entity) return;
@@ -80,10 +119,9 @@ export function EntityDetailPage() {
     return [...m.values()].sort((a, b) => b.maxScore - a.maxScore);
   }, [signals]);
 
-  const buckets = useMemo(() => bucketByYear(contracts), [contracts]);
-  const shownContracts = useMemo(
-    () => (yearFilter == null ? contracts : contracts.filter((c) => c.publicationDate && new Date(c.publicationDate).getFullYear() === yearFilter)),
-    [contracts, yearFilter],
+  const timelineBuckets = useMemo(
+    () => (buckets.length ? buckets : bucketByYear(contracts)),
+    [buckets, contracts],
   );
 
   if (notFound) {
@@ -159,25 +197,31 @@ export function EntityDetailPage() {
       </div>
 
       <div className="grid col-32">
-        <Panel title={`Contratos${yearFilter ? ` · ${yearFilter}` : ""} · ${shownContracts.length}`} bodyStyle={{ padding: 0 }}
+        <Panel title={`Contratos${yearFilter ? ` · ${yearFilter}` : ""} · ${contractTotal.toLocaleString("pt-PT")}`} bodyStyle={{ padding: 0 }}
           right={yearFilter ? <span className="kbtn" onClick={() => setYearFilter(null)}>LIMPAR</span> : undefined}>
-          {shownContracts.length === 0 ? <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem contratos.</div>
-            : (<table className="dt">
-              <thead><tr><th>OBJETO</th><th>DATA</th><th style={{ textAlign: "right" }}>VALOR</th></tr></thead>
-              <tbody>
-                {shownContracts.slice(0, 100).map((c) => (
-                  <tr key={c.id} onClick={() => navigate(`/contratos/${c.id}`)}>
-                    <td style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" }}>{(c.objectDescription ?? "(sem objeto)").slice(0, 80)}</td>
-                    <td className="muted">{dateLabel(c.publicationDate)}</td>
-                    <td className="m" style={{ textAlign: "right" }}>{eur(c.valueEur)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>)}
+          {contracts.length === 0 && !loading ? <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>Sem contratos.</div>
+            : (
+              <div ref={contractsRef} style={{ maxHeight: "52vh", overflow: "auto" }}>
+                <table className="dt">
+                  <thead><tr><th>OBJETO</th><th>DATA</th><th style={{ textAlign: "right" }}>VALOR</th></tr></thead>
+                  <tbody>
+                    {contracts.map((c) => (
+                      <tr key={c.id} onClick={() => navigate(`/contratos/${c.id}`)}>
+                        <td style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" }}>{(c.objectDescription ?? "(sem objeto)").slice(0, 80)}</td>
+                        <td className="muted">{dateLabel(c.publicationDate)}</td>
+                        <td className="m" style={{ textAlign: "right" }}>{eur(c.valueEur)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {hasMoreContracts && <div data-infinite-sentinel className="h-1" />}
+                {loadingMore && <div style={{ padding: 10, fontSize: 11, color: "var(--ink-3)", textAlign: "center" }}>A carregar mais…</div>}
+              </div>
+            )}
         </Panel>
         <Panel title={`Cronologia${yearFilter ? ` · ${yearFilter}` : ""}`} bodyStyle={{ padding: 12 }}>
           <div style={{ height: 180 }}>
-            <Timeline buckets={buckets} onSelectYear={(y) => setYearFilter((cur) => (cur === y ? null : y))} />
+            <Timeline buckets={timelineBuckets} onSelectYear={(y) => setYearFilter((cur) => (cur === y ? null : y))} />
           </div>
         </Panel>
       </div>

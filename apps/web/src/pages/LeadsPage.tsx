@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Panel, PageHead, Kpi } from "../components/system/Panel";
 import { SegControl } from "../components/system/charts";
@@ -42,42 +42,53 @@ const VERDICT: Record<string, { label: string; chip: string }> = {
 export function LeadsPage() {
   const navigate = useNavigate();
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadTotal, setLeadTotal] = useState(0);
   const [summary, setSummary] = useState<LeadSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [kindF, setKindF] = useState("");
   const [verdictF, setVerdictF] = useState("");
-  const [page, setPage] = useState(PAGE);
+
+  const fetchPage = useCallback(async (offset: number, append: boolean) => {
+    const r = await getLeads({
+      kind: kindF || undefined,
+      verdict: verdictF || undefined,
+      limit: PAGE,
+      offset,
+    });
+    setLeadTotal(r.total);
+    setLeads((prev) => append ? [...prev, ...r.items] : r.items);
+  }, [kindF, verdictF]);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getLeads(), getLeadsSummary()])
-      .then(([l, s]) => { if (alive) { setLeads(l); setSummary(s); setLoading(false); } })
+    setLoading(true);
+    setErr(null);
+    Promise.all([fetchPage(0, false), getLeadsSummary()])
+      .then(([, s]) => { if (alive) { setSummary(s); setLoading(false); } })
       .catch((e) => { if (alive) { setErr(String(e?.message ?? e)); setLoading(false); } });
     return () => { alive = false; };
-  }, []);
-  useEffect(() => { setPage(PAGE); }, [kindF, verdictF]);
+  }, [fetchPage]);
 
-  // Totais REAIS por tipo (do summary, contado nas MVs), não o que está carregado.
+  const loadMore = useCallback(async () => {
+    if (loadingMore || leads.length >= leadTotal) return;
+    setLoadingMore(true);
+    try {
+      await fetchPage(leads.length, true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, leads.length, leadTotal, fetchPage]);
+
   const counts = useMemo(() => {
     const c = { sancao: 0, subsidio: 0, interesses: 0, eleito: 0, media: 0, certificada: 0, ted: 0, lei: 0 } as Record<LeadKind, number>;
     for (const s of summary) c[s.kind] = s.count;
     return c;
   }, [summary]);
   const totalReal = Object.values(counts).reduce((a, b) => a + b, 0);
-  // Sanções julgadas "prováveis" pelo juiz-IA (red flags reais após triagem).
   const provaveis = useMemo(() => leads.filter((l) => l.verdict === "provavel").length, [leads]);
-  const filtered = useMemo(
-    () => leads.filter((l) =>
-      (!kindF || l.kind === kindF) &&
-      (!verdictF || (verdictF === "porjulgar" ? !l.verdict : l.verdict === verdictF)),
-    ),
-    [leads, kindF, verdictF],
-  );
-  // Total real do filtro atual (do summary) vs. o que está carregado (top-N por tipo).
-  // Com filtro de veredicto não há total real por veredicto (o summary é por tipo),
-  // por isso usa-se o carregado (suprime a nota de truncagem).
-  const realForFilter = verdictF ? filtered.length : kindF ? (counts[kindF as LeadKind] ?? 0) : totalReal;
+  const realForFilter = verdictF ? leadTotal : kindF ? (counts[kindF as LeadKind] ?? 0) : totalReal;
 
   const goLead = (l: Lead) =>
     navigate(`/entidades/${encodeURIComponent(l.entityId)}`);
@@ -95,7 +106,7 @@ export function LeadsPage() {
         <Kpi k="LEI global" v={loading ? "…" : num(counts.lei)} sub="NIF ↔ LEI (GLEIF)" />
       </div>
 
-      <Panel title={`Registo de leads · ${num(filtered.length)}`}
+      <Panel title={`Registo de leads · ${num(leadTotal)}`}
         right={
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <SegControl value={kindF} options={KIND_OPTS} onChange={setKindF} />
@@ -107,12 +118,12 @@ export function LeadsPage() {
             Falha a carregar leads: {err}. Já correste o refresh? (<span className="mono">bun run leads:refresh</span>)
           </div>
           : loading ? <div style={{ padding: 14, fontSize: 12, color: "var(--ink-3)" }}>a cruzar as fontes…</div>
-          : filtered.length === 0 ? <div style={{ padding: 24, textAlign: "center", fontSize: 12, color: "var(--ink-3)" }}>Sem leads para este filtro.</div>
+          : leads.length === 0 ? <div style={{ padding: 24, textAlign: "center", fontSize: 12, color: "var(--ink-3)" }}>Sem leads para este filtro.</div>
           : (<>
               <table className="dt">
                 <thead><tr><th>SEV</th><th>TIPO</th><th>ENTIDADE NACIONAL</th><th>CRUZA COM</th><th>FONTE</th><th>EXPOSIÇÃO</th></tr></thead>
                 <tbody>
-                  {filtered.slice(0, page).map((l) => (
+                  {leads.map((l) => (
                     <tr key={l.id} onClick={() => goLead(l)} style={{ cursor: "pointer" }} title={l.reasoning ?? undefined}>
                       <td><span className="tdot" style={{ background: sevColor(l.severity) }} /></td>
                       <td><span className={`chip ${KIND_CHIP[l.kind]}`}>{KIND_LABEL[l.kind]}</span></td>
@@ -132,14 +143,15 @@ export function LeadsPage() {
                   ))}
                 </tbody>
               </table>
-              {page < filtered.length && (
-                <button className="kbtn" style={{ width: "calc(100% - 20px)", margin: 10 }} onClick={() => setPage((p) => p + PAGE)}>
-                  MOSTRAR MAIS ({num(filtered.length - page)} RESTANTES)
+              {leads.length < leadTotal && (
+                <button className="kbtn" style={{ width: "calc(100% - 20px)", margin: 10 }} disabled={loadingMore}
+                  onClick={() => void loadMore()}>
+                  {loadingMore ? "A carregar…" : `MOSTRAR MAIS (${num(leadTotal - leads.length)} RESTANTES)`}
                 </button>
               )}
-              {realForFilter > filtered.length && (
+              {realForFilter > leadTotal && (
                 <div style={{ padding: "8px 12px", fontSize: 10.5, color: "var(--ink-3)" }}>
-                  A mostrar os {num(filtered.length)} mais relevantes de {num(realForFilter)} cruzamentos deste tipo.
+                  A mostrar {num(leads.length)} de {num(realForFilter)} cruzamentos deste tipo.
                 </div>
               )}
             </>)}

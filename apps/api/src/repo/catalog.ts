@@ -37,8 +37,13 @@ export interface CatalogIndicator {
   ingested: boolean;
 }
 
-/** Indicadores de um tema (agrupados no cliente por subtema). */
-export async function catalogTheme(theme: string): Promise<CatalogIndicator[]> {
+export interface CatalogThemeOpts { q?: string; limit?: number; offset?: number; }
+
+/** Indicadores de um tema (paginado — agrupados no cliente por subtema). */
+export async function catalogTheme(theme: string, opts: CatalogThemeOpts = {}): Promise<CatalogIndicator[]> {
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  const offset = Math.max(opts.offset ?? 0, 0);
+  const q = opts.q?.trim();
   const rows = await sql`
     SELECT varcd, title,
            coalesce(nullif(btrim(subtheme), ''), '—') AS subtheme,
@@ -46,7 +51,9 @@ export async function catalogTheme(theme: string): Promise<CatalogIndicator[]> {
            value_count AS "valueCount", (values_ingested_at IS NOT NULL) AS ingested
     FROM ine_catalog
     WHERE coalesce(nullif(btrim(theme), ''), '(sem tema)') = ${theme}
-    ORDER BY subtheme NULLS LAST, title`;
+      ${q ? sql`AND title ILIKE ${"%" + q + "%"}` : sql``}
+    ORDER BY subtheme NULLS LAST, title
+    LIMIT ${limit} OFFSET ${offset}`;
   return rows as unknown as CatalogIndicator[];
 }
 

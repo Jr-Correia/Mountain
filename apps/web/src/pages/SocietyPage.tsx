@@ -41,9 +41,15 @@ export function SocietyPage() {
       })
       .catch(() => {})
       .finally(() => { if (alive) setLoading(false); });
-    getSociety().then((m) => { if (alive) setMunis(m); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    if (!sel) { setMunis([]); return; }
+    let alive = true;
+    getSociety().then((m) => { if (alive) setMunis(m); }).catch(() => {});
+    return () => { alive = false; };
+  }, [sel]);
 
   const districts = useMemo(() => aggregateByDistrict(mapMunis, DISTRICT_CENTROIDS), [mapMunis]);
   const selDistrict = districts.find((d) => d.district === sel) ?? null;

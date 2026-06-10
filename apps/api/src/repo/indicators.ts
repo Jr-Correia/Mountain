@@ -1,5 +1,6 @@
 import { sql } from "../db/client";
 import type { Indicator, IndicatorValue } from "../domain/indicator";
+import { refreshIndicatorYearSpans } from "./indicator-year-spans";
 import { parseNum, yearOf } from "../utils/parse-num";
 
 // ── utilidades partilhadas pelos conectores ───────────────────────────────
@@ -46,6 +47,7 @@ export async function upsertIndicatorValues(rows: IndicatorValue[]): Promise<num
   // Em pedaços para não exceder o limite de parâmetros do Postgres.
   const CHUNK = 1000;
   let n = 0;
+  const touched = new Set<string>();
   for (let i = 0; i < values.length; i += CHUNK) {
     const slice = values.slice(i, i + CHUNK);
     await sql`
@@ -54,8 +56,34 @@ export async function upsertIndicatorValues(rows: IndicatorValue[]): Promise<num
         region = EXCLUDED.region, period_year = EXCLUDED.period_year, value = EXCLUDED.value,
         dims = EXCLUDED.dims`;
     n += slice.length;
+    for (const row of slice) touched.add(row.indicator_id);
   }
+  await refreshIndicatorYearSpans([...touched]);
+  await upsertRegionCodeDim(values);
   return n;
+}
+
+/** Mantém a dimensão region_code_dim (consultada por regionCodesForMuni). */
+async function upsertRegionCodeDim(
+  values: { region_code: string; region: string | null; value: number | null }[],
+): Promise<void> {
+  const pairs = new Map<string, { region_code: string; region_norm: string; rc_len: number }>();
+  for (const v of values) {
+    if (v.value == null) continue;
+    const code = v.region_code;
+    if (!code || !/^[0-9A-Za-z]/.test(code)) continue;
+    const norm = (v.region ?? "").trim().toLowerCase();
+    const key = `${code}|${norm}`;
+    if (!pairs.has(key)) pairs.set(key, { region_code: code, region_norm: norm, rc_len: code.length });
+  }
+  if (pairs.size === 0) return;
+  const rows = [...pairs.values()];
+  const CHUNK = 2000;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    await sql`
+      INSERT INTO region_code_dim ${sql(rows.slice(i, i + CHUNK))}
+      ON CONFLICT DO NOTHING`;
+  }
 }
 
 // ── leitura ──────────────────────────────────────────────────────────────

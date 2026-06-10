@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { PageHead } from "../components/system/Panel";
+import { useLazySection } from "../hooks/useLazySection";
 
 const BASE = "/api";
 
@@ -135,18 +136,20 @@ function SectionHeader({
 function HubsSection() {
   const [hubs, setHubs] = useState<Hub[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const { ref, visible } = useLazySection();
 
   useEffect(() => {
+    if (!visible) return;
     apiFetch<Hub[]>("/centrality/hubs?limit=20").then((d) => {
       setHubs(Array.isArray(d) ? d : []);
       setLoading(false);
     });
-  }, []);
+  }, [visible]);
 
   const maxDegree = hubs && hubs.length > 0 ? Math.max(...hubs.map((h) => h.degree)) : 1;
 
   return (
-    <section className="card p-5">
+    <section ref={ref} className="card p-5">
       <SectionHeader
         icon="◈"
         title="Hubs de Poder"
@@ -231,16 +234,18 @@ function HubsSection() {
 function RevolvingDoorSection() {
   const [items, setItems] = useState<RevolvingDoorItem[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const { ref, visible } = useLazySection();
 
   useEffect(() => {
-    apiFetch<RevolvingDoorItem[]>("/integrity/revolving-door").then((d) => {
+    if (!visible) return;
+    apiFetch<RevolvingDoorItem[]>("/integrity/revolving-door?limit=40").then((d) => {
       setItems(Array.isArray(d) ? d : []);
       setLoading(false);
     });
-  }, []);
+  }, [visible]);
 
   return (
-    <section className="card p-5">
+    <section ref={ref} className="card p-5">
       <SectionHeader
         icon="⟳"
         title="Porta Giratória"
@@ -321,16 +326,18 @@ function RevolvingDoorSection() {
 function OffshoreSection() {
   const [items, setItems] = useState<OffshoreItem[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const { ref, visible } = useLazySection();
 
   useEffect(() => {
+    if (!visible) return;
     apiFetch<OffshoreItem[]>("/integrity/offshore").then((d) => {
       setItems(Array.isArray(d) ? d : []);
       setLoading(false);
     });
-  }, []);
+  }, [visible]);
 
   return (
-    <section className="card p-5">
+    <section ref={ref} className="card p-5">
       <SectionHeader
         icon="⚑"
         title="Adjudicatários Offshore"
@@ -403,16 +410,18 @@ function getFlagEmoji(countryCode: string): string {
 function PreElectionSection() {
   const [items, setItems] = useState<PreElectionItem[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const { ref, visible } = useLazySection();
 
   useEffect(() => {
+    if (!visible) return;
     apiFetch<PreElectionItem[]>("/integrity/pre-election?windowDays=90").then((d) => {
       setItems(Array.isArray(d) ? d : []);
       setLoading(false);
     });
-  }, []);
+  }, [visible]);
 
   return (
-    <section className="card p-5">
+    <section ref={ref} className="card p-5">
       <SectionHeader
         icon="↑"
         title="Picos Pré-Eleitorais"
