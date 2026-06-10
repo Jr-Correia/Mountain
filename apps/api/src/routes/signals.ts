@@ -48,10 +48,15 @@ signals.get("/contracts", async (c) => {
 signals.get("/", async (c) => {
   const all = (await cached("signals", ANALYSIS_TTL, getSignals)) as Signal[];
   const severity = c.req.query("severity");
-  const limit = Number(c.req.query("limit") ?? 0);
-  let list = severity ? all.filter((s) => s.severity === severity) : all;
-  // ?count=1 → só a contagem (ex.: badge do nav), sem transferir os sinais todos.
+  const type = c.req.query("type");
+  const limitRaw = c.req.query("limit");
+  const offset = Math.max(Number(c.req.query("offset") ?? 0), 0);
+  let list = all;
+  if (severity) list = list.filter((s) => s.severity === severity);
+  if (type) list = list.filter((s) => s.type === type);
   if (c.req.query("count") === "1") return c.json({ count: list.length });
-  if (limit > 0) list = list.slice(0, limit);
-  return c.json(list.map(toSignalListItem));
+  const limit = limitRaw != null && limitRaw !== ""
+    ? Math.min(Math.max(Number(limitRaw) || 200, 1), 2000)
+    : 200;
+  return c.json(list.slice(offset, offset + limit).map(toSignalListItem));
 });

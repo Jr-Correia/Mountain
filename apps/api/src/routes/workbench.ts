@@ -5,6 +5,7 @@ import {
   listWorkbenchFields,
   searchWorkbenchMunicipios,
   workbenchMesh,
+  workbenchSlices,
   workbenchThemes,
   type WorkbenchGeo,
 } from "../analysis/workbench";
@@ -15,6 +16,18 @@ workbenchRoutes.get("/themes", async (c) => {
   const { geo, geocod } = c.req.query();
   const key = `workbench:themes:${geo ?? "pais"}:${geocod ?? ""}`;
   return c.json(await cached(key, ANALYSIS_TTL, () => workbenchThemes({ geo: geo as WorkbenchGeo, geocod })));
+});
+
+workbenchRoutes.get("/slices", async (c) => {
+  const { id, geo, geocod } = c.req.query();
+  if (!id?.startsWith("ind:")) return c.json({ error: "id de indicador obrigatório (ind:…)" }, 400);
+  try {
+    const key = `workbench:slices:${geo ?? "pais"}:${geocod ?? ""}:${id}`;
+    return c.json(await cached(key, ANALYSIS_TTL, () => workbenchSlices(id, { geo: geo as WorkbenchGeo, geocod })));
+  } catch (e) {
+    console.error("[workbench/slices]", e);
+    return c.json({ error: e instanceof Error ? e.message : "erro a listar recortes" }, 500);
+  }
 });
 
 workbenchRoutes.get("/municipios", async (c) => {
@@ -57,7 +70,11 @@ workbenchRoutes.post("/compose", async (c) => {
     return c.json({ error: "geocod obrigatório quando geo=muni" }, 400);
   }
   try {
-    return c.json(await composeWorkbench(fields, { geo: body.geo, geocod: body.geocod }));
+    const geo = body.geo ?? "pais";
+    const geocod = body.geocod?.trim().padStart(4, "0") ?? "";
+    const key = `workbench:compose:${geo}:${geocod}:${[...fields].sort().join(",")}`;
+    return c.json(await cached(key, ANALYSIS_TTL, () =>
+      composeWorkbench(fields, { geo: body.geo, geocod: body.geocod })));
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : "erro a compor" }, 400);
   }

@@ -12,6 +12,9 @@ export interface CoverageData {
     withNif: number;
     authorities: number;
     contractors: number;
+    indicators: number;
+    indicatorValueRows: number;
+    indicatorsMultiYear: number;
   };
   byYear: { year: number; count: number; totalValue: number }[];
   sources: SourceHealth[];
@@ -21,10 +24,27 @@ export interface CoverageData {
   cacheBackend: "redis" | "memory";
 }
 
+async function indicatorPlatformTotals(): Promise<{
+  indicators: number; value_rows: string; multi_year: number;
+}> {
+  try {
+    const [row] = await sql<{ indicators: number; value_rows: string; multi_year: number }[]>`
+      SELECT
+        (SELECT count(*)::int FROM indicators) AS indicators,
+        (SELECT coalesce(sum(value_rows), 0)::bigint FROM indicator_year_spans) AS value_rows,
+        (SELECT count(*)::int FROM indicator_year_spans WHERE year_count > 1) AS multi_year`;
+    return row ?? { indicators: 0, value_rows: "0", multi_year: 0 };
+  } catch {
+    const [row] = await sql<{ indicators: number }[]>`
+      SELECT count(*)::int AS indicators FROM indicators`;
+    return { indicators: row?.indicators ?? 0, value_rows: "0", multi_year: 0 };
+  }
+}
+
 /** Estado consolidado da plataforma: cobertura, fontes, runs e estado do sistema. */
 export async function getCoverage(): Promise<CoverageData> {
   return cached("coverage", 60, async () => {
-    const [cov, ent, sources, runs, fresh] = await Promise.all([
+    const [cov, ent, sources, runs, fresh, ind] = await Promise.all([
       contractCoverage(),
       entitySummary(),
       getSourcesHealth(),
@@ -32,10 +52,12 @@ export async function getCoverage(): Promise<CoverageData> {
       sql`SELECT to_char(max(ingested_at), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last,
                  extract(epoch FROM (now() - max(ingested_at))) / 3600 AS hours
           FROM contracts`,
+      indicatorPlatformTotals(),
     ]);
     const f = (fresh as any[])[0] ?? {};
     const hours = f.hours != null ? Number(f.hours) : null;
     const backend = cacheBackend();
+    const indRow = ind;
     return {
       totals: {
         contracts: cov.total,
@@ -44,6 +66,9 @@ export async function getCoverage(): Promise<CoverageData> {
         withNif: ent.with_nif,
         authorities: ent.authorities,
         contractors: ent.contractors,
+        indicators: indRow?.indicators ?? 0,
+        indicatorValueRows: Number(indRow?.value_rows ?? 0),
+        indicatorsMultiYear: indRow?.multi_year ?? 0,
       },
       byYear: (cov.byYear as any[]).map((r) => ({ year: r.year, count: r.count, totalValue: r.total_value })),
       sources,

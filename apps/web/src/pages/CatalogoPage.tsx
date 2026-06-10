@@ -66,6 +66,7 @@ function IneTab() {
   const [openSub, setOpenSub] = useState<Set<string>>(new Set());
   const [openInd, setOpenInd] = useState<string>("");
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
 
   useEffect(() => {
     getCatalogThemes().then((t) => {
@@ -75,24 +76,27 @@ function IneTab() {
   }, []);
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  useEffect(() => {
     if (!theme) return;
     let live = true;
     setLoadingI(true); setOpenInd("");
-    getCatalogTheme(theme).then((d) => {
+    getCatalogTheme(theme, { q: debouncedQ || undefined, limit: 200 }).then((d) => {
       if (!live) return;
       setInds(d); setLoadingI(false);
-      // subtemas começam fechados (alguns têm centenas de indicadores)
       setOpenSub(new Set());
     });
     return () => { live = false; };
-  }, [theme]);
+  }, [theme, debouncedQ]);
 
   const subgroups = useMemo(() => {
-    const filtered = q ? inds.filter((i) => i.title.toLowerCase().includes(q.toLowerCase())) : inds;
     const m = new Map<string, CatalogIndicator[]>();
-    for (const i of filtered) { const a = m.get(i.subtheme) ?? []; a.push(i); m.set(i.subtheme, a); }
+    for (const i of inds) { const a = m.get(i.subtheme) ?? []; a.push(i); m.set(i.subtheme, a); }
     return [...m.entries()];
-  }, [inds, q]);
+  }, [inds]);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_1fr]">

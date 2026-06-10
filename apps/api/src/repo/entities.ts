@@ -99,10 +99,52 @@ export async function topEntitiesByValue(role: "contractor" | "authority", limit
   return rows.map((r: any) => ({ name: r.name as string, value: Number(r.value) }));
 }
 
-/** Contratos ligados a uma entidade (por NIF, em qualquer dos papéis). Lista —
+export interface EntityContractOpts {
+  limit?: number;
+  offset?: number;
+  year?: number;
+}
+
+/** Contratos ligados a uma entidade (por NIF, paginado). Lista —
  * exclui o jsonb `raw` (só servido no detalhe /contracts/:id). */
-export async function entityContracts(nif: string, limit = 50) {
+export async function entityContracts(nif: string, opts: EntityContractOpts = {}) {
+  const limit = Math.min(Math.max(opts.limit ?? 40, 1), 200);
+  const offset = Math.max(opts.offset ?? 0, 0);
+  const yearClause = opts.year != null
+    ? sql`AND extract(year from publication_date)::int = ${opts.year}`
+    : sql``;
   return sql`SELECT ${CONTRACT_LIST_COLS} FROM contracts
-    WHERE contracting_authority_nif = ${nif} OR contractor_nif = ${nif}
-    ORDER BY publication_date DESC NULLS LAST LIMIT ${Math.min(limit, 500)}`;
+    WHERE (contracting_authority_nif = ${nif} OR contractor_nif = ${nif}) ${yearClause}
+    ORDER BY publication_date DESC NULLS LAST
+    LIMIT ${limit} OFFSET ${offset}`;
+}
+
+export async function entityContractsCount(nif: string, year?: number): Promise<number> {
+  const yearClause = year != null
+    ? sql`AND extract(year from publication_date)::int = ${year}`
+    : sql``;
+  const [row] = await sql`SELECT count(*)::int AS n FROM contracts
+    WHERE (contracting_authority_nif = ${nif} OR contractor_nif = ${nif}) ${yearClause}`;
+  return row?.n ?? 0;
+}
+
+/** Histograma anual leve — evita carregar todos os contratos para a cronologia. */
+export async function entityContractBuckets(nif: string): Promise<{ year: number; count: number; value: number }[]> {
+  const rows = await sql<{ year: number; count: number; value: number }[]>`
+    SELECT extract(year from publication_date)::int AS year,
+           count(*)::int AS count,
+           coalesce(sum(value_eur), 0)::float AS value
+    FROM contracts
+    WHERE (contracting_authority_nif = ${nif} OR contractor_nif = ${nif})
+      AND publication_date IS NOT NULL
+    GROUP BY 1 ORDER BY 1`;
+  if (rows.length === 0) return [];
+  const lo = rows[0]!.year;
+  const hi = rows[rows.length - 1]!.year;
+  const m = new Map(rows.map((r) => [r.year, r]));
+  const out: { year: number; count: number; value: number }[] = [];
+  for (let y = lo; y <= hi; y++) {
+    out.push(m.get(y) ?? { year: y, count: 0, value: 0 });
+  }
+  return out;
 }

@@ -32,7 +32,15 @@ export interface Entity {
   source?: string;
 }
 export interface EntityResult { items: Entity[]; total: number; limit: number; offset: number; }
-export interface EntityContracts { entity: Entity; contracts: Contract[]; }
+export interface YearBucket { year: number; count: number; value: number; }
+export interface EntityContracts {
+  entity: Entity;
+  contracts: Contract[];
+  total: number;
+  limit: number;
+  offset: number;
+  buckets?: YearBucket[];
+}
 
 export interface Strategy {
   type: string;
@@ -220,6 +228,22 @@ export interface OkrRow {
 
 export interface WorkbenchFieldRef {
   id: string; label: string; unit: string | null; source: string; group: string;
+  sliceLabel?: string;
+  censusFamily?: boolean;
+  familyKind?: "census" | "vintage" | null;
+  familySpan?: { from: number | null; to: number | null; years: number; waves: number };
+}
+export interface WorkbenchIndicatorSlice {
+  region_code: string; category: string; label: string;
+  years: number; from: number | null; to: number | null;
+}
+export interface WorkbenchSliceInfo {
+  slices: WorkbenchIndicatorSlice[];
+  groups: {
+    primary: WorkbenchIndicatorSlice | null;
+    byCategory: WorkbenchIndicatorSlice[];
+    byRegion: WorkbenchIndicatorSlice[];
+  };
 }
 export interface WorkbenchMunicipio {
   geocod: string;
@@ -232,6 +256,7 @@ export interface WorkbenchComposeResult {
   municipio: string | null;
   series: CountrySerie[];
   aligned: { year: number; [key: string]: number | null }[];
+  resolvedIds?: string[];
 }
 export interface WorkbenchMeshEdge {
   x: string; y: string; xLabel: string; yLabel: string;

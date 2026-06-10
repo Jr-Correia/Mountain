@@ -12,7 +12,11 @@ export const integrity = new Hono();
  * Cruza titulares de cargos públicos com adjudicatários por nome completo.
  * ⚠️ Indícios FRACOS (possível homonímia) — cada item inclui `note` e `confidence`.
  */
-integrity.get("/revolving-door", async (c) => c.json(await revolvingDoorCached()));
+integrity.get("/revolving-door", async (c) => {
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 40, 1), 100);
+  const all = await revolvingDoorCached();
+  return c.json(all.slice(0, limit));
+});
 
 /** GET /integrity/offshore — adjudicatários em jurisdições offshore/risco fiscal. */
 integrity.get("/offshore", async (c) => c.json(await offshoreContractorsCached()));

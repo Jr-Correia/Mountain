@@ -88,6 +88,17 @@ export async function listCases(): Promise<Case[]> {
   });
 }
 
+/** Pré-visualização leve para /overview (evita enriquecer todos os casos). */
+export async function listCasesPreview(limit = 5): Promise<Case[]> {
+  const rows = await sql`
+    SELECT ${CASE_COLS}
+    FROM cases
+    ORDER BY start_date DESC
+    LIMIT ${Math.min(Math.max(limit, 1), 20)}`;
+  const bare = (rows as any[]).map(rowToCase);
+  return Promise.all(bare.map(enrichWithGovernedBy));
+}
+
 // ─── getCase ─────────────────────────────────────────────────────────────────
 
 /**
