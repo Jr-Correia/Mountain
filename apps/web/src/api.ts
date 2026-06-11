@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio, WorkbenchMeshResult, WorkbenchSliceInfo } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio, WorkbenchMeshResult, WorkbenchSliceInfo, Ontology, FoundryObjectList, FoundryObjectDetail } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -399,4 +399,25 @@ export async function getWorkbenchMesh(
     body: JSON.stringify({ fields, ...opts }),
   });
   return asJson(r, "malha bancada");
+}
+
+// ── Mountain Foundry (SP1): ontologia + objetos ─────────────────────────────
+export async function getOntologyInfo(): Promise<Ontology> {
+  return asJson(await fetch(`${BASE}/ontology`), "ontologia");
+}
+export async function getFoundryObjects(type: string, params: Record<string, string> = {}): Promise<FoundryObjectList> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  return asJson(await fetch(`${BASE}/objects/${encodeURIComponent(type)}${qs ? `?${qs}` : ""}`), "objetos");
+}
+export async function getFoundryObject(type: string, id: string): Promise<FoundryObjectDetail> {
+  return asJson(await fetch(`${BASE}/objects/${encodeURIComponent(type)}/${encodeURIComponent(id)}`), "objeto");
+}
+export async function getFoundryLinked(
+  type: string, id: string, linkId: string, params: Record<string, string> = {},
+): Promise<FoundryObjectList> {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  return asJson(
+    await fetch(`${BASE}/objects/${encodeURIComponent(type)}/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}${qs ? `?${qs}` : ""}`),
+    "objetos ligados",
+  );
 }
