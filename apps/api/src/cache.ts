@@ -30,6 +30,20 @@ type Entry = { v: unknown; exp: number };
 const mem = new Map<string, Entry>();
 // Keys conhecidas, para invalidação sem depender de SCAN.
 const known = new Set<string>();
+// Cap do fallback em memória (DIA-0 Foundry): sem isto, a explosão de chaves por
+// combinação de filtros da API de objetos seria uma fuga de memória. O Map
+// preserva ordem de inserção → despeja-se o mais antigo (LRU aproximado).
+export const MEM_CAP = 1000;
+
+function memSet(k: string, e: Entry): void {
+  if (mem.has(k)) mem.delete(k); // reinsere no fim (mantém recência)
+  mem.set(k, e);
+  while (mem.size > MEM_CAP) {
+    const oldest = mem.keys().next().value as string | undefined;
+    if (oldest == null) break;
+    mem.delete(oldest);
+  }
+}
 
 function now() {
   return Date.now();
@@ -58,14 +72,15 @@ export async function cacheSet(key: string, value: unknown, ttlSeconds: number):
   maybeRetryRedis();
   if (redisHealthy) {
     try {
-      await bunRedis.set(k, JSON.stringify(value));
-      await bunRedis.expire(k, ttlSeconds);
+      // SET..EX atómico: sem janela em que a chave existe sem TTL (a versão
+      // set+expire em 2 passos podia deixar chaves imortais se o 2.º falhasse).
+      await bunRedis.send("SET", [k, JSON.stringify(value), "EX", String(ttlSeconds)]);
       return;
     } catch {
       markRedisDown();
     }
   }
-  mem.set(k, { v: value, exp: now() + ttlSeconds * 1000 });
+  memSet(k, { v: value, exp: now() + ttlSeconds * 1000 });
 }
 
 /** Memoização com cache: devolve o valor cacheado ou calcula-o e guarda-o. */
@@ -85,6 +100,7 @@ export async function cached<T>(key: string, ttlSeconds: number, compute: () => 
 export async function cacheInvalidateAll(): Promise<void> {
   mem.clear();
   known.clear();
+  gens.clear(); // gerações também resetam (as chaves gen:* são apagadas abaixo)
   maybeRetryRedis();
   if (redisHealthy) {
     try {
@@ -97,6 +113,53 @@ export async function cacheInvalidateAll(): Promise<void> {
 }
 
 export const cacheBackend = () => (redisHealthy ? "redis" : "memory");
+
+// ── Namespaces geracionais (DIA-0 Foundry) ─────────────────────────────────
+// Invalidação O(1) sem KEYS*: cada namespace tem um contador de geração; a
+// geração entra na chave, por isso INCR órfã instantaneamente todas as entradas
+// antigas (que morrem pelo próprio TTL). Usado pela API de objetos (ns "obj"),
+// cujas chaves explodem por combinação de filtros — apagar por padrão não escala.
+const gens = new Map<string, number>(); // espelho local (e fonte única sem Redis)
+
+async function nsGeneration(ns: string): Promise<number> {
+  maybeRetryRedis();
+  if (redisHealthy) {
+    try {
+      const v = await bunRedis.get(`${PREFIX}gen:${ns}`);
+      const g = v ? Number(v) : 0;
+      gens.set(ns, g); // mantém o espelho fresco para degradação
+      return g;
+    } catch {
+      markRedisDown();
+    }
+  }
+  return gens.get(ns) ?? 0;
+}
+
+/** Invalida um namespace inteiro em O(1) (INCR da geração — zero KEYS*). */
+export async function nsInvalidate(ns: string): Promise<void> {
+  gens.set(ns, (gens.get(ns) ?? 0) + 1);
+  maybeRetryRedis();
+  if (redisHealthy) {
+    try {
+      const g = await bunRedis.send("INCR", [`${PREFIX}gen:${ns}`]);
+      gens.set(ns, Number(g));
+    } catch {
+      markRedisDown();
+    }
+  }
+}
+
+/** `cached()` com namespace geracional: chave = ns + geração + key. */
+export async function cachedNs<T>(
+  ns: string,
+  key: string,
+  ttlSeconds: number,
+  compute: () => Promise<T>,
+): Promise<T> {
+  const g = await nsGeneration(ns);
+  return cached(`ns:${ns}:g${g}:${key}`, ttlSeconds, compute);
+}
 
 // ── Lock distribuído (evita ingestões concorrentes) ───────────────────────
 /** Tenta adquirir um lock (SET NX EX). Sem Redis, não bloqueia (devolve true). */
