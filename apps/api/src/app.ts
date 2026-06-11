@@ -33,6 +33,7 @@ import { relateRoutes } from "./routes/relate";
 import { lensesRoutes } from "./routes/lenses";
 import { discoveriesRoutes } from "./routes/discoveries";
 import { workbenchRoutes } from "./routes/workbench";
+import { objects, ontologyRoute } from "./routes/objects";
 
 export const app = new Hono();
 app.use("/*", cors());
@@ -70,3 +71,6 @@ app.route("/relate", relateRoutes);
 app.route("/lenses", lensesRoutes);
 app.route("/discoveries", discoveriesRoutes);
 app.route("/workbench", workbenchRoutes);
+// Mountain Foundry (SP1): ontologia + API genérica de objetos.
+app.route("/ontology", ontologyRoute);
+app.route("/objects", objects);
