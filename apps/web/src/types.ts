@@ -273,3 +273,42 @@ export interface DiscoveryRow {
   correlate_verdict: string | null; status: string; surprise?: number;
   result?: { xLabel?: string; yLabel?: string; xSource?: string; ySource?: string; avisos?: string[] };
 }
+
+// ── Mountain Foundry (SP1): ontologia + objetos ─────────────────────────────
+export interface OntoPropMeta {
+  name: string; label: string; type: "text" | "number" | "date" | "json";
+  unit: string | null; filter: string[]; sortable: boolean;
+}
+export interface OntoLinkMeta {
+  id: string; kind: "exato" | "derivado" | "provavel";
+  state: "ativo" | "experimental" | "bloqueado";
+  direction: string; label: string; otherType: string; coverage: string | null;
+}
+export interface OntoTypeMeta {
+  id: string; label: string; labelPlural: string; icon: string | null;
+  titleProp: string; subtitleProp: string | null;
+  defaultSort: { prop: string; dir: string };
+  approxRows: number | null;
+  props: OntoPropMeta[];
+  links: OntoLinkMeta[];
+}
+export interface Ontology {
+  version: string;
+  boot: { ok: boolean; problems: string[] } | null;
+  types: OntoTypeMeta[];
+}
+export interface FoundryObject {
+  type: string; id: string; title: string; subtitle: string | null;
+  props: Record<string, unknown>;
+}
+export interface FoundryObjectList { items: FoundryObject[]; nextCursor?: string }
+export interface FoundryLinkSection {
+  id: string; kind: string; state: string; label: string; direction: string;
+  coverage: string | null; count: number | null;
+  buckets: { year: number; n: number }[] | null;
+  preview: { type: string; id: string; title: string; subtitle: string | null }[] | null;
+}
+export interface FoundryObjectDetail {
+  object: FoundryObject & { propsMeta: { name: string; label: string; type: string; unit?: string }[] };
+  links: FoundryLinkSection[];
+}

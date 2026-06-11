@@ -21,6 +21,7 @@ import {
   Layers,
   Sparkles,
   LayoutGrid,
+  Boxes,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,7 @@ export const RAIL_GROUPS: RailGroup[] = [
     group: "Investigar",
     items: [
       { to: "/entidades", label: "Entidades", icon: Building2 },
+      { to: "/objetos/entidade", label: "Objetos", icon: Boxes },
       { to: "/rede", label: "Rede 3D", icon: Share2 },
       { to: "/explorar", label: "Explorar", icon: Search },
     ],
