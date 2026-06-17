@@ -63,15 +63,26 @@ describe("OntologyRegistry", () => {
   });
 });
 
-describe("ontologia real (3 tipos + 3 links)", () => {
-  it("constrói sem erros, com entidade/contrato/municipio e adjudicou/forneceu/localizado-em", () => {
+describe("ontologia real (7 tipos + 7 links SP1+SP2)", () => {
+  it("constrói sem erros, com tipos SP1+SP2 e links SP1+SP2", () => {
     const o = getOntology();
-    expect(o.listTypes().map((x) => x.id).sort()).toEqual(["contrato", "entidade", "municipio"]);
-    expect(o.listLinks().map((l) => l.id).sort()).toEqual(["adjudicou", "forneceu", "localizado-em"]);
+    expect(o.listTypes().map((x) => x.id).sort()).toEqual([
+      "contrato", "eleito", "entidade", "evento", "indicador", "municipio", "sancao-empresa",
+    ]);
+    expect(o.listLinks().map((l) => l.id).sort()).toEqual([
+      "adjudicou", "forneceu", "localizado-em",
+      "mandato-em", "ocorreu-em", "sancao-provavel", "tem-indicador",
+    ]);
     // os dois lados veem o link
-    expect(o.linksOf("entidade").map((l) => l.id).sort()).toEqual(["adjudicou", "forneceu"]);
-    expect(o.linksOf("municipio").map((l) => l.id)).toEqual(["localizado-em"]);
+    expect(o.linksOf("entidade").map((l) => l.id).sort()).toEqual(["adjudicou", "forneceu", "sancao-provavel"]);
+    expect(o.linksOf("municipio").map((l) => l.id).sort()).toEqual([
+      "localizado-em", "mandato-em", "ocorreu-em", "tem-indicador",
+    ]);
     expect(o.linksOf("contrato").length).toBe(3);
+    expect(o.linksOf("eleito").map((l) => l.id)).toEqual(["mandato-em"]);
+    expect(o.linksOf("evento").map((l) => l.id)).toEqual(["ocorreu-em"]);
+    expect(o.linksOf("sancao-empresa").map((l) => l.id)).toEqual(["sancao-provavel"]);
+    expect(o.linksOf("indicador").map((l) => l.id)).toEqual(["tem-indicador"]);
   });
 
   it("props nunca incluem colunas não declaradas e títulos existem", () => {

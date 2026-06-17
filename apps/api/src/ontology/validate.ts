@@ -68,6 +68,12 @@ export async function validateOntology(sql: Sql, ontology: OntologyRegistry): Pr
       continue;
     }
     if (!cols.has(t.pk)) problems.push(`tipo "${t.id}": pk "${t.pk}" não existe em ${t.table}`);
+    if (t.table === "indicator_values") {
+      problems.push(`tipo "${t.id}": tabela "indicator_values" proibida — observações são aggregate-only via router dedicado`);
+    }
+    if (t.observations === "aggregate-only" && t.table !== "indicators") {
+      problems.push(`tipo "${t.id}": observations aggregate-only exige tabela "indicators"`);
+    }
     for (const p of t.props) {
       if (!cols.has(p.col)) problems.push(`tipo "${t.id}": coluna "${p.col}" (prop ${p.name}) não existe em ${t.table}`);
     }
@@ -78,14 +84,15 @@ export async function validateOntology(sql: Sql, ontology: OntologyRegistry): Pr
   }
 
   for (const l of ontology.listLinks()) {
-    // FK do lado many existe?
     const many = ontology.getType(l.manyType);
     const manyCols = many ? colsByTable.get(many.table) : undefined;
-    if (many && manyCols && !manyCols.has(l.manyCol)) {
+    // FK do lado many existe? (só links exatos — derivado/provável usam resolvers custom)
+    if (l.kind === "exato" && many && manyCols && !manyCols.has(l.manyCol)) {
       problems.push(`link "${l.id}": coluna "${l.manyCol}" não existe em ${many.table}`);
     }
-    // Matviews citadas em count/buckets existem e estão populadas?
-    const sqlTexts = [l.count.kind === "mv" ? l.count.sql : "", l.buckets?.sql ?? ""].join(" ");
+    // Matviews citadas em count/buckets/reverseCount existem e estão populadas?
+    const revSql = l.reverseCount?.kind === "mv" ? l.reverseCount.sql : "";
+    const sqlTexts = [l.count.kind === "mv" ? l.count.sql : "", l.buckets?.sql ?? "", revSql].join(" ");
     for (const mv of matviewsIn(sqlTexts)) {
       if (!mvs.has(mv)) problems.push(`link "${l.id}": matview "${mv}" não existe`);
       else if (!mvs.get(mv)) problems.push(`link "${l.id}": matview "${mv}" nunca foi populada (WITH NO DATA) — devolveria 0 em silêncio`);

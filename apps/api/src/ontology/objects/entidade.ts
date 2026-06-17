@@ -12,6 +12,7 @@ export const entidade: ObjectTypeDef = {
   titleProp: "name",
   subtitleProp: "nif",
   props: [
+    { name: "id", col: "id", type: "text", label: "ID", filter: ["eq", "in"] },
     { name: "name", col: "name", type: "text", label: "Nome", filter: ["like"] },
     { name: "nif", col: "nif", type: "text", label: "NIF", filter: ["eq", "in"] },
     { name: "country", col: "country", type: "text", label: "País" },
