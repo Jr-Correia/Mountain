@@ -43,3 +43,30 @@ export async function narrate(opts: {
   }
   return { narrative: text, revised: false };
 }
+
+const COA_SYSTEM = `És um analista de investigação de dados públicos portugueses.
+Gera um ROTEIRO DE INVESTIGAÇÃO em markdown, tom imperativo (ex.: "Verificar…", "Confirmar…", "Cruzar…").
+REGRAS RÍGIDAS:
+- São PISTAS, não veredictos — nunca afirmes culpa, corrupção ou fraude.
+- Usa SOMENTE números que apareçam EXATAMENTE nos dados; copia-os tal como estão.
+- NÃO somes, NÃO calcules totais, médias nem percentagens; não inventes valores.
+- Cita fontes quando disponíveis; inclui links markdown quando forem fornecidos.
+- Numera os passos de verificação sugeridos.`;
+
+/** Narrador COA — roteiro imperativo com guarda numbersConsistent. */
+export async function narrateCoa(opts: {
+  itemTitle: string; summary: unknown; suggestedLinks: { label: string; href: string }[]; llm: LlmClient;
+}): Promise<{ narrative: string; revised: boolean }> {
+  const links = opts.suggestedLinks.map((l) => `- [${l.label}](${l.href})`).join("\n");
+  const user = `Item: ${opts.itemTitle}\nDados (JSON): ${JSON.stringify(opts.summary)}\nLinks sugeridos:\n${links}\nGera o roteiro.`;
+  const text = (await opts.llm.narrate({ system: COA_SYSTEM, user })).trim();
+  if (!text || !numbersConsistent(text, opts.summary)) {
+    return {
+      narrative: "Roteiro de investigação — consulta os passos numerados abaixo e verifica pelas fontes. São pistas, não veredictos.",
+      revised: true,
+    };
+  }
+  return { narrative: text, revised: false };
+}
+
+export { numbersConsistent };

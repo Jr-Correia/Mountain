@@ -2,6 +2,7 @@ import { sql } from "./db/client";
 import { dadosGovEntitiesSource, parseDadosGovEntity } from "./sources/dados-gov/entities";
 import { upsertEntities } from "./repo/entities";
 import { cacheInvalidateAll, withLock } from "./cache";
+import { mavenRefresh } from "./maven/refresh";
 import type { Entity } from "./domain/entity";
 
 export async function runEntityIngest(source = dadosGovEntitiesSource()) {
@@ -23,6 +24,7 @@ export async function runEntityIngest(source = dadosGovEntitiesSource()) {
       await sql`UPDATE ingestion_runs SET finished_at = now(), records_seen = ${seen},
         records_upserted = ${upserted}, status = 'done' WHERE id = ${run.id}`;
       await cacheInvalidateAll();
+      mavenRefresh(sourceName);
       return { seen, upserted };
     } catch (e: any) {
       await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',

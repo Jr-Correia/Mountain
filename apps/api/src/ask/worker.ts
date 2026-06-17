@@ -2,7 +2,10 @@ import type { CapabilityRegistry } from "./registry";
 import type { LlmClient } from "./llm";
 import { dequeue } from "./queue";
 import { getJob, markRunning, finishJob } from "../repo/ask-jobs";
-import { answerQuestion } from "./pipeline";
+import { answerQuestion, answerFromPlan } from "./pipeline";
+import { buildCoaResult } from "../maven/coa";
+
+const COA_PREFIX = "COA:";
 
 /** Processa um job da fila (se houver). Devolve o id processado, ou null se vazio. */
 export async function processNext(registry: CapabilityRegistry, llm: LlmClient): Promise<string | null> {
@@ -12,8 +15,18 @@ export async function processNext(registry: CapabilityRegistry, llm: LlmClient):
   if (!job) return null;
   await markRunning(id);
   try {
-    const result = await answerQuestion(job.question, registry, llm);
-    await finishJob(id, { plan: { capabilityId: result.capabilityId, params: {} }, result });
+    let result;
+    let plan = job.plan ?? undefined;
+    if (job.question.startsWith(COA_PREFIX)) {
+      result = await buildCoaResult(job, registry, llm);
+      plan = job.plan ?? plan;
+    } else if (job.plan) {
+      result = await answerFromPlan(job.question, job.plan, registry, llm);
+    } else {
+      result = await answerQuestion(job.question, registry, llm);
+      plan = { capabilityId: result.capabilityId, params: {} };
+    }
+    await finishJob(id, { plan, result });
   } catch (err) {
     await finishJob(id, { error: (err as Error).message });
   }
