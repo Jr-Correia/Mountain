@@ -1,4 +1,4 @@
-import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio, WorkbenchMeshResult, WorkbenchSliceInfo, Ontology, FoundryObjectList, FoundryObjectDetail } from "./types";
+import type { SearchResult, Contract, ProcedureStat, Signal, Graph, MunicipalityImpact, ForecastPoint, Coalition, EventRecord, EventStat, EntityResult, Entity, EntityContracts, Strategy, IngestStatus, Indicator, IndicatorSeries, IndicatorTheme, MunicipioCross, Lead, LeadSummary, CountrySerie, RelateResult, LensSummary, LensKpiResult, DiscoveryRow, WorkbenchFieldRef, WorkbenchComposeResult, WorkbenchMunicipio, WorkbenchMeshResult, WorkbenchSliceInfo, Ontology, FoundryObjectList, FoundryObjectDetail, QueueListResponse, QueueItem, QueueSummary, QueueGeoBucket, InvestigationBoard, InvestigationBoardDetail, BoardItem, BoardDecision } from "./types";
 const BASE = "/api";
 
 /** Parse JSON com erro legível quando a resposta não é OK ou vem vazia.
@@ -281,6 +281,37 @@ export interface AskJobResponse {
 }
 export interface AskCapability { id: string; description: string; examples: string[]; }
 
+export interface CoaStepResult {
+  label: string;
+  capabilityId: string;
+  summary: unknown;
+  sources: AskSource[];
+}
+
+export interface CoaResult extends AskResult {
+  itemId: string;
+  capabilityId: "coa";
+  steps: CoaStepResult[];
+  suggestedLinks: { label: string; href: string }[];
+}
+
+export interface CoaJobResponse {
+  jobId: string;
+  status: "pending" | "running" | "done" | "failed";
+  result?: CoaResult | null;
+  error?: string | null;
+}
+
+export async function startCoaJob(itemId: string): Promise<{ jobId: string; status: string }> {
+  const r = await fetch(`${BASE}/queue/${encodeURIComponent(itemId)}/coa`, { method: "POST" });
+  return asJson(r, "Gerar roteiro COA");
+}
+
+export async function getCoaJob(itemId: string, jobId: string): Promise<CoaJobResponse> {
+  const r = await fetch(`${BASE}/queue/${encodeURIComponent(itemId)}/coa/${jobId}`);
+  return asJson(r, "Estado do roteiro COA");
+}
+
 export async function askQuestion(question: string, noCache = false): Promise<AskJobResponse> {
   const r = await fetch(`${BASE}/ask`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, noCache }),
@@ -419,5 +450,92 @@ export async function getFoundryLinked(
   return asJson(
     await fetch(`${BASE}/objects/${encodeURIComponent(type)}/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}${qs ? `?${qs}` : ""}`),
     "objetos ligados",
+  );
+}
+
+// ── Maven queue (/queue) ────────────────────────────────────────────────────
+export async function getQueue(params?: Record<string, string>): Promise<QueueListResponse> {
+  const qs = params
+    ? new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString()
+    : "";
+  return asJson(await fetch(`${BASE}/queue${qs ? `?${qs}` : ""}`), "fila");
+}
+export async function getQueueItem(id: string): Promise<QueueItem> {
+  return asJson(await fetch(`${BASE}/queue/${encodeURIComponent(id)}`), "item da fila");
+}
+export async function getQueueSummary(): Promise<QueueSummary> {
+  return asJson(await fetch(`${BASE}/queue/summary`), "resumo da fila");
+}
+export async function getQueueGeo(): Promise<QueueGeoBucket[]> {
+  return asJson(await fetch(`${BASE}/queue/geo`), "geo da fila");
+}
+
+// ── Power (/power) ────────────────────────────────────────────────────────────
+export interface PowerAtGovernment {
+  number: number;
+  name: string;
+  pm: string;
+  parties: string[];
+  startDate: string;
+  endDate: string | null;
+}
+
+export interface PowerAtResponse {
+  date: string;
+  government: PowerAtGovernment | null;
+  president: { holder: string; party: string } | null;
+  ministers: { office: string; holder: string; party: string }[];
+}
+
+export async function getPowerAt(date: string): Promise<PowerAtResponse> {
+  return asJson(
+    await fetch(`${BASE}/power/at?date=${encodeURIComponent(date)}`),
+    "contexto político",
+  );
+}
+
+// ── Maven boards (/boards) — pastas de investigação (M4) ───────────────────
+export async function listBoards(): Promise<InvestigationBoard[]> {
+  return asJson(await fetch(`${BASE}/boards`), "pastas");
+}
+export async function createBoard(title: string): Promise<InvestigationBoard> {
+  return asJson(
+    await fetch(`${BASE}/boards`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }),
+    "criar pasta",
+  );
+}
+export async function getBoard(id: string): Promise<InvestigationBoardDetail> {
+  return asJson(await fetch(`${BASE}/boards/${encodeURIComponent(id)}`), "pasta");
+}
+export async function addBoardItem(
+  boardId: string,
+  queueItemId: string,
+  note?: string,
+): Promise<BoardItem> {
+  return asJson(
+    await fetch(`${BASE}/boards/${encodeURIComponent(boardId)}/items`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queueItemId, note }),
+    }),
+    "guardar na pasta",
+  );
+}
+export async function updateBoardItem(
+  boardId: string,
+  queueItemId: string,
+  opts: { decision?: BoardDecision | null; note?: string },
+): Promise<BoardItem> {
+  return asJson(
+    await fetch(`${BASE}/boards/${encodeURIComponent(boardId)}/items/${encodeURIComponent(queueItemId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(opts),
+    }),
+    "actualizar item da pasta",
   );
 }

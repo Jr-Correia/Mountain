@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Panel, PageHead, Kpi } from "../components/system/Panel";
 import { HBar, SegControl } from "../components/system/charts";
 import { sevColor } from "../components/system/console-format";
@@ -83,6 +83,11 @@ export function InsightsPage() {
     <div className="work"><div className="work-pad">
       <PageHead crumb="Centro / Sinais" title="Sinais & Red Flags"
         desc="Anomalias detetadas automaticamente na contratação — pistas, não veredictos." />
+
+      <div style={{ marginBottom: 12, padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <span>Sinais, leads e descobertas numa fila unificada com scoring Maven.</span>
+        <Link to="/sala" className="kbtn">Ver fila unificada na Sala →</Link>
+      </div>
 
       <div className="kpis" style={{ marginBottom: 12 }}>
         <Kpi accent k="Total de sinais" v={loading ? "…" : num(signalTotal)} sub="janela corrente" />
