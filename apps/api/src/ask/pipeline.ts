@@ -1,8 +1,8 @@
 import type { LlmClient } from "./llm";
 import type { CapabilityRegistry } from "./registry";
-import type { AskResult } from "./types";
+import type { AskResult, Plan } from "./types";
 import { planQuestion } from "./planner";
-import { executePlan } from "./executor";
+import { executePlan, executeMultiPlan } from "./executor";
 import { narrate } from "./narrator";
 import { answerFreeQuery, AskDataGapError, AskLowConfidenceError } from "./sql/free-query";
 import { buildSchemaCatalog } from "./sql/schema-catalog";
@@ -28,6 +28,72 @@ function unanswerable(
   };
 }
 
+/** Executa um plano já definido (ex.: COA). */
+export async function answerFromPlan(
+  question: string,
+  plan: Plan,
+  registry: CapabilityRegistry,
+  llm: LlmClient,
+): Promise<AskResult> {
+  if (plan.mode === "multi" && plan.steps?.length) {
+    let result;
+    try {
+      result = await executeMultiPlan(plan.steps, registry);
+    } catch (err) {
+      if (err && (err as { name?: string }).name === "ZodError") {
+        return unanswerable(
+          question, "multi",
+          "Plano multi com parâmetros inválidos num passo.",
+          "Parâmetros insuficientes para esta análise.",
+          suggestionsFrom(registry),
+        );
+      }
+      throw err;
+    }
+    const { narrative, revised } = await narrate({ question, summary: result.summary, llm });
+    const notes = [...(result.notes ?? [])];
+    if (revised) notes.push("Narrativa gerada de forma conservadora — confirma pelos dados e fontes.");
+    return {
+      question, capabilityId: "multi",
+      summary: result.summary, sources: result.sources, viz: result.viz,
+      narrative, notes,
+    };
+  }
+
+  if (!plan.capabilityId) {
+    return unanswerable(
+      question, null,
+      plan.unanswerableReason ?? "Sem capacidade para esta pergunta.",
+      "Plano sem capacidade executável.",
+      suggestionsFrom(registry),
+    );
+  }
+
+  let result;
+  try {
+    result = await executePlan(plan, registry);
+  } catch (err) {
+    if (err && (err as { name?: string }).name === "ZodError") {
+      return unanswerable(
+        question, plan.capabilityId,
+        `Parâmetros inválidos para "${plan.capabilityId}".`,
+        "Parâmetros insuficientes para esta análise.",
+        suggestionsFrom(registry),
+      );
+    }
+    throw err;
+  }
+
+  const { narrative, revised } = await narrate({ question, summary: result.summary, llm });
+  const notes = [...(result.notes ?? [])];
+  if (revised) notes.push("Narrativa gerada de forma conservadora — confirma pelos dados e fontes.");
+  return {
+    question, capabilityId: plan.capabilityId,
+    summary: result.summary, sources: result.sources, viz: result.viz,
+    narrative, notes,
+  };
+}
+
 /** Orquestra planner → executor → narrador. É o "cérebro" (puro: recebe registry + llm). */
 export async function answerQuestion(
   question: string,
@@ -35,6 +101,10 @@ export async function answerQuestion(
   llm: LlmClient,
 ): Promise<AskResult> {
   const plan = await planQuestion(question, registry, llm);
+
+  if (plan.mode === "multi" && plan.steps?.length) {
+    return answerFromPlan(question, plan, registry, llm);
+  }
 
   if (plan.mode === "generic" && !plan.capabilityId) {
     const roSql = getSqlRo();

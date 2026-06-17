@@ -15,10 +15,15 @@ function mapRow(r: any): AskJob {
   };
 }
 
-export async function createJob(id: string, question: string, questionNorm: string): Promise<AskJob> {
+export async function createJob(
+  id: string,
+  question: string,
+  questionNorm: string,
+  plan?: Plan | null,
+): Promise<AskJob> {
   const [row] = await sql`
-    INSERT INTO ask_jobs (id, question, question_norm, status)
-    VALUES (${id}, ${question}, ${questionNorm}, 'pending')
+    INSERT INTO ask_jobs (id, question, question_norm, status, plan)
+    VALUES (${id}, ${question}, ${questionNorm}, 'pending', ${plan ? sql.json(plan as any) : null})
     RETURNING *`;
   return mapRow(row);
 }

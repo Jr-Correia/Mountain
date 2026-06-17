@@ -20,12 +20,39 @@ export interface CapabilityResult {
   presentation?: { html: string };
 }
 
+export interface PlanStep {
+  capabilityId: string;
+  params: unknown;
+  label: string;
+}
+
 export interface Plan {
   capabilityId: string | null;     // null ⇒ unanswerable
-  mode?: "specific" | "generic";   // "generic" ⇒ consulta livre (SQL read-only)
+  mode?: "specific" | "generic" | "multi";
   params: unknown;
+  steps?: PlanStep[];              // when mode=multi
   unanswerableReason?: string;
   confidence?: number;
+}
+
+export interface CoaStepResult {
+  label: string;
+  capabilityId: string;
+  summary: unknown;
+  sources: Source[];
+}
+
+export interface CoaResult {
+  itemId: string;
+  question: string;
+  capabilityId: "coa";
+  steps: CoaStepResult[];
+  narrative: string;
+  sources: Source[];
+  suggestedLinks: { label: string; href: string }[];
+  summary: unknown;
+  viz: VizSpec;
+  notes?: string[];
 }
 
 export interface AskResult extends CapabilityResult {
