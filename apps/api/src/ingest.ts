@@ -3,6 +3,7 @@ import { fileJsonSource } from "./sources/base-gov/source";
 import { parseBaseContract } from "./sources/base-gov/parse";
 import { upsertContracts } from "./repo/contracts";
 import { cacheInvalidateAll, withLock } from "./cache";
+import { mavenRefresh } from "./maven/refresh";
 import { warmCache } from "./warm";
 import { refreshMatViews } from "./matviews";
 import type { Contract } from "./domain/contract";
@@ -45,6 +46,7 @@ export async function runIngest(source: RecordSource, opts: IngestOptions = {}) 
         await refreshMatViews().catch((e) => console.error("refresh MV falhou:", e?.message ?? e));
         await warmCache().catch((e) => console.error("warm falhou:", e?.message ?? e));
       }
+      mavenRefresh(sourceName);
       return { seen, upserted };
     } catch (e: any) {
       await sql`UPDATE ingestion_runs SET finished_at = now(), status = 'error',

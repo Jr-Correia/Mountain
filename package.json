@@ -45,6 +45,7 @@
     "leads:pipeline": "bun run apps/api/src/leads-pipeline.ts",
     "backfill:geocod": "bun run apps/api/src/backfill-contract-geocod.ts",
     "loop:discovery": "bun run apps/api/src/loop-discovery.ts",
+    "loop:schedule": "bun run apps/api/src/loop-scheduler.ts",
     "ingest:targets": "bun run apps/api/src/ingest-indicator-targets.ts",
     "ine:catalog:harvest": "bun run apps/api/src/ingest-ine-catalog.ts harvest",
     "ine:catalog:wave": "bun run apps/api/src/ingest-ine-catalog.ts wave",

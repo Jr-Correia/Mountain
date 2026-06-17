@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "bun:test";
-import { mapIneIndicator, deriveUnit } from "../src/sources/ine/connector";
+import { mapIneIndicator, deriveUnit, categoryFromInePoint } from "../src/sources/ine/connector";
 
 // ── fixture mínimo (estrutura real da API INE) ────────────────────────────────
 
@@ -115,6 +115,12 @@ describe("mapIneIndicator", () => {
   it("category vem de dim_3_t", () => {
     const v = values[0]!;
     expect(v.category).toBe("Furto");
+  });
+
+  it("category compõe dimensões não-geográficas (dim≥3)", () => {
+    expect(
+      categoryFromInePoint({ dim_3_t: "Total", dim_4_t: "1 - 9 pessoas" }),
+    ).toBe("Total · 1 - 9 pessoas");
   });
 
   it("indicatorId referencia o indicator.id em todos os values", () => {

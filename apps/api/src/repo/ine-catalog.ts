@@ -163,7 +163,17 @@ export async function markCatalogIngested(
   await sql`
     UPDATE ine_catalog
     SET values_ingested_at = now(),
-        value_count        = ${valueCount}
+        value_count        = ${valueCount},
+        needs_full_history_reingest = false
+    WHERE varcd = ${varcd}
+  `;
+}
+
+/** Marca série INE para re-ingestão multi-ano (stale / reset). */
+export async function markCatalogNeedsReingest(varcd: string): Promise<void> {
+  await sql`
+    UPDATE ine_catalog
+    SET needs_full_history_reingest = true
     WHERE varcd = ${varcd}
   `;
 }

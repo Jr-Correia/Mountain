@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { useLazySection } from "../hooks/useLazySection";
 import { PageHead } from "../components/system/Panel";
 import { TimeScrubber } from "../components/TimeScrubber";
 import { PowerBar } from "../components/PowerBar";
@@ -377,6 +378,8 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 export function HistoricoPage() {
   const [year, setYear] = useState(CURRENT_YEAR);
+  const { ref: hazardsRef, visible: hazardsVisible } = useLazySection<HTMLDivElement>();
+  const { ref: newsRef, visible: newsVisible } = useLazySection<HTMLDivElement>();
 
   // Dados do governo no ano selecionado
   const [powerData, setPowerData] = useState<PowerAtResponse | null>(null);
@@ -402,35 +405,16 @@ export function HistoricoPage() {
   const [themesLoading, setThemesLoading] = useState(false);
   const [newsLoading, setNewsLoading] = useState(false);
 
-  // ── Carrega governos + catástrofes (uma vez) ──────────────────────────────
+  // ── Governos (metadados leves, uma vez) ───────────────────────────────────
   useEffect(() => {
-    // Governos
     apiFetch<GovernmentRecord[]>("/power/governments").then((d) => {
       if (Array.isArray(d)) setGovs(d);
     });
-
-    // Catástrofes históricas
-    setHazardLoading(true);
-    Promise.all([
-      apiFetch<HazardEvent[]>("/hazards/historic"),
-      apiFetch<HazardTrendPoint[]>("/hazards/trend"),
-      apiFetch<HazardRankItem[]>("/hazards/ranking?type=incêndio&metric=count"),
-    ]).then(([ev, tr, rk]) => {
-      if (Array.isArray(ev)) setHazardEvents(ev);
-      if (Array.isArray(tr)) setHazardTrend(tr);
-      if (Array.isArray(rk)) setHazardRanking(rk);
-    }).finally(() => setHazardLoading(false));
-
-    // Temas de notícias
-    setThemesLoading(true);
-    apiFetch<NewsTheme[]>("/news/themes")
-      .then((d) => { if (Array.isArray(d)) setThemes(d); })
-      .finally(() => setThemesLoading(false));
   }, []);
 
-  // ── Carrega dados do poder ao mudar o ano ─────────────────────────────────
+  // ── Poder + timeline — só quando o ano muda (inclui arranque) ─────────────
   useEffect(() => {
-    const date = `${year}-07-01`; // usa meados do ano como proxy
+    const date = `${year}-07-01`;
     setPowerLoading(true);
     setPowerError(false);
     apiFetch<PowerAtResponse>(`/power/at?date=${date}`)
@@ -441,12 +425,37 @@ export function HistoricoPage() {
       .catch(() => setPowerError(true))
       .finally(() => setPowerLoading(false));
 
-    // Timeline política ±2 anos
     const from = `${year - 2}-01-01`;
     const to = `${year + 2}-12-31`;
     apiFetch<TimelineEvent[]>(`/power/timeline?from=${from}&to=${to}`)
       .then((d) => { if (Array.isArray(d)) setTimeline(d); });
   }, [year]);
+
+  // ── Catástrofes — lazy quando a secção é visível, scoped ao ano ───────────
+  useEffect(() => {
+    if (!hazardsVisible) return;
+    setHazardLoading(true);
+    const from = Math.max(1755, year - 25);
+    const to = year + 5;
+    Promise.all([
+      apiFetch<HazardEvent[]>("/hazards/historic"),
+      apiFetch<HazardTrendPoint[]>(`/hazards/trend?from=${from}&to=${to}`),
+      apiFetch<HazardRankItem[]>("/hazards/ranking?type=incêndio&metric=count"),
+    ]).then(([ev, tr, rk]) => {
+      if (Array.isArray(ev)) setHazardEvents(ev);
+      if (Array.isArray(tr)) setHazardTrend(tr);
+      if (Array.isArray(rk)) setHazardRanking(rk);
+    }).finally(() => setHazardLoading(false));
+  }, [hazardsVisible, year]);
+
+  // ── Temas de notícias — só quando o painel entra em vista ─────────────────
+  useEffect(() => {
+    if (!newsVisible) return;
+    setThemesLoading(true);
+    apiFetch<NewsTheme[]>("/news/themes")
+      .then((d) => { if (Array.isArray(d)) setThemes(d); })
+      .finally(() => setThemesLoading(false));
+  }, [newsVisible]);
 
   // ── Carrega notícias ao mudar o tema ─────────────────────────────────────
   useEffect(() => {
@@ -507,8 +516,13 @@ export function HistoricoPage() {
           </div>
         )}
 
-        {/* Catástrofes */}
-        <div className="mt-4">
+        {/* Catástrofes — lazy + scoped ao ano */}
+        <div ref={hazardsRef} className="mt-4">
+          {!hazardsVisible ? (
+            <div className="rounded-xl border border-line bg-surface/70 p-5 text-sm text-muted">
+              Desliza para ver catástrofes e riscos do período…
+            </div>
+          ) : (
           <HazardHeatStrip
             year={year}
             events={hazardEvents}
@@ -516,10 +530,14 @@ export function HistoricoPage() {
             ranking={hazardRanking}
             loading={hazardLoading}
           />
+          )}
         </div>
 
-        {/* Notícias */}
-        <div className="mt-4">
+        {/* Notícias — lazy */}
+        <div ref={newsRef} className="mt-4">
+          {!newsVisible ? (
+            <div className="card p-5 text-sm text-muted">Desliza para explorar notícias por tema…</div>
+          ) : (
           <NewsPanel
             themes={themes}
             news={news}
@@ -528,6 +546,7 @@ export function HistoricoPage() {
             loadingThemes={themesLoading}
             loadingNews={newsLoading}
           />
+          )}
         </div>
 
         {/* Disclaimer */}

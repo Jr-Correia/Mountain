@@ -8,7 +8,6 @@ export interface Tweaks {
 }
 
 export const DEFAULT_TWEAKS: Tweaks = { accent: "#5cc7e0", density: "regular", scanlines: true };
-export const ACCENTS = ["#5cc7e0", "#e0a23a", "#5fcf8e", "#9b8cff", "#e8704f"];
 const DENSITIES: Density[] = ["compact", "regular", "comfy"];
 const STORAGE_KEY = "mtn.tweaks";
 
@@ -46,43 +45,4 @@ export function TweaksProvider({ children }: { children: ReactNode }) {
   }, [tweaks]);
   const setTweak: Ctx["setTweak"] = (k, v) => setTweaks((s) => ({ ...s, [k]: v }));
   return <TweaksContext.Provider value={{ tweaks, setTweak }}>{children}</TweaksContext.Provider>;
-}
-
-/** Painel flutuante de Tweaks (canto inferior-direito). */
-export function TweaksPanel() {
-  const { tweaks, setTweak } = useTweaks();
-  const [open, setOpen] = useState(false);
-  return (
-    <div style={{ position: "fixed", right: 14, bottom: 34, zIndex: 120 }}>
-      {open && (
-        <div className="panel" style={{ width: 210, marginBottom: 8 }}>
-          <div className="panel-h"><span className="dot" />APARÊNCIA</div>
-          <div className="panel-b" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
-            <div>
-              <div className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)", letterSpacing: "0.12em", marginBottom: 6 }}>ACENTO</div>
-              <div style={{ display: "flex", gap: 6 }}>
-                {ACCENTS.map((c) => (
-                  <button key={c} onClick={() => setTweak("accent", c)} title={c}
-                    style={{ width: 22, height: 22, background: c, border: tweaks.accent === c ? "2px solid var(--ink)" : "1px solid var(--line)", cursor: "pointer" }} />
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="mono" style={{ fontSize: 9.5, color: "var(--ink-3)", letterSpacing: "0.12em", marginBottom: 6 }}>DENSIDADE</div>
-              <div className="seg-ctrl">
-                {DENSITIES.map((d) => (
-                  <button key={d} className={tweaks.density === d ? "on" : ""} onClick={() => setTweak("density", d)}>{d}</button>
-                ))}
-              </div>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--ink-2)", cursor: "pointer" }}>
-              <input type="checkbox" checked={tweaks.scanlines} onChange={(e) => setTweak("scanlines", e.target.checked)} />
-              Linhas de varredura
-            </label>
-          </div>
-        </div>
-      )}
-      <button className="kbtn" onClick={() => setOpen((o) => !o)} style={{ float: "right" }}>⚙ TWEAKS</button>
-    </div>
-  );
 }

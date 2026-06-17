@@ -11,11 +11,39 @@ const PREFIX = "mountain:cache:";
 export const ANALYSIS_TTL = 86400; // 24h
 const useRedis = !!process.env.REDIS_URL;
 let redisHealthy = useRedis;
+// Quando o Redis falha, não degradar para sempre: tenta de novo após uma pausa.
+// Sem isto, um restart do Redis deixava a API em cache de memória até reiniciar.
+let redisRetryAt = 0;
+const REDIS_RETRY_MS = 30_000;
+
+function markRedisDown(): void {
+  redisHealthy = false;
+  redisRetryAt = Date.now() + REDIS_RETRY_MS;
+}
+
+function maybeRetryRedis(): void {
+  if (!useRedis || redisHealthy || Date.now() < redisRetryAt) return;
+  redisHealthy = true; // otimista: a próxima operação confirma ou volta a marcar down
+}
 
 type Entry = { v: unknown; exp: number };
 const mem = new Map<string, Entry>();
 // Keys conhecidas, para invalidação sem depender de SCAN.
 const known = new Set<string>();
+// Cap do fallback em memória (DIA-0 Foundry): sem isto, a explosão de chaves por
+// combinação de filtros da API de objetos seria uma fuga de memória. O Map
+// preserva ordem de inserção → despeja-se o mais antigo (LRU aproximado).
+export const MEM_CAP = 1000;
+
+function memSet(k: string, e: Entry): void {
+  if (mem.has(k)) mem.delete(k); // reinsere no fim (mantém recência)
+  mem.set(k, e);
+  while (mem.size > MEM_CAP) {
+    const oldest = mem.keys().next().value as string | undefined;
+    if (oldest == null) break;
+    mem.delete(oldest);
+  }
+}
 
 function now() {
   return Date.now();
@@ -23,12 +51,13 @@ function now() {
 
 export async function cacheGet<T>(key: string): Promise<T | null> {
   const k = PREFIX + key;
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
       const s = await bunRedis.get(k);
       return s ? (JSON.parse(s) as T) : null;
     } catch {
-      redisHealthy = false; // degrada silenciosamente para memória
+      markRedisDown(); // degrada silenciosamente para memória
     }
   }
   const e = mem.get(k);
@@ -40,16 +69,18 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 export async function cacheSet(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   const k = PREFIX + key;
   known.add(k);
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
-      await bunRedis.set(k, JSON.stringify(value));
-      await bunRedis.expire(k, ttlSeconds);
+      // SET..EX atómico: sem janela em que a chave existe sem TTL (a versão
+      // set+expire em 2 passos podia deixar chaves imortais se o 2.º falhasse).
+      await bunRedis.send("SET", [k, JSON.stringify(value), "EX", String(ttlSeconds)]);
       return;
     } catch {
-      redisHealthy = false;
+      markRedisDown();
     }
   }
-  mem.set(k, { v: value, exp: now() + ttlSeconds * 1000 });
+  memSet(k, { v: value, exp: now() + ttlSeconds * 1000 });
 }
 
 /** Memoização com cache: devolve o valor cacheado ou calcula-o e guarda-o. */
@@ -69,17 +100,66 @@ export async function cached<T>(key: string, ttlSeconds: number, compute: () => 
 export async function cacheInvalidateAll(): Promise<void> {
   mem.clear();
   known.clear();
+  gens.clear(); // gerações também resetam (as chaves gen:* são apagadas abaixo)
+  maybeRetryRedis();
   if (redisHealthy) {
     try {
       const keys = ((await bunRedis.send("KEYS", [PREFIX + "*"])) as string[]) ?? [];
-      for (const k of keys) await bunRedis.del(k);
+      if (keys.length) await bunRedis.send("DEL", keys);
     } catch {
-      redisHealthy = false;
+      markRedisDown();
     }
   }
 }
 
 export const cacheBackend = () => (redisHealthy ? "redis" : "memory");
+
+// ── Namespaces geracionais (DIA-0 Foundry) ─────────────────────────────────
+// Invalidação O(1) sem KEYS*: cada namespace tem um contador de geração; a
+// geração entra na chave, por isso INCR órfã instantaneamente todas as entradas
+// antigas (que morrem pelo próprio TTL). Usado pela API de objetos (ns "obj"),
+// cujas chaves explodem por combinação de filtros — apagar por padrão não escala.
+const gens = new Map<string, number>(); // espelho local (e fonte única sem Redis)
+
+async function nsGeneration(ns: string): Promise<number> {
+  maybeRetryRedis();
+  if (redisHealthy) {
+    try {
+      const v = await bunRedis.get(`${PREFIX}gen:${ns}`);
+      const g = v ? Number(v) : 0;
+      gens.set(ns, g); // mantém o espelho fresco para degradação
+      return g;
+    } catch {
+      markRedisDown();
+    }
+  }
+  return gens.get(ns) ?? 0;
+}
+
+/** Invalida um namespace inteiro em O(1) (INCR da geração — zero KEYS*). */
+export async function nsInvalidate(ns: string): Promise<void> {
+  gens.set(ns, (gens.get(ns) ?? 0) + 1);
+  maybeRetryRedis();
+  if (redisHealthy) {
+    try {
+      const g = await bunRedis.send("INCR", [`${PREFIX}gen:${ns}`]);
+      gens.set(ns, Number(g));
+    } catch {
+      markRedisDown();
+    }
+  }
+}
+
+/** `cached()` com namespace geracional: chave = ns + geração + key. */
+export async function cachedNs<T>(
+  ns: string,
+  key: string,
+  ttlSeconds: number,
+  compute: () => Promise<T>,
+): Promise<T> {
+  const g = await nsGeneration(ns);
+  return cached(`ns:${ns}:g${g}:${key}`, ttlSeconds, compute);
+}
 
 // ── Lock distribuído (evita ingestões concorrentes) ───────────────────────
 /** Tenta adquirir um lock (SET NX EX). Sem Redis, não bloqueia (devolve true). */
@@ -89,13 +169,13 @@ export async function acquireLock(name: string, ttlSeconds: number): Promise<boo
     const r = await bunRedis.send("SET", [`${PREFIX}lock:${name}`, String(now()), "NX", "EX", String(ttlSeconds)]);
     return r != null; // null = já existe (NX falhou)
   } catch {
-    redisHealthy = false;
+    markRedisDown();
     return true;
   }
 }
 export async function releaseLock(name: string): Promise<void> {
   if (!redisHealthy) return;
-  try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { redisHealthy = false; }
+  try { await bunRedis.del(`${PREFIX}lock:${name}`); } catch { markRedisDown(); }
 }
 
 /**
@@ -130,7 +210,7 @@ export async function zsetReplace(name: string, entries: { member: string; score
     await bunRedis.send("ZADD", args);
     await bunRedis.expire(key, ANALYSIS_TTL);
   } catch {
-    redisHealthy = false;
+    markRedisDown();
   }
 }
 export async function zsetTop(name: string, limit: number): Promise<{ member: string; score: number }[]> {
@@ -146,7 +226,7 @@ export async function zsetTop(name: string, limit: number): Promise<{ member: st
     for (let i = 0; i < raw.length; i += 2) out.push({ member: String(raw[i]), score: Number(raw[i + 1]) });
     return out;
   } catch {
-    redisHealthy = false;
+    markRedisDown();
     return [];
   }
 }

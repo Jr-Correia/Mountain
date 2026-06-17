@@ -59,6 +59,10 @@ export function startIndicatorsSchedule() {
  * periódicas. Protegido por guard de re-entrada: se a vaga anterior ainda
  * estiver em curso quando o timer disparar, o tick é ignorado.
  *
+ * Indicadores Anual já ingeridos mas com só 1 ano na BD (Dim1=T em falta):
+ * correr manualmente `bun run scripts/reingest-stale-annual.ts --all-themes --limit N`
+ * com DATABASE_URL definido — ver flags em reingest-stale-annual.ts.
+ *
  * @param intervalMs  Intervalo entre vagas (default 5 min).
  * @param limit       Número máximo de indicadores por vaga (default 150).
  * @returns           O handle do setInterval (para poder limpar em testes).

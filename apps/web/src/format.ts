@@ -7,6 +7,16 @@ export const eurFull = (v: number | null | undefined) =>
 export const num = (v: number | null | undefined) =>
   v == null ? "—" : new Intl.NumberFormat("pt-PT").format(v);
 
+/** Números grandes para topbar (2,1M · 208k). */
+export const numCompact = (v: number | null | undefined) => {
+  if (v == null) return "…";
+  const a = Math.abs(v);
+  if (a >= 1e9) return `${(v / 1e9).toFixed(1).replace(".", ",")}B`;
+  if (a >= 1e6) return `${(v / 1e6).toFixed(1).replace(".", ",")}M`;
+  if (a >= 1e4) return `${Math.round(v / 1000)}k`;
+  return new Intl.NumberFormat("pt-PT").format(v);
+};
+
 export const dateLabel = (s: string | null | undefined) => {
   if (!s) return "—";
   // aceita "YYYY-MM-DD" e ISO completo "YYYY-MM-DDTHH:mm:ss.sssZ"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getRelateSeries, getRelate } from "../api";
 import type { CountrySerie, RelateResult } from "../types";
@@ -7,20 +7,40 @@ const SEED_X = "contracts:total_value";
 
 export function RelacionarPage() {
   const [params] = useSearchParams();
-  const [series, setSeries] = useState<CountrySerie[]>([]);
+  const [xSeries, setXSeries] = useState<CountrySerie[]>([]);
+  const [ySeries, setYSeries] = useState<CountrySerie[]>([]);
+  const [xQ, setXQ] = useState("");
+  const [yQ, setYQ] = useState("");
   const [x, setX] = useState(params.get("x") || SEED_X);
   const [y, setY] = useState(params.get("y") || "");
   const [res, setRes] = useState<RelateResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    getRelateSeries().then((s) => {
-      setSeries(s);
-      const firstInd = s.find((it) => it.id.startsWith("ind:") && it.id !== SEED_X);
-      if (firstInd) setY(firstInd.id);
-    }).catch((e) => setErr(String(e)));
+  const searchSeries = useCallback(async (q: string, which: "x" | "y") => {
+    const rows = await getRelateSeries({ q: q || undefined, limit: 40 });
+    if (which === "x") setXSeries(rows);
+    else setYSeries(rows);
   }, []);
+
+  useEffect(() => {
+    getRelateSeries({ limit: 40 }).then((s) => {
+      setXSeries(s);
+      setYSeries(s);
+      const firstInd = s.find((it) => it.id.startsWith("ind:") && it.id !== SEED_X);
+      if (firstInd && !params.get("y")) setY(firstInd.id);
+    }).catch((e) => setErr(String(e)));
+  }, [params]);
+
+  useEffect(() => {
+    const t = setTimeout(() => { void searchSeries(xQ, "x"); }, 300);
+    return () => clearTimeout(t);
+  }, [xQ, searchSeries]);
+
+  useEffect(() => {
+    const t = setTimeout(() => { void searchSeries(yQ, "y"); }, 300);
+    return () => clearTimeout(t);
+  }, [yQ, searchSeries]);
 
   async function run() {
     if (!x || !y) return;
@@ -45,8 +65,8 @@ export function RelacionarPage() {
       </p>
 
       <div style={{ display: "flex", gap: 12, margin: "16px 0", flexWrap: "wrap" }}>
-        <Picker label="X" value={x} onChange={setX} series={series} />
-        <Picker label="Y" value={y} onChange={setY} series={series} />
+        <Picker label="X" value={x} onChange={setX} series={xSeries} q={xQ} onQ={setXQ} />
+        <Picker label="Y" value={y} onChange={setY} series={ySeries} q={yQ} onQ={setYQ} />
         <button onClick={run} disabled={loading || !x || !y} style={{ padding: "8px 16px" }}>
           {loading ? "A calcular…" : "Relacionar"}
         </button>
@@ -91,10 +111,15 @@ export function RelacionarPage() {
   );
 }
 
-function Picker({ label, value, onChange, series }: { label: string; value: string; onChange: (v: string) => void; series: CountrySerie[] }) {
+function Picker({ label, value, onChange, series, q, onQ }: {
+  label: string; value: string; onChange: (v: string) => void;
+  series: CountrySerie[]; q: string; onQ: (v: string) => void;
+}) {
   return (
     <label style={{ fontSize: 12 }}>
       {label}{" "}
+      <input value={q} onChange={(e) => onQ(e.target.value)} placeholder="pesquisar…"
+        style={{ display: "block", marginBottom: 4, padding: 6, minWidth: 260 }} />
       <select value={value} onChange={(e) => onChange(e.target.value)} style={{ padding: 6, minWidth: 260 }}>
         <option value="">— escolher —</option>
         {series.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.source}</option>)}

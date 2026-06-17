@@ -2,6 +2,9 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import type { AskViz } from "../api";
+import { AskNetworkViz } from "./viz/AskNetworkViz";
+import { QueueGeoMap } from "./maven/QueueGeoMap";
+import type { QueueGeoBucket } from "../types";
 
 const isNumeric = (v: unknown) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
 
@@ -90,10 +93,19 @@ function Table({ data }: { data: any[] }) {
   );
 }
 
+function isGeoBuckets(data: unknown): data is QueueGeoBucket[] {
+  return Array.isArray(data) && data.length > 0 && typeof (data[0] as QueueGeoBucket).geocod === "string";
+}
+
 export function VizRenderer({ viz }: { viz: AskViz }) {
   if (viz.kind === "bar") return <Bars data={(viz.data as any[]) ?? []} />;
   if (viz.kind === "timeline") return <Timeline data={(viz.data as any[]) ?? []} encoding={viz.encoding} />;
   if (viz.kind === "kpi") return <Kpi data={viz.data} />;
   if (viz.kind === "table") return <Table data={(viz.data as any[]) ?? []} />;
+  if (viz.kind === "network") return <AskNetworkViz data={viz.data} />;
+  if (viz.kind === "map") {
+    if (isGeoBuckets(viz.data)) return <QueueGeoMap buckets={viz.data} height={280} />;
+    if (Array.isArray(viz.data) && viz.data.length) return <Bars data={viz.data as Record<string, unknown>[]} />;
+  }
   return <pre className="overflow-auto rounded bg-black/30 p-3 text-xs text-muted">{JSON.stringify(viz.data, null, 2)}</pre>;
 }

@@ -23,13 +23,19 @@ leads.get("/", async (c) => {
   const all = (await cached("leads", ANALYSIS_TTL, getLeads)) as Lead[];
   const kind = c.req.query("kind");
   const severity = c.req.query("severity");
-  const limit = Number(c.req.query("limit") ?? 0);
+  const verdict = c.req.query("verdict");
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 50, 1), 200);
+  const offset = Math.max(Number(c.req.query("offset")) || 0, 0);
   let list = all;
   if (kind) list = list.filter((l) => l.kind === kind);
   if (severity) list = list.filter((l) => l.severity === severity);
+  if (verdict) {
+    list = verdict === "porjulgar"
+      ? list.filter((l) => !l.verdict)
+      : list.filter((l) => l.verdict === verdict);
+  }
   if (c.req.query("count") === "1") return c.json({ count: list.length });
-  if (limit > 0) list = list.slice(0, limit);
-  return c.json(list);
+  return c.json({ items: list.slice(offset, offset + limit), total: list.length, limit, offset });
 });
 
 export default leads;

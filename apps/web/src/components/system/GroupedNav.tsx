@@ -44,7 +44,6 @@ export function GroupedNav() {
           })}
         </div>
       ))}
-      <div className="nav-foot">BUN · HONO · POSTGRES · REDIS<br />~450 testes · conectores isolados</div>
     </nav>
   );
 }

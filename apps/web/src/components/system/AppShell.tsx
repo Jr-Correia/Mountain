@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { GroupedNav } from "./GroupedNav";
 import { Topbar } from "./Topbar";
-import { Classbar } from "./Classbar";
 import { Statusbar } from "./Statusbar";
 import { Boot } from "./Boot";
-import { TweaksProvider, TweaksPanel, useTweaks } from "./tweaks";
+import { TweaksProvider, useTweaks } from "./tweaks";
 import { CommandPalette } from "./CommandPalette";
 import { CommandPaletteProvider, useCommandPalette } from "./command-palette-context";
 
@@ -24,13 +23,11 @@ function ShellInner({ children }: { children: ReactNode }) {
   return (
     <div className={`app mtn${tweaks.scanlines ? " scanlines" : ""}`}>
       {booting && <Boot onDone={() => { sessionStorage.setItem("mtn.booted", "1"); setBooting(false); }} />}
-      <Classbar />
       <Topbar />
       <GroupedNav />
       <div className="main">{children}</div>
       <Statusbar />
       <CommandPalette open={open} onClose={() => setOpen(false)} />
-      <TweaksPanel />
     </div>
   );
 }

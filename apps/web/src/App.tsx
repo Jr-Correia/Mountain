@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./components/system/AppShell";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
+import { SalaPage } from "./pages/SalaPage";
 import { InsightsPage } from "./pages/InsightsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { EntitiesPage } from "./pages/EntitiesPage";
@@ -25,6 +26,9 @@ import { RelacionarPage } from "./pages/RelacionarPage";
 import { LentesPage } from "./pages/LentesPage";
 import { DescobertasPage } from "./pages/DescobertasPage";
 import { BancadaPage } from "./pages/BancadaPage";
+import { ObjetosPage } from "./pages/ObjetosPage";
+import { ObjetoPage } from "./pages/ObjetoPage";
+import { PastasPage } from "./pages/PastasPage";
 
 // A vista 3D (three.js) é pesada — carrega só quando se visita /rede.
 const GraphPage = lazy(() => import("./pages/GraphPage").then((m) => ({ default: m.GraphPage })));
@@ -39,7 +43,10 @@ export function App() {
       <AppShell>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<CommandCenterPage />} />
+            <Route path="/" element={<Navigate to="/sala" replace />} />
+            <Route path="/sala" element={<SalaPage />} />
+            <Route path="/pastas" element={<PastasPage />} />
+            <Route path="/comando" element={<CommandCenterPage />} />
             <Route path="/sinais" element={<InsightsPage />} />
             <Route path="/leads" element={<LeadsPage />} />
             <Route path="/situacao" element={<SituacaoPage />} />
@@ -64,6 +71,8 @@ export function App() {
             <Route path="/lentes" element={<LentesPage />} />
             <Route path="/descobertas" element={<DescobertasPage />} />
             <Route path="/bancada" element={<BancadaPage />} />
+            <Route path="/objetos/:type" element={<ObjetosPage />} />
+            <Route path="/objeto/:type/:id" element={<ObjetoPage />} />
             <Route path="/perguntar" element={<PerguntarPage />} />
           </Routes>
         </Suspense>

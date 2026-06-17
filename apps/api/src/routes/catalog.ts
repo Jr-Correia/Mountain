@@ -14,7 +14,15 @@ catalog.get("/datasets", async (c) => c.json(await cached("catalog:datasets", 60
 // Indicadores de um tema (cliente agrupa por subtema).
 catalog.get("/theme/:theme", async (c) => {
   const theme = decodeURIComponent(c.req.param("theme"));
-  return c.json(await cached(`catalog:theme:${theme}`, 600, () => catalogTheme(theme)));
+  const q = c.req.query("q")?.trim();
+  const limit = Number(c.req.query("limit"));
+  const offset = Number(c.req.query("offset"));
+  const key = `catalog:theme:${theme}:${q ?? ""}:${limit || ""}:${offset || ""}`;
+  return c.json(await cached(key, 600, () => catalogTheme(theme, {
+    q,
+    limit: limit > 0 ? limit : undefined,
+    offset: offset > 0 ? offset : undefined,
+  })));
 });
 
 // Dimensões/categorias reais de um indicador (sexo/idade → homens/mulheres/grupos).

@@ -2,7 +2,11 @@
 // Eurostat + BPstat, 1947–2026) e o CRUZAMENTO município: criminalidade × contratação
 // da câmara × sinais. É a tese da plataforma tornada visível.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+import { useLazySection } from "../hooks/useLazySection";
+
+const IND_PAGE = 60;
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Skeleton } from "../components/Skeleton";
 import { riskColor } from "../components/viz/colors";
@@ -157,35 +161,72 @@ function CrossPanel({ rows }: { rows: MunicipioCross[] }) {
 
 // ── página ───────────────────────────────────────────────────────────────────
 
+const DEFAULT_INDICATOR_ID = "bpstat:12562584";
+
 export function IndicadoresPage() {
   const [themes, setThemes] = useState<IndicatorTheme[]>([]);
-  const [allInds, setAllInds] = useState<Indicator[]>([]);
+  const [inds, setInds] = useState<Indicator[]>([]);
   const [theme, setTheme] = useState<string>("");
-  const [selId, setSelId] = useState<string>("");
+  const [selId, setSelId] = useState<string>(DEFAULT_INDICATOR_ID);
   const [series, setSeries] = useState<IndicatorSeries | null>(null);
   const [region, setRegion] = useState<string>("");
   const [category, setCategory] = useState<string>("");
   const [cross, setCross] = useState<MunicipioCross[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [loadingCross, setLoadingCross] = useState(false);
   const [loadingSeries, setLoadingSeries] = useState(false);
+  const [indOffset, setIndOffset] = useState(0);
+  const [indHasMore, setIndHasMore] = useState(false);
+  const catalogRef = useRef<HTMLDivElement>(null);
+  const { ref: crossRef, visible: crossVisible } = useLazySection<HTMLDivElement>();
 
   useEffect(() => {
-    (async () => {
-      const [th, inds, cr] = await Promise.all([getIndicatorThemes(), getIndicators(), getMunicipalCross()]);
+    getIndicatorThemes().then((th) => {
       setThemes(th);
-      setAllInds(inds);
-      setCross(cr);
-      // Abre numa série longa e icónica (PIB do BPstat, desde 1977) para boa
-      // primeira impressão; cai para BPstat/Eurostat/1.ª disponível.
-      const preferred =
-        inds.find((i) => i.id === "bpstat:12562584") ??
-        inds.find((i) => i.source === "BPstat") ??
-        inds.find((i) => i.source === "Eurostat") ??
-        inds[0];
-      if (preferred) setSelId(preferred.id);
-      setLoading(false);
-    })();
+      setLoadingCatalog(false);
+    }).catch(() => setLoadingCatalog(false));
   }, []);
+
+  const fetchIndPage = useCallback(async (offset: number, append: boolean) => {
+    const limit = theme ? 120 : IND_PAGE;
+    setLoadingCatalog(true);
+    try {
+      const list = await getIndicators({ theme: theme || undefined, limit, offset });
+      setInds((prev) => {
+        if (!append) return list;
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...list.filter((i) => !seen.has(i.id))];
+      });
+      setIndHasMore(list.length >= limit);
+      setIndOffset(offset + limit);
+    } finally {
+      setLoadingCatalog(false);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    setIndOffset(0);
+    void fetchIndPage(0, false);
+  }, [fetchIndPage]);
+
+  const loadMoreInds = useCallback(() => {
+    if (loadingCatalog || !indHasMore) return;
+    void fetchIndPage(indOffset, true);
+  }, [loadingCatalog, indHasMore, indOffset, fetchIndPage]);
+
+  useInfiniteScroll(catalogRef, loadMoreInds, indHasMore && !loadingCatalog);
+
+  useEffect(() => {
+    if (!crossVisible) return;
+    let live = true;
+    setLoadingCross(true);
+    getMunicipalCross({ limit: 150 }).then((cr) => {
+      if (!live) return;
+      setCross(cr);
+      setLoadingCross(false);
+    }).catch(() => { if (live) setLoadingCross(false); });
+    return () => { live = false; };
+  }, [crossVisible]);
 
   // Carrega a série do indicador selecionado e escolhe região/categoria por omissão.
   useEffect(() => {
@@ -206,7 +247,7 @@ export function IndicadoresPage() {
     };
   }, [selId]);
 
-  const inds = useMemo(() => (theme ? allInds.filter((i) => i.theme === theme) : allInds), [allInds, theme]);
+  const totalIndicators = useMemo(() => themes.reduce((n, t) => n + t.count, 0), [themes]);
   const sel = series?.indicator;
   const regions = useMemo(() => (series ? ([...new Set(series.values.map((v) => v.region).filter(Boolean))] as string[]).sort() : []), [series]);
   const categories = useMemo(() => (series ? [...new Set(series.values.map((v) => v.category))] : []), [series]);
@@ -215,7 +256,7 @@ export function IndicadoresPage() {
     <div className="work"><div className="work-pad">
       <PageHead crumb="Análise / Indicadores" title="Indicadores & Cruzamento"
         desc="Séries históricas (1947–2026) por concelho/região, cruzadas com a contratação pública — o backbone que liga corrupção a contexto socioeconómico."
-        right={<span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{allInds.length} indicadores · INE · Eurostat · BPstat</span>} />
+        right={<span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>{totalIndicators || "…"} indicadores · INE · Eurostat · BPstat</span>} />
 
         {/* ─── Explorador de indicadores ───────────────────────────────────── */}
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
@@ -238,8 +279,8 @@ export function IndicadoresPage() {
                 </button>
               ))}
             </div>
-            <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
-              {loading ? (
+            <div ref={catalogRef} className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
+              {loadingCatalog && inds.length === 0 ? (
                 Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)
               ) : (
                 inds.map((i) => (
@@ -258,6 +299,8 @@ export function IndicadoresPage() {
                   </button>
                 ))
               )}
+              {indHasMore && <div data-infinite-sentinel className="h-1" />}
+              {loadingCatalog && inds.length > 0 && <div className="py-2 text-center text-[10px] text-faint">A carregar mais…</div>}
             </div>
           </div>
 
@@ -314,12 +357,12 @@ export function IndicadoresPage() {
         </div>
 
         {/* ─── Cruzamento município ─────────────────────────────────────────── */}
-        <div className="mt-6 card p-4">
+        <div ref={crossRef} className="mt-6 card p-4">
           <div className="mb-1 flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-flag" aria-hidden />
             <h2 className="text-sm font-medium text-text">Cruzamento município — criminalidade × contratação da câmara</h2>
           </div>
-          {loading ? (
+          {loadingCross ? (
             <div className="mt-3 space-y-1.5">{Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
           ) : (
             <>

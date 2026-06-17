@@ -95,6 +95,20 @@ function geoLevelOf(geocod: string): string {
   return "outro";
 }
 
+/** Chave de categoria para upsert/slices: dimensões não-geográficas (dim≥3), compostas. */
+export function categoryFromInePoint(p: Record<string, unknown>): string {
+  const parts: string[] = [];
+  for (let n = 3; n <= 9; n++) {
+    const t = p[`dim_${n}_t`];
+    if (t == null) continue;
+    const s = String(t).trim();
+    if (s) parts.push(s);
+  }
+  if (parts.length > 0) return parts.join(" · ");
+  const d2 = p["dim_2_t"];
+  return d2 != null ? String(d2).trim() : "";
+}
+
 // ── mapeamento puro (testável sem rede) ──────────────────────────────────────
 
 export interface MappedIndicator {
@@ -139,13 +153,7 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
       const geocod = p["geocod"] != null ? String(p["geocod"]) : "";
       const geodsg = p["geodsg"] != null ? String(p["geodsg"]) : null;
 
-      // categoria: preferir dim_3_t, depois dim_2_t, senão vazio
-      const category =
-        p["dim_3_t"] != null
-          ? String(p["dim_3_t"])
-          : p["dim_2_t"] != null
-          ? String(p["dim_2_t"])
-          : "";
+      const category = categoryFromInePoint(p);
 
       // Recolher TODAS as dimensões (dim_1, dim_1_t, dim_2, dim_2_t, …) — preservação máxima.
       const dims: Record<string, string> = {};
@@ -185,6 +193,9 @@ export function mapIneIndicator(json: unknown[], entry: IneEntry): MappedIndicat
 const INE_BASE =
   "https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&lang=PT&varcd=";
 
+/** Dim1=T pede todos os períodos; sem isto o INE devolve só o último ano. */
+const INE_ALL_PERIODS = "&Dim1=T";
+
 export interface FetchPindicaOpts {
   retries?: number;
   timeoutMs?: number;
@@ -208,7 +219,7 @@ export async function fetchPindicaJson(
   const retries = opts.retries ?? 1;
   const timeoutMs = opts.timeoutMs ?? 45_000;
   const backoffMs = opts.backoffMs ?? 1_500;
-  const url = `${INE_BASE}${varcd}`;
+  const url = `${INE_BASE}${varcd}${INE_ALL_PERIODS}`;
   const maxAttempts = 1 + retries;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -273,6 +284,7 @@ export interface IngestOneEntry {
   varcd: string;
   theme?: string;
   unit?: string;
+  fetch?: FetchPindicaOpts;
 }
 
 /**
@@ -284,7 +296,7 @@ export interface IngestOneEntry {
 export async function ingestOneIne(
   entry: IngestOneEntry,
 ): Promise<{ values: number }> {
-  const json = await fetchPindicaJson(entry.varcd);
+  const json = await fetchPindicaJson(entry.varcd, entry.fetch);
 
   if (json === null) {
     return { values: 0 };
@@ -316,6 +328,13 @@ export async function ingestOneIne(
   };
 
   const { indicator, values } = mapIneIndicator(json, ineEntry);
+
+  const distinctYears = new Set(values.map((v) => v.periodYear).filter((y): y is number => y != null));
+  if (/anual/i.test(indicator.name) && distinctYears.size <= 1 && values.length > 0) {
+    console.warn(
+      `[INE] varcd=${entry.varcd} só ${distinctYears.size} ano(s) — verificar Dim1=T ou republicação INE`,
+    );
+  }
 
   await upsertIndicator(indicator);
   const n = await upsertIndicatorValues(values);

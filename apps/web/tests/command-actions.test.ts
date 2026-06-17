@@ -17,6 +17,16 @@ test("filtra por keyword (ex.: 'grafo' → Rede)", () => {
   expect(r.some((a) => a.to === "/rede")).toBe(true);
 });
 
+test("filtra por keyword Maven (ex.: 'bancada')", () => {
+  const r = filterActions(DEFAULT_ACTIONS, "bancada");
+  expect(r.some((a) => a.to === "/bancada")).toBe(true);
+});
+
+test("go-sinais aponta para /sinais (não /)", () => {
+  const sinais = DEFAULT_ACTIONS.find((a) => a.id === "go-sinais");
+  expect(sinais?.to).toBe("/sinais");
+});
+
 test("query sem correspondência devolve vazio", () => {
   expect(filterActions(DEFAULT_ACTIONS, "zzzznada")).toHaveLength(0);
 });

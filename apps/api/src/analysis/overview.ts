@@ -11,7 +11,7 @@
 import { sql } from "../db/client";
 import { cached, ANALYSIS_TTL } from "../cache";
 import { getSignals } from "./signals";
-import { listCases } from "./cases";
+import { listCasesPreview } from "./cases";
 import { hubs } from "./centrality";
 import { whoGoverned } from "./power";
 import { listEvents } from "../realtime/store";
@@ -208,8 +208,8 @@ export async function getOverview(): Promise<Overview> {
     // ── recentCases ──────────────────────────────────────────────────────────
     let recentCases: RecentCase[] = [];
     try {
-      const cases: Case[] = await listCases();
-      recentCases = cases.slice(0, 5).map((c) => ({
+      const cases: Case[] = await listCasesPreview(5);
+      recentCases = cases.map((c) => ({
         id: c.id,
         name: c.name,
         status: c.status,

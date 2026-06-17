@@ -34,7 +34,27 @@ export function GraphPage() {
   const [linked, setLinked] = useState<Contract[]>([]);
   const [entLoading, setEntLoading] = useState(false);
 
-  useEffect(() => { getExploreGraph().then((g) => { setBase(g); setLoading(false); }); }, []);
+  const [pairLimit, setPairLimit] = useState(300);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const expanding = pairLimit > 300;
+    if (expanding) setLoadingMore(true);
+    else setLoading(true);
+    getExploreGraph({ limit: pairLimit }).then((g) => {
+      if (!alive) return;
+      setBase(g);
+      setLoading(false);
+      setLoadingMore(false);
+    });
+    return () => { alive = false; };
+  }, [pairLimit]);
+
+  function expandGraph() {
+    if (pairLimit >= 1200 || loadingMore) return;
+    setPairLimit((l) => Math.min(l + 300, 1200));
+  }
 
   const adjacency = useMemo(() => {
     const m = new Map<string, Set<string>>();
@@ -84,7 +104,7 @@ export function GraphPage() {
     if (!sel) return;
     const nif = nifOf(sel.id); if (!nif) return;
     let alive = true; setEntLoading(true);
-    getEntityContracts(nif)
+    getEntityContracts(nif, { limit: 25 })
       .then((r) => { if (alive) { setEntity(r.entity ?? null); setLinked(r.contracts ?? []); } })
       .catch(() => { if (alive) { setEntity(null); setLinked([]); } })
       .finally(() => { if (alive) setEntLoading(false); });
@@ -112,8 +132,13 @@ export function GraphPage() {
       </div>
 
       {!loading && !current && (
-        <div className="pointer-events-auto absolute right-3 top-3 z-20">
+        <div className="pointer-events-auto absolute right-3 top-3 z-20 flex flex-col items-end gap-1.5">
           <button onClick={() => setFlaggedOnly((v) => !v)} className={`kbtn ${flaggedOnly ? "on" : ""}`}>⚠ SOB ATENÇÃO</button>
+          {pairLimit < 1200 && (
+            <button onClick={expandGraph} disabled={loadingMore} className="kbtn">
+              {loadingMore ? "…" : `+ REDE (${pairLimit}→${Math.min(pairLimit + 300, 1200)} pares)`}
+            </button>
+          )}
         </div>
       )}
 

@@ -31,7 +31,9 @@ export async function selectLoopPairs(
   max = 20,
   geoLevel = "país",
   timeGrain = "anual",
-  ttlDays = Number(process.env.LOOP_RETEST_TTL_DAYS) || 7,
+  ttlDays = process.env.LOOP_RETEST_TTL_DAYS != null
+    ? Number(process.env.LOOP_RETEST_TTL_DAYS)
+    : 7,
 ): Promise<LoopPair[]> {
   const seen = new Set<string>();
   const candidates: LoopPair[] = [];

@@ -7,6 +7,7 @@ import { impactByMunicipality, spendingForecast, riskByGeography } from "./analy
 import { loadEdges } from "./analysis/network";
 import { getOverview, getSourcesHealth } from "./analysis/overview";
 import { getExploreGraph } from "./analysis/graph-explore";
+import { workbenchThemes, listWorkbenchFields } from "./analysis/workbench";
 
 const label = (s: string) => s.match(/^\d{9}\s*-\s*(.+)$/)?.[1] ?? s;
 
@@ -62,5 +63,20 @@ export async function warmCache(): Promise<void> {
   await loadEdges();
   await Promise.all([getOverview(), getSourcesHealth()]);
   // Grafo denso da rede 3D — a query de setor (CPV) é pesada; pré-computada aqui.
-  await cacheSet("graph:explore", await getExploreGraph(), ANALYSIS_TTL);
+  await cacheSet("graph:explore", await getExploreGraph(600), ANALYSIS_TTL);
+
+  await warmWorkbench().catch((e) => console.error("warm workbench falhou:", e?.message ?? e));
+}
+
+/**
+ * Pré-aquece o catálogo da bancada a nível país: temas + 1.ª página dos temas
+ * maiores. As chaves replicam as das rotas /workbench (themes e fields).
+ */
+async function warmWorkbench(): Promise<void> {
+  const themes = await workbenchThemes({ geo: "pais" });
+  await cacheSet("workbench:themes:pais:", themes, ANALYSIS_TTL);
+  for (const { theme } of themes.slice(0, 10)) {
+    const fields = await listWorkbenchFields({ theme, geo: "pais", limit: 60, offset: 0 });
+    await cacheSet(`workbench:fields:pais::${theme}::60:0`, fields, ANALYSIS_TTL);
+  }
 }

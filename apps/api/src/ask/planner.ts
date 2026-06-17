@@ -3,10 +3,17 @@ import type { LlmClient } from "./llm";
 import type { CapabilityRegistry } from "./registry";
 import type { Plan } from "./types";
 
+const stepSchema = z.object({
+  capabilityId: z.string(),
+  params: z.any(),
+  label: z.string(),
+});
+
 const planSchema = z.object({
   capabilityId: z.string().nullable(),
-  mode: z.enum(["specific", "generic"]).optional(),
+  mode: z.enum(["specific", "generic", "multi"]).optional(),
   params: z.any().optional(),
+  steps: z.array(stepSchema).max(4).optional(),
   unanswerableReason: z.string().optional(),
   confidence: z.number().optional(),
 });
@@ -37,11 +44,48 @@ export async function planQuestion(
     capabilityId: raw.capabilityId,
     mode: raw.mode,
     params: raw.params ?? {},
+    steps: raw.steps,
     unanswerableReason: raw.unanswerableReason,
     confidence: raw.confidence,
   };
+  return validateSinglePlan(plan, registry);
+}
+
+function validateMultiPlan(raw: z.infer<typeof planSchema>, registry: CapabilityRegistry): Plan {
+  const steps = raw.steps ?? [];
+  if (steps.length === 0 || steps.length > 4) {
+    return { capabilityId: null, params: {}, unanswerableReason: "Plano multi inválido (0 ou >4 passos)." };
+  }
+  for (const step of steps) {
+    if (!registry.get(step.capabilityId)) {
+      return { capabilityId: null, params: {}, unanswerableReason: `Capacidade desconhecida: ${step.capabilityId}` };
+    }
+  }
+  return { capabilityId: null, mode: "multi", params: {}, steps, confidence: raw.confidence };
+}
+
+function validateSinglePlan(plan: Plan, registry: CapabilityRegistry): Plan {
+  if (plan.mode === "multi") return validateMultiPlan(plan as z.infer<typeof planSchema>, registry);
   if (plan.capabilityId && !registry.get(plan.capabilityId)) {
     return { capabilityId: null, mode: plan.mode, params: {}, unanswerableReason: `Capacidade desconhecida: ${plan.capabilityId}` };
   }
   return plan;
+}
+
+const MULTI_SYSTEM = `És o encaminhador de um motor de análise de dados públicos portugueses.
+Recebes uma pergunta complexa e um catálogo de capacidades curadas.
+Devolve um plano com mode="multi" e ATÉ 4 passos sequenciais (steps[]).
+Cada passo: capabilityId (do catálogo), params (objecto JSON), label (frase curta PT).
+Escolhe só capacidades do catálogo. Responde APENAS com JSON:
+{ "capabilityId": null, "mode": "multi", "steps": [...], "confidence"?: number }`;
+
+/** Pergunta multi-cap → Plan com steps validados (máx. 4). */
+export async function planMultiQuestion(
+  question: string,
+  registry: CapabilityRegistry,
+  llm: LlmClient,
+): Promise<Plan> {
+  const user = `Catálogo:\n${registry.catalogText()}\n\nPergunta: ${question}`;
+  const raw = await llm.complete({ system: MULTI_SYSTEM, user, schema: planSchema });
+  return validateMultiPlan(raw, registry);
 }

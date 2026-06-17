@@ -1,5 +1,8 @@
 import { Hono } from "hono";
-import { searchEntities, countEntities, getEntity, entityContracts, topEntitiesByValue, type EntityFilters } from "../repo/entities";
+import {
+  searchEntities, countEntities, getEntity, entityContracts, entityContractsCount,
+  entityContractBuckets, topEntitiesByValue, type EntityFilters,
+} from "../repo/entities";
 import { getSignals, toSignalListItem } from "../analysis/signals";
 import { cached, zsetTop, ANALYSIS_TTL } from "../cache";
 
@@ -39,8 +42,26 @@ entities.get("/:id/contracts", async (c) => {
   const ent = await getEntity(c.req.param("id"));
   if (!ent) return c.json({ error: "not found" }, 404);
   const nif = ent.nif;
-  const rows = nif ? await entityContracts(nif) : [];
-  return c.json({ entity: ent, contracts: rows });
+  const { limit, offset, year } = c.req.query();
+  const lim = Math.min(Math.max(Number(limit) || 40, 1), 200);
+  const off = Math.max(Number(offset) || 0, 0);
+  const yearNum = year && year !== "" ? Number(year) : undefined;
+  if (!nif) {
+    return c.json({ entity: ent, contracts: [], total: 0, limit: lim, offset: off, buckets: [] });
+  }
+  const [rows, total, buckets] = await Promise.all([
+    entityContracts(nif, { limit: lim, offset: off, year: yearNum }),
+    entityContractsCount(nif, yearNum),
+    off === 0 && yearNum == null ? entityContractBuckets(nif) : Promise.resolve(null),
+  ]);
+  return c.json({
+    entity: ent,
+    contracts: rows,
+    total,
+    limit: lim,
+    offset: off,
+    ...(buckets ? { buckets } : {}),
+  });
 });
 
 // Sinais de risco que marcam esta entidade (porque é que é suspeita).

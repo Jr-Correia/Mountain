@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
+
+const CATALOG_PAGE = 60;
 import { Link, useSearchParams } from "react-router-dom";
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { PageHead, Panel } from "../components/system/Panel";
 import {
-  getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate, getWorkbenchMunicipios,
+  getWorkbenchThemes, getWorkbenchFields, composeWorkbench, getRelate, getWorkbenchMunicipios, getWorkbenchMesh, getWorkbenchSlices,
 } from "../api";
-import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult, WorkbenchMunicipio } from "../types";
+import type { WorkbenchFieldRef, WorkbenchComposeResult, RelateResult, WorkbenchMunicipio, WorkbenchMeshResult, WorkbenchSliceInfo, CountrySerie } from "../types";
+import { BancadaMesh } from "../components/BancadaMesh";
+import { BancadaSplitCharts } from "../components/BancadaSplitCharts";
+import { BancadaSlicePicker } from "../components/BancadaSlicePicker";
+import { encodeFieldSlice } from "../lib/field-id";
+import { catalogFieldLabel } from "../lib/indicator-label";
 import { num } from "../format";
 import {
   type BancadaWorkspaceState, type ChartKind, type WorkbenchGeo,
@@ -22,6 +30,22 @@ function fmtCompact(v: number): string {
   if (a >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
   if (a >= 1e3) return `${(v / 1e3).toFixed(0)}k`;
   return String(Math.round(v * 100) / 100);
+}
+
+function seriesPointCount(series: CountrySerie[], id: string): number {
+  return series.find((s) => s.id === id)?.points.length ?? 0;
+}
+
+function chartRowsFromSeries(series: CountrySerie[]): { year: number; [key: string]: number | null }[] {
+  const years = new Set<number>();
+  for (const s of series) for (const p of s.points) years.add(p.year);
+  return [...years].sort((a, b) => a - b).map((year) => {
+    const row: { year: number; [key: string]: number | null } = { year };
+    for (const s of series) {
+      row[s.id] = s.points.find((p) => p.year === year)?.value ?? null;
+    }
+    return row;
+  });
 }
 
 function axisForSeries(series: WorkbenchComposeResult["series"], dual: boolean): Record<string, "left" | "right"> {
@@ -112,10 +136,20 @@ export function BancadaPage() {
   const [muniHits, setMuniHits] = useState<WorkbenchMunicipio[]>([]);
 
   const [data, setData] = useState<WorkbenchComposeResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [mesh, setMesh] = useState<WorkbenchMeshResult | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoadingSlow, setDataLoadingSlow] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [view, setView] = useState<"chart" | "table">(activeWs.state.view);
+  const [view, setView] = useState<BancadaWorkspaceState["view"]>(activeWs.state.view);
+  const [debouncedQ, setDebouncedQ] = useState(q);
+  const [catalogOffset, setCatalogOffset] = useState(0);
+  const [catalogHasMore, setCatalogHasMore] = useState(false);
+  const catalogRef = useRef<HTMLDivElement>(null);
   const [chartKind, setChartKind] = useState<ChartKind>(activeWs.state.chartKind);
+  const [slicePick, setSlicePick] = useState<{ field: WorkbenchFieldRef; info: WorkbenchSliceInfo } | null>(null);
+  const [sliceLoading, setSliceLoading] = useState(false);
+  const [clickingId, setClickingId] = useState<string | null>(null);
 
   const geoParams = useMemo(() => ({
     geo,
@@ -155,7 +189,7 @@ export function BancadaPage() {
       id: crypto.randomUUID(),
       name: `Painel ${workspaces.length + 1}`,
       updatedAt: Date.now(),
-      state: { pinned: [], theme: themes[0]?.theme ?? "", chartKind: "line" as ChartKind, view: "chart" as const, geo: "pais" as WorkbenchGeo, geocod: "", municipio: "" },
+      state: { pinned: [], theme: themes[0]?.theme ?? "", chartKind: "line" as ChartKind, view: "combined" as const, geo: "pais" as WorkbenchGeo, geocod: "", municipio: "" },
     };
     const store = upsertWorkspace({ activeId: ws.id, workspaces }, ws);
     storeRef.current = store;
@@ -202,13 +236,17 @@ export function BancadaPage() {
   useEffect(() => {
     const fromUrl = searchParams.get("f")?.split(",").filter(Boolean) ?? [];
     if (fromUrl.length > 0) {
-      getWorkbenchFields().then((all) => {
-        const picked = fromUrl.map((id) => all.find((x) => x.id === id)).filter(Boolean) as WorkbenchFieldRef[];
+      getWorkbenchFields({ ids: fromUrl }).then((picked) => {
         if (picked.length) setPinned(picked);
       }).catch(() => {});
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
 
   useEffect(() => {
     persistState();
@@ -218,18 +256,49 @@ export function BancadaPage() {
   useEffect(() => {
     getWorkbenchThemes(geoParams).then((t) => {
       setThemes(t);
-      if (!theme && t[0]) setTheme(t[0].theme);
+      setTheme((prev) => prev || t[0]?.theme || "");
     }).catch((e) => setErr(String(e)));
-  }, [theme, geoParams]);
+  }, [geoParams]);
+
+  const fetchCatalogPage = useCallback(async (offset: number, append: boolean) => {
+    if (geo === "muni" && !geocod) { setCatalog([]); return; }
+    if (!theme && !debouncedQ) { setCatalog([]); return; }
+    const limit = debouncedQ ? 120 : CATALOG_PAGE;
+    setCatalogLoading(true);
+    try {
+      const rows = await getWorkbenchFields({
+        theme: theme || undefined,
+        q: debouncedQ || undefined,
+        limit,
+        offset,
+        ...geoParams,
+      });
+      setCatalog((prev) => {
+        if (!append) return rows;
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...rows.filter((r) => !seen.has(r.id))];
+      });
+      setCatalogHasMore(rows.length >= limit);
+      setCatalogOffset(offset + limit);
+      setErr(null);
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [theme, debouncedQ, geoParams, geo, geocod]);
 
   useEffect(() => {
-    if (geo === "muni" && !geocod) { setCatalog([]); return; }
-    setLoading(true);
-    getWorkbenchFields({ theme: theme || undefined, q: q || undefined, ...geoParams })
-      .then(setCatalog)
-      .catch((e) => setErr(String(e)))
-      .finally(() => setLoading(false));
-  }, [theme, q, geoParams, geo, geocod]);
+    setCatalogOffset(0);
+    void fetchCatalogPage(0, false);
+  }, [fetchCatalogPage]);
+
+  const loadMoreCatalog = useCallback(() => {
+    if (catalogLoading || !catalogHasMore) return;
+    void fetchCatalogPage(catalogOffset, true);
+  }, [catalogLoading, catalogHasMore, catalogOffset, fetchCatalogPage]);
+
+  useInfiniteScroll(catalogRef, loadMoreCatalog, catalogHasMore && !catalogLoading);
 
   useEffect(() => {
     if (geo !== "muni" || muniQ.trim().length < 2) { setMuniHits([]); return; }
@@ -242,14 +311,33 @@ export function BancadaPage() {
   const refresh = useCallback(async (ids: string[]) => {
     if (ids.length === 0) { setData(null); return; }
     if (geo === "muni" && !geocod) { setData(null); return; }
-    setLoading(true); setErr(null);
+    setDataLoading(true);
+    setDataLoadingSlow(false);
+    setErr(null);
+    const slowTimer = window.setTimeout(() => setDataLoadingSlow(true), 4000);
     try {
-      setData(await composeWorkbench(ids, geoParams));
+      const result = await composeWorkbench(ids, geoParams);
+      setData(result);
+      if (result.resolvedIds?.length) {
+        const idMap = new Map(ids.map((id, i) => [id, result.resolvedIds![i] ?? id]));
+        setPinned((prev) => {
+          let changed = false;
+          const next = prev.map((p) => {
+            const newId = idMap.get(p.id);
+            if (!newId || newId === p.id) return p;
+            changed = true;
+            return { ...p, id: newId, censusFamily: newId.includes("@family") || p.censusFamily };
+          });
+          return changed ? next : prev;
+        });
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setData(null);
     } finally {
-      setLoading(false);
+      window.clearTimeout(slowTimer);
+      setDataLoading(false);
+      setDataLoadingSlow(false);
     }
   }, [geo, geocod, geoParams]);
 
@@ -257,11 +345,76 @@ export function BancadaPage() {
     void refresh(pinned.map((p) => p.id));
   }, [pinned, refresh]);
 
-  function pin(f: WorkbenchFieldRef) {
+  useEffect(() => {
+    const ids = pinned.map((p) => p.id);
+    if (view !== "mesh" || ids.length < 2 || (geo === "muni" && !geocod)) {
+      setMesh(null);
+      return;
+    }
+    getWorkbenchMesh(ids, geoParams).then(setMesh).catch(() => setMesh(null));
+  }, [pinned, view, geo, geocod, geoParams]);
+
+  function pinMany(fields: WorkbenchFieldRef[]) {
+    setSlicePick(null);
+    setErr(null);
+    const room = 8 - pinned.length;
+    if (room <= 0) { setErr("Máximo 8 séries no painel."); return; }
+    const candidates = fields.filter((f) => !pinned.some((p) => p.id === f.id)).slice(0, room);
+    if (!candidates.length) return;
+    void (async () => {
+      try {
+        const resolved = await getWorkbenchFields({ ids: candidates.map((f) => f.id) });
+        const add = resolved.filter((f) => !pinned.some((p) => p.id === f.id)).slice(0, room);
+        if (add.length) {
+          setPinned((p) => [...p, ...add]);
+          if (add.some((f) => f.censusFamily)) setView("table");
+        }
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  }
+
+  function pinFromSlice(field: WorkbenchFieldRef, s: WorkbenchSliceInfo["slices"][0]) {
+    pinMany([{
+      ...field,
+      id: encodeFieldSlice(field.id, s.region_code, s.category),
+      label: `${field.label} (${s.label})`,
+      sliceLabel: s.label,
+    }]);
+  }
+
+  async function onCatalogClick(f: WorkbenchFieldRef) {
     if (pinned.some((p) => p.id === f.id)) return;
     if (pinned.length >= 8) { setErr("Máximo 8 séries no painel."); return; }
+    if (!f.id.startsWith("ind:")) {
+      pinMany([f]);
+      return;
+    }
+    setClickingId(f.id);
+    setSliceLoading(true);
+    setSlicePick(null);
     setErr(null);
-    setPinned((p) => [...p, f]);
+    try {
+      const info = await getWorkbenchSlices(f.id, geoParams);
+      const { slices, groups } = info;
+      if (slices.length === 0) {
+        setErr(`Sem recortes para «${f.label.slice(0, 72)}» neste âmbito (${geoLabel}).`);
+        return;
+      }
+      const nationalOnly = geo === "pais" && slices.every((s) => ["PT", "1", "0", "00"].includes(s.region_code));
+      if (slices.length === 1 || (nationalOnly && groups.byCategory.length <= 1)) {
+        pinFromSlice(f, slices[0]!);
+        return;
+      }
+      setSlicePick({ field: f, info });
+      catalogRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSliceLoading(false);
+      setClickingId(null);
+    }
   }
 
   function unpin(id: string) {
@@ -276,7 +429,24 @@ export function BancadaPage() {
     setPinned([]);
   }
 
-  const chartData = useMemo(() => data?.aligned ?? [], [data]);
+  const chartData = useMemo(
+    () => (data?.series.length ? chartRowsFromSeries(data.series) : []),
+    [data],
+  );
+  const singleYearPanel = useMemo(() => {
+    if (!data?.series.length || chartData.length !== 1) return null;
+    if (pinned.some((p) => p.censusFamily && (p.familySpan?.waves ?? 0) >= 2)) return null;
+    const y = chartData[0]!.year;
+    const spans = data.series.map((s) => s.span).filter((s) => s.from != null);
+    if (spans.every((s) => s.from === y && s.to === y)) return y;
+    return null;
+  }, [data, chartData, pinned]);
+  const missingSeries = useMemo(() => {
+    if (!data || dataLoading) return [] as WorkbenchFieldRef[];
+    const loaded = new Set(data.series.map((s) => s.id));
+    const resolved = new Set(data.resolvedIds ?? []);
+    return pinned.filter((p) => !loaded.has(p.id) && !resolved.has(p.id));
+  }, [data, pinned, dataLoading]);
   const dualAxis = useMemo(() => {
     if (!data?.series.length) return false;
     return new Set(data.series.map((s) => s.unit ?? "")).size >= 2;
@@ -306,7 +476,9 @@ export function BancadaPage() {
             <Legend formatter={(id: string) => data.series.find((s) => s.id === id)?.label.slice(0, 28) ?? id} />
             {data.series.map((s, i) => (
               <Line key={s.id} yAxisId={yAxisMap[s.id]} type="monotone" dataKey={s.id} name={s.id}
-                stroke={LINE_COLORS[i % LINE_COLORS.length]} strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
+                stroke={LINE_COLORS[i % LINE_COLORS.length]} strokeWidth={2}
+                dot={seriesPointCount(data.series, s.id) <= 2}
+                connectNulls isAnimationActive={false} />
             ))}
           </LineChart>
         ) : (
@@ -407,39 +579,106 @@ export function BancadaPage() {
               <option key={t.theme} value={t.theme}>{t.theme} ({t.count})</option>
             ))}
           </select>
-          <div className="max-h-[46vh] space-y-1 overflow-y-auto">
+          {slicePick && (
+            <BancadaSlicePicker
+              field={slicePick.field}
+              info={slicePick.info}
+              slotsLeft={8 - pinned.length}
+              onPin={pinMany}
+              onCancel={() => setSlicePick(null)}
+            />
+          )}
+          {sliceLoading && !slicePick && (
+            <div className="mb-2 rounded border border-line/60 bg-ink/20 px-2 py-1.5 text-xs text-faint">
+              A carregar recortes…
+            </div>
+          )}
+          <div ref={catalogRef} className="max-h-[46vh] space-y-1 overflow-y-auto">
             {geo === "muni" && !geocod && <div className="text-xs text-faint">Escolhe um município para ver campos disponíveis.</div>}
-            {loading && catalog.length === 0 && geocod && <div className="text-xs text-faint">A carregar…</div>}
+            {geo !== "muni" || geocod ? (
+              !theme && !debouncedQ
+                ? <div className="text-xs text-faint">Escolhe um tema ou pesquisa para ver campos (não carregamos o catálogo inteiro).</div>
+                : catalogLoading && catalog.length === 0
+                  ? <div className="text-xs text-faint">A carregar…</div>
+                  : null
+            ) : null}
+            {dataLoading && pinned.length > 0 && (
+              <div className="text-[10px] text-faint">
+                A actualizar séries…{dataLoadingSlow && " (a demorar — primeira carga pode levar alguns segundos)"}
+              </div>
+            )}
             {catalog.map((f) => (
-              <button key={f.id} type="button" onClick={() => pin(f)} disabled={pinned.some((p) => p.id === f.id)}
-                className="w-full rounded border border-line/60 bg-ink/30 px-2 py-2 text-left text-xs transition hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40">
-                <div className="font-medium text-text">{f.label}</div>
-                <div className="text-faint">{f.group} · {f.source}{f.unit ? ` · ${f.unit}` : ""}</div>
+              <button key={f.id} type="button" title={f.label}
+                onClick={() => void onCatalogClick(f)}
+                disabled={pinned.some((p) => p.id === f.id) || clickingId === f.id}
+                className={`w-full rounded border border-line/60 bg-ink/30 px-2 py-2 text-left text-xs transition hover:border-gold/40 hover:bg-gold/5 disabled:opacity-40 ${clickingId === f.id ? "border-gold/40" : ""}`}>
+                <div className="font-medium text-text leading-snug">
+                  {clickingId === f.id ? "A carregar…" : catalogFieldLabel(f.label)}
+                  {f.censusFamily && (
+                    <span className="ml-1 rounded bg-gold/15 px-1 py-0.5 text-[9px] text-gold">
+                      {f.familyKind === "census" ? "censos" : "série INE"}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 text-faint">
+                  {f.group} · {f.source}{f.unit ? ` · ${f.unit}` : ""}
+                  {f.familySpan?.from != null && f.familySpan.to != null && (
+                    <span className="text-gold/90">
+                      {" "}· {f.familySpan.from}–{f.familySpan.to}
+                      {(f.familySpan.waves ?? 0) > 1 ? ` (${f.familySpan.waves} ondas)` : ""}
+                    </span>
+                  )}
+                </div>
               </button>
             ))}
+            {catalogHasMore && <div data-infinite-sentinel className="h-1" />}
+            {catalogLoading && catalog.length > 0 && <div className="py-2 text-center text-[10px] text-faint">A carregar mais…</div>}
           </div>
         </Panel>
 
         <div className="flex flex-col gap-3">
           <Panel title={`Painel: ${workspaceName}`} bodyStyle={{ padding: 12 }}>
             {pinned.length === 0 ? (
-              <p className="text-sm text-faint">Clica num campo à esquerda. Agrupa por <strong>ano</strong>. Vários painéis guardados no browser.</p>
+              <p className="text-sm text-faint">
+                Escolhe um campo com badge <strong>censos</strong> ou <strong>série INE</strong> e intervalo de anos — cada <strong>ano é uma linha</strong> na tabela, não um campo novo.
+              </p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {pinned.map((p, i) => (
-                  <span key={p.id} className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs"
+                  <span key={p.id} title={missingSeries.some((m) => m.id === p.id) ? "Sem série disponível para este recorte" : undefined}
+                    className={`inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs ${missingSeries.some((m) => m.id === p.id) ? "opacity-50" : ""}`}
                     style={{ borderColor: LINE_COLORS[i % LINE_COLORS.length] }}>
                     <span className="inline-block h-2 w-2 rounded-full" style={{ background: LINE_COLORS[i % LINE_COLORS.length] }} />
-                    {p.label.slice(0, 48)}{p.label.length > 48 ? "…" : ""}
+                    {p.sliceLabel ? p.label.slice(0, 28) + "…" : p.label.slice(0, 48)}{!p.sliceLabel && p.label.length > 48 ? "…" : ""}
+                    {p.sliceLabel && <span className="text-faint"> · {p.sliceLabel}</span>}
+                    {p.familySpan?.from != null && p.familySpan.to != null && (
+                      <span className="text-faint"> · {p.familySpan.from}–{p.familySpan.to}</span>
+                    )}
                     <button type="button" className="text-faint hover:text-text" onClick={() => unpin(p.id)} aria-label="Remover">×</button>
                   </span>
                 ))}
               </div>
             )}
+            {missingSeries.length > 0 && (
+              <p className="mt-2 text-[11px] text-amber-400/90">
+                {missingSeries.length} campo(s) sem dados para {geoLabel} — muitos indicadores INE só existem por NUTS, sexo ou categoria; escolhe outro ou usa Indicadores para o recorte exacto.
+              </p>
+            )}
+            {singleYearPanel != null && (
+              <p className="mt-2 text-[11px] text-amber-400/90">
+                Só há dados para {singleYearPanel} neste indicador na base — o eixo não mostra anos anteriores.
+                Isto costuma ser ingestão INE incompleta (só o último ano), não falha de agrupamento no painel.
+                {pinned.length > 1 && " Várias séries no mesmo ano são recortes diferentes (PVP vs embalagens, sexo, sector…), não ondas distintas."}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "chart" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("chart")}>Gráfico</button>
+              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "combined" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("combined")}>Junto</button>
+              <button type="button" className={`rounded px-3 py-1 text-xs ${view === "split" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("split")}>Separado</button>
+              {pinned.length >= 2 && (
+                <button type="button" className={`rounded px-3 py-1 text-xs ${view === "mesh" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("mesh")}>Malha</button>
+              )}
               <button type="button" className={`rounded px-3 py-1 text-xs ${view === "table" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setView("table")}>Tabela</button>
-              {view === "chart" && (
+              {(view === "combined") && (
                 <>
                   <button type="button" className={`rounded px-3 py-1 text-xs ${chartKind === "line" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setChartKind("line")}>Linha</button>
                   <button type="button" className={`rounded px-3 py-1 text-xs ${chartKind === "bar" ? "bg-gold/20 text-gold" : "border border-line"}`} onClick={() => setChartKind("bar")}>Barras</button>
@@ -458,18 +697,40 @@ export function BancadaPage() {
             </div>
           </Panel>
 
-          <Panel title={view === "chart" ? "Séries por ano" : "Dados alinhados"} bodyStyle={{ padding: 12 }}>
-            {!data?.series.length ? (
+          <Panel title={
+            view === "mesh" ? "Malha de relações (r sobre diferenças)"
+            : view === "split" ? "Gráficos separados por série"
+            : view === "table"
+              ? pinned.some((p) => p.censusFamily) ? "Histórico — uma linha por ano" : "Dados alinhados por ano"
+            : "Séries por ano (junto)"
+          } bodyStyle={{ padding: 12 }}>
+            {view === "mesh" ? (
+              !mesh?.edges.length ? (
+                <div className="flex h-48 items-center justify-center text-sm text-faint">
+                  {pinned.length < 2 ? "Fixa pelo menos 2 campos para ver a malha." : "A calcular relações…"}
+                </div>
+              ) : <BancadaMesh mesh={mesh} />
+            ) : !data?.series.length ? (
               <div className="flex h-48 items-center justify-center text-sm text-faint">
-                {geo === "muni" && !geocod ? "Selecciona um município." : "Adiciona campos ao painel."}
+                {dataLoading
+                  ? `A actualizar séries…${dataLoadingSlow ? " (a demorar — primeira carga pode levar alguns segundos)" : ""}`
+                  : pinned.length > 0
+                    ? "Sem dados para este recorte — experimenta «Melhor recorte» ou vista Tabela; em Águeda alguns valores censais são 0."
+                    : geo === "muni" && !geocod
+                      ? "Selecciona um município."
+                      : "Adiciona campos ao painel."}
               </div>
+            ) : view === "split" ? (
+              <BancadaSplitCharts series={data.series} colors={LINE_COLORS} />
             ) : view === "table" ? (
               <div className="max-h-[50vh] overflow-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-faint">
                       <th className="px-2 py-1">Ano</th>
-                      {data.series.map((s) => <th key={s.id} className="px-2 py-1">{s.label.slice(0, 30)}</th>)}
+                      {data.series.map((s) => (
+                        <th key={s.id} className="max-w-[12rem] truncate px-2 py-1" title={s.label}>{s.label}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -485,12 +746,18 @@ export function BancadaPage() {
                 </table>
               </div>
             ) : chartEl}
-            <p className="mt-2 text-[11px] text-faint">
-              Eixo: {geoLabel}.{dualAxis ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
-            </p>
+            {view !== "mesh" && (
+              <p className="mt-2 text-[11px] text-faint">
+                Eixo: {geoLabel}.
+                {pinned.some((p) => p.censusFamily) && view === "table"
+                  ? " Cada linha é um ano; não criamos outro campo por ano — só uma nova linha na mesma tabela."
+                  : ""}
+                {dualAxis && view === "combined" ? " Duplo eixo Y quando as unidades diferem." : ""} Pista, não veredicto.
+              </p>
+            )}
           </Panel>
 
-          {geo === "pais" && pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
+          {view !== "mesh" && geo === "pais" && pinned.length >= 2 && <CorrelatePanel pinned={pinned} />}
         </div>
       </div>
     </div></div>

@@ -63,14 +63,17 @@ describe("fetchPindicaJson", () => {
     const payload = [{ Dados: { "2023": [] } }];
     let callCount = 0;
 
-    globalThis.fetch = async (_url: string | URL | Request, _init?: RequestInit): Promise<Response> => {
+    let fetchedUrl = "";
+    globalThis.fetch = async (url: string | URL | Request, _init?: RequestInit): Promise<Response> => {
       callCount++;
+      fetchedUrl = String(url);
       return mockResponse(200, payload) as unknown as Response;
     };
 
     const result = await fetchPindicaJson("Z", { retries: 1, timeoutMs: 1000, backoffMs: 10 });
 
     expect(callCount).toBe(1);
+    expect(fetchedUrl).toContain("Dim1=T");
     expect(result).toEqual(payload);
   });
 
