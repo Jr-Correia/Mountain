@@ -23,3 +23,13 @@ test("GET /signals devolve sinais ordenados", async () => {
   expect(body.some((s: any) => s.type === "fracionamento")).toBe(true);
   expect(body.some((s: any) => s.id.startsWith("lim_ent:"))).toBe(true);
 });
+
+test("GET /signals/strategies devolve catálogo completo (17 detetores)", async () => {
+  const res = await app.request("/signals/strategies");
+  expect(res.status).toBe(200);
+  const body = await res.json();
+  expect(Array.isArray(body)).toBe(true);
+  expect(body.length).toBe(17);
+  expect(body.some((s: { label: string }) => s.label.includes("Concorrente único"))).toBe(true);
+  expect(body.some((s: { label: string }) => s.label.includes("Monopólio"))).toBe(true);
+});

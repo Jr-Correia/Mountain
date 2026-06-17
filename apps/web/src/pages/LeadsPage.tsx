@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Panel, PageHead, Kpi } from "../components/system/Panel";
 import { SegControl } from "../components/system/charts";
 import { sevColor } from "../components/system/console-format";
@@ -97,6 +97,11 @@ export function LeadsPage() {
     <div className="work"><div className="work-pad">
       <PageHead crumb="Centro / Leads" title="Leads de Cruzamento"
         desc="Ligações entre as fontes internacionais (sanções, TED/UE, LEI) e os adjudicatários nacionais — pistas para investigação, não veredictos. Confirma sempre o contexto (país, fonte) antes de concluir." />
+
+      <div style={{ marginBottom: 12, padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <span>Leads integrados na fila unificada da Sala com scoring e mapa geo.</span>
+        <Link to="/sala" className="kbtn">Ver fila unificada na Sala →</Link>
+      </div>
 
       <div className="kpis" style={{ marginBottom: 12 }}>
         <Kpi accent k="Total de leads" v={loading ? "…" : num(totalReal)} sub="cruzamentos detetados" />
