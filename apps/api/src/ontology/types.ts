@@ -43,6 +43,14 @@ export interface ObjectTypeDef {
   defaultSort: { prop: string; dir: "asc" | "desc" };
   /** Índices exigidos (verificados em pg_indexes no boot). */
   requiredIndexes?: string[];
+  /** WHERE estático (sem params) — fatia de tabela partilhada (ex.: corporate em sanctions_pep). */
+  tableWhere?: string;
+  /** Grão explícito no rótulo (ex.: mandato em elected_officials). */
+  grainLabel?: string;
+  /** Nota honesta de cobertura/denominador (mostrada na UI). */
+  coverage?: string;
+  /** Observações não pagináveis pelo endpoint genérico (ex.: indicator_values). */
+  observations?: "aggregate-only";
 }
 
 export type CountStrategy =
@@ -78,6 +86,11 @@ export interface LinkTypeDef {
   manyExtraWhere?: string;
   /** Estado declarado; o boot recalcula por volumetria (0 linhas → experimental). */
   state?: LinkState;
+  /**
+   * Count MV quando o objeto pedido está no lado many (ex.: eleito→município).
+   * $1 = chave obtida do objeto many (prop manyCol ou id).
+   */
+  reverseCount?: { kind: "mv"; sql: string };
 }
 
 /** Filtro pedido pelo cliente (validado contra a allowlist do tipo). */

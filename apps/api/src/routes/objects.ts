@@ -44,6 +44,9 @@ ontologyRoute.get("/", (c) => {
       titleProp: t.titleProp,
       subtitleProp: t.subtitleProp ?? null,
       defaultSort: t.defaultSort,
+      grainLabel: t.grainLabel ?? null,
+      coverage: t.coverage ?? null,
+      observations: t.observations ?? null,
       approxRows: report?.counts[t.id] ?? null,
       props: t.props.map((p) => ({
         name: p.name, label: p.label, type: p.type, unit: p.unit ?? null,

@@ -66,4 +66,17 @@ describe("validateOntology", () => {
     // não estar populada (WITH NO DATA nunca acontece via migração — REFRESH ok)
     expect(report.problems.filter((p) => p.includes("mv_series_contracts_muni") && p.includes("não existe"))).toEqual([]);
   });
+
+  it("tipo em indicator_values → problem (aggregate-only)", async () => {
+    const r = new OntologyRegistry();
+    r.registerType({
+      id: "valores", label: "V", labelPlural: "Vs",
+      table: "indicator_values", pk: "indicator_id", titleProp: "region",
+      props: [{ name: "region", col: "region", type: "text", label: "Região" }],
+      defaultSort: { prop: "region", dir: "asc" },
+    });
+    const report = await validateOntology(sql, r);
+    expect(report.ok).toBe(false);
+    expect(report.problems.join(" ")).toMatch(/indicator_values.*proibida/);
+  });
 });

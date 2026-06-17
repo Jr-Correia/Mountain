@@ -160,6 +160,10 @@ function encodeCursor(sortVal: unknown, pk: string): string {
   return Buffer.from(JSON.stringify([sortVal ?? null, pk])).toString("base64url");
 }
 
+function applyBaseWhere(qb: Q, t: ObjectTypeDef): void {
+  if (t.tableWhere) qb.push(` AND (${t.tableWhere})`);
+}
+
 /** Núcleo partilhado por listObjects/listLinked: WHERE base + keyset + ORDER + LIMIT. */
 async function runList(
   t: ObjectTypeDef,
@@ -170,6 +174,7 @@ async function runList(
   const { p: sortP, dir } = sortSpec(t, opts);
   const qb = new Q();
   qb.push(`SELECT ${selectCols(t, { includeJson: false })} FROM ${t.table} WHERE TRUE`);
+  applyBaseWhere(qb, t);
   build(qb);
 
   if (opts.cursor) {
@@ -255,6 +260,137 @@ function linkState(l: LinkTypeDef): LinkSection["state"] {
   return getOntologyReport()?.states[l.id] ?? l.state ?? "ativo";
 }
 
+function propKey(object: ObjectItem, propName: string): unknown {
+  if (propName === "id") return object.id;
+  return object.props[propName];
+}
+
+async function mvCount(sqlText: string, params: unknown[]): Promise<number> {
+  const r = await runReadOnly(sqlObjects, sqlText, params, { maxCost: OBJ_MAX_PLAN_COST });
+  return r.length ? Number(Object.values(r[0]!)[0] ?? 0) : 0;
+}
+
+/** Preview toOne para links derivado/provável (many→one). */
+async function derivedOnePreview(
+  l: LinkTypeDef,
+  manyType: ObjectTypeDef,
+  object: ObjectItem,
+): Promise<LinkSection["preview"]> {
+  if (l.id === "mandato-em" || l.id === "ocorreu-em") {
+    const muniText = propKey(object, l.manyCol === "municipality" ? "municipality" : l.manyCol);
+    if (muniText == null || muniText === "") return null;
+    const one = typeOrThrow(l.oneType);
+    const qb = new Q();
+    qb.push(
+      `SELECT ${selectCols(one, { includeJson: false })} FROM ${one.table} WHERE lower(municipio) = lower(?) LIMIT 1`,
+      String(muniText),
+    );
+    const rows = await runReadOnly(sqlObjects, qb.text, qb.params, { maxCost: OBJ_MAX_PLAN_COST });
+    if (rows.length === 0) return null;
+    const it = mapRow(one, rows[0]!);
+    return [{ type: it.type, id: it.id, title: it.title, subtitle: it.subtitle }];
+  }
+  if (l.id === "sancao-provavel") {
+    const one = typeOrThrow(l.oneType);
+    const qb = new Q();
+    qb.push(
+      `SELECT ${selectCols(one, { includeJson: false })} FROM ${one.table}
+       WHERE id = (SELECT entity_id FROM mv_lead_sanction WHERE sanction_id = ? ORDER BY sim DESC NULLS LAST LIMIT 1)`,
+      object.id,
+    );
+    const rows = await runReadOnly(sqlObjects, qb.text, qb.params, { maxCost: OBJ_MAX_PLAN_COST });
+    if (rows.length === 0) return null;
+    const it = mapRow(one, rows[0]!);
+    return [{ type: it.type, id: it.id, title: it.title, subtitle: it.subtitle }];
+  }
+  return null;
+}
+
+/** listLinked para links SP2 (derivado/provável) — junções por MV, lower() ou region_code_dim. */
+async function listLinkedDerived(
+  t: ObjectTypeDef,
+  l: LinkTypeDef,
+  id: string,
+  opts: LinkedOpts,
+): Promise<ListResult> {
+  if (l.id === "sancao-provavel") {
+    if (l.oneType === t.id) {
+      const many = typeOrThrow(l.manyType);
+      return runList(many, (qb) => {
+        qb.push(` AND id IN (SELECT sanction_id FROM mv_lead_sanction WHERE entity_id = ?)`, id);
+      }, opts);
+    }
+    const one = typeOrThrow(l.oneType);
+    return runList(one, (qb) => {
+      qb.push(` AND id IN (SELECT entity_id FROM mv_lead_sanction WHERE sanction_id = ?)`, id);
+    }, opts);
+  }
+
+  if (l.id === "mandato-em" || l.id === "ocorreu-em") {
+    if (l.oneType === t.id) {
+      const muni = typeOrThrow("municipio");
+      const kq = new Q();
+      kq.push(`SELECT municipio::text AS m FROM ${muni.table} WHERE ${muni.pk} = ? LIMIT 1`, id);
+      const krows = await runReadOnly(sqlObjects, kq.text, kq.params, { maxCost: OBJ_MAX_PLAN_COST });
+      const muniName = krows[0]?.m;
+      if (muniName == null || muniName === "") return { items: [] };
+      const many = typeOrThrow(l.manyType);
+      return runList(many, (qb) => {
+        qb.push(` AND lower(${l.manyCol}) = lower(?)`, String(muniName));
+      }, opts);
+    }
+    const kq = new Q();
+    kq.push(`SELECT ${l.manyCol}::text AS m FROM ${t.table} WHERE ${t.pk} = ? LIMIT 1`, id);
+    const krows = await runReadOnly(sqlObjects, kq.text, kq.params, { maxCost: OBJ_MAX_PLAN_COST });
+    const muniName = krows[0]?.m;
+    if (muniName == null || muniName === "") return { items: [] };
+    const one = typeOrThrow(l.oneType);
+    return runList(one, (qb) => {
+      qb.push(` AND lower(municipio) = lower(?)`, String(muniName));
+    }, opts);
+  }
+
+  if (l.id === "tem-indicador") {
+    if (l.oneType === t.id) {
+      const many = typeOrThrow(l.manyType);
+      return runList(many, (qb) => {
+        qb.push(
+          ` AND EXISTS (
+            SELECT 1 FROM indicator_values iv
+            WHERE iv.indicator_id = ${many.table}.id
+              AND iv.region_code IN (
+                SELECT r.region_code FROM region_code_dim r
+                WHERE r.region_norm = (SELECT lower(municipio) FROM muni_crosswalk WHERE geocod = ?)
+                UNION ALL SELECT ?
+              )
+            LIMIT 1
+          )`,
+          id,
+          id,
+        );
+      }, opts);
+    }
+    const one = typeOrThrow(l.oneType);
+    return runList(one, (qb) => {
+      qb.push(
+        ` AND EXISTS (
+          SELECT 1 FROM indicator_values iv
+          WHERE iv.indicator_id = ?
+            AND iv.region_code IN (
+              SELECT r.region_code FROM region_code_dim r
+              WHERE r.region_norm = lower(${one.table}.municipio)
+              UNION ALL SELECT ${one.table}.geocod
+            )
+          LIMIT 1
+        )`,
+        id,
+      );
+    }, opts);
+  }
+
+  throw new Error(`resolver derivado não implementado: ${l.id}`);
+}
+
 /** Resumo toOne (preview): lookup do lado one pela chave de junção. */
 async function onePreview(l: LinkTypeDef, keyValue: unknown): Promise<LinkSection["preview"]> {
   if (keyValue == null || keyValue === "") return null;
@@ -276,7 +412,9 @@ export async function getObject(typeId: string, id: string): Promise<ObjectDetai
   const key = cacheKey({ k: "obj", t: typeId, id });
   return cachedNs("obj", key, OBJ_TTL, async () => {
     const qb = new Q();
-    qb.push(`SELECT ${selectCols(t, { includeJson: true })} FROM ${t.table} WHERE ${t.pk} = ? LIMIT 1`, id);
+    qb.push(`SELECT ${selectCols(t, { includeJson: true })} FROM ${t.table} WHERE ${t.pk} = ?`, id);
+    applyBaseWhere(qb, t);
+    qb.push(" LIMIT 1");
     const rows = await runReadOnly(sqlObjects, qb.text, qb.params, { maxCost: OBJ_MAX_PLAN_COST });
     if (rows.length === 0) return null;
     const object = mapRow(t, rows[0]!);
@@ -286,7 +424,7 @@ export async function getObject(typeId: string, id: string): Promise<ObjectDetai
       const base = { id: l.id, kind: l.kind, state: linkState(l), coverage: l.coverage ?? null };
       if (l.oneType === t.id) {
         // one→many: count por estratégia declarada (nunca count(*) live) + buckets
-        const keyValue = object.props[l.oneKeyProp];
+        const keyValue = propKey(object, l.oneKeyProp);
         let count: number | null = null;
         if (l.count.kind === "precomputed") {
           // a coluna pré-computada tem de estar declarada como prop do lado one
@@ -294,10 +432,7 @@ export async function getObject(typeId: string, id: string): Promise<ObjectDetai
           count = viaProp && object.props[viaProp.name] != null ? Number(object.props[viaProp.name]) : 0;
         } else if (l.count.kind === "mv") {
           if (keyValue == null || keyValue === "") count = 0;
-          else {
-            const r = await runReadOnly(sqlObjects, l.count.sql, [String(keyValue)], { maxCost: OBJ_MAX_PLAN_COST });
-            count = r.length ? Number(Object.values(r[0]!)[0] ?? 0) : 0;
-          }
+          else count = await mvCount(l.count.sql, [String(keyValue)]);
         }
         let buckets: LinkSection["buckets"] = null;
         if (l.buckets && keyValue != null && keyValue !== "") {
@@ -306,12 +441,17 @@ export async function getObject(typeId: string, id: string): Promise<ObjectDetai
         }
         links.push({ ...base, label: l.labelFromOne, direction: "one→many", count, buckets, preview: null });
       } else {
-        // many→one: preview do objeto do lado one (toOne)
-        const many = t;
-        const fkProp = many.props.find((pp) => pp.col === l.manyCol);
-        const keyValue = fkProp ? object.props[fkProp.name] : null;
-        const preview = await onePreview(l, keyValue);
-        links.push({ ...base, label: l.labelFromMany, direction: "many→one", count: null, buckets: null, preview });
+        // many→one: preview do objeto do lado one (toOne) + reverseCount opcional
+        const fkProp = t.props.find((pp) => pp.col === l.manyCol);
+        const keyValue = fkProp ? object.props[fkProp.name] : (l.manyCol === "id" ? object.id : null);
+        let count: number | null = null;
+        if (l.reverseCount?.kind === "mv") {
+          const kv = keyValue ?? object.id;
+          if (kv == null || kv === "") count = 0;
+          else count = await mvCount(l.reverseCount.sql, [String(kv)]);
+        }
+        const preview = (await derivedOnePreview(l, t, object)) ?? (await onePreview(l, keyValue));
+        links.push({ ...base, label: l.labelFromMany, direction: "many→one", count, buckets: null, preview });
       }
     }
 
@@ -346,6 +486,10 @@ export async function listLinked(
 
   const key = cacheKey({ k: "linked", t: typeId, id, l: linkId, c: opts.cursor ?? "", li: opts.limit ?? 0, y: opts.year ?? 0 });
   return cachedNs("obj", key, OBJ_TTL, async () => {
+    if (l.kind !== "exato") {
+      return listLinkedDerived(t, l, id, opts);
+    }
+
     if (l.manyType === t.id) {
       // many→one: devolve o one como item único
       const detail = await getObject(typeId, id);
